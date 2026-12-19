@@ -43,6 +43,17 @@ def model_key(s):
     s=s.strip().lower().removeprefix('entityclassdefinition.')
     return s if re.fullmatch('[a-z0-9][a-z0-9_]{1,95}',s) else ''
 
+def is_f8c(key,name):
+    # Class names are stable across localizations. Do not map F8A or other F8 variants.
+    if re.fullmatch(r'anvl_(?:lightning_)?f8c(?:_[a-z0-9_]+)?',key):
+        return True
+    if re.match(r'anvl_(?:lightning_)?f8a(?:_|$)',key):
+        return False
+    return key in ('f8c','f8c_lightning') or any(
+        re.fullmatch(r'(?:anvil(?: aerospace)? |铁砧(?:航天)? )?f8c\s*(?:lightning|闪电)(?:\s*(?:executive(?: edition)?|行政版))?',
+                     re.sub(r'^\d+\s*[-–—]\s*','',line.strip().casefold()))
+        for line in name.splitlines())
+
 def fleet():
     index=ASSETS/'ships.json'
     if not index.exists():return {}
@@ -218,7 +229,7 @@ class Display:
             k=model_key(d.get('model',''))
             if k and k in self.fleet:d['art']='ships/'+self.fleet[k]+'.png'
             elif k=='aegs_gladius':d['art']='fighter.svg'
-            elif d.get('ship','').strip().casefold() in ('f8c lightning','anvil f8c lightning','anvil aerospace f8c lightning'):
+            elif is_f8c(k,d.get('ship','')):
                 d['art']='f8c.svg'
             return json.dumps(d,ensure_ascii=False,allow_nan=False).encode()
     def open(self):

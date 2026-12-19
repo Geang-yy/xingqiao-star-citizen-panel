@@ -58,11 +58,27 @@ const tabs=['系统状态','供电状态','武器状态','量子航行','飞行�
 const phase=['—','关闭','待机','对准中','航行中','冷却中'];
 let tab=0,lastRows='',last={},demo=false,connected=false;
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function shipCaption(ship,maker){
+ const lines=(ship||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ let name=(lines.find(s=>/[\u3400-\u9fff]/.test(s))||lines[0]||'').replace(/^\d+\s*[-–—]\s*(?=\S)/,'');
+ if(maker?.startsWith('铁砧'))name=name.replace(/^铁砧(?:航天)?\s+(?=F8C\b)/i,'');
+ return name||'未接入载具';
+}
+function cooling(d){
+ // The COOL lamp and the cooler power switch can disagree. Power does not measure heat removal.
+ const lamp=d.systems?.[4]??0, power=d.power?.[3];
+ const detail='冷却指示：'+(statusNames[lamp]||'—')+' · 冷却器供电：'+onOff(power);
+ if([0,1,2].includes(lamp)){
+  if(power===true && lamp!==1)return ['冷却','已供电','ok','cool',detail];
+  if(power===false)return ['冷却','未供电','','cool',detail];
+ }
+ return ['冷却',statusNames[lamp]||'—',levels[lamp],'cool',detail];
+}
 function panel(d){
  let a;
  if(tab===4)a=['过载保护','瞄准辅助','速度限制','重力补偿','近地辅助','稳定控制'].map((label,i)=>[label,onOff(d.assists?.[i]),d.assists?.[i]?'ok':'',i%2?'hit':'thr']);
  if(tab===5)a=[['外部灯光',onOff(d.lights),'','flare'],['舱门',['—','开启','关闭'][d.door]||'—',d.door===1?'warn':'','gear'],['门锁',['—','解锁','锁定'][d.lock]||'—',d.lock===2?'ok':'','shield'],['着陆',d.landed==null?'—':d.landed?'已着陆':'未着陆','','vtol'],['主模式',d.spooled==null?'—':d.spooled?'就绪':'切换中','','qt'],['加力',d.critical?'过低':onOff(d.engaged),d.critical?'warn':'','thr']];
- if(tab===0)a=systems.map((n,i)=>{let v=d.systems?.[i]||0;return [n,statusNames[v]||'—',levels[v],glyphs[i]]});
+ if(tab===0)a=systems.map((n,i)=>{if(i===4)return cooling(d);let v=d.systems?.[i]||0;return [n,statusNames[v]||'—',levels[v],glyphs[i]]});
  if(tab===1)a=elect.map((n,i)=>{let v=d.power?.[i];return [n,onOff(v),v?'ok':'','power']});
  if(tab===2){
   a=(d.weapons||[]).map((w,i)=>[w.name||'武器 '+(i+1),w.ready?'就绪':w.on?'等待':'关闭',w.ready?'ok':'','gun']);
@@ -73,6 +89,7 @@ function panel(d){
  put('tab',tabs[tab]);$('rows').classList.toggle('many',a.length>8);
  const oldScroll=$('rows').scrollTop;
  $('rows').innerHTML=a.map(([n,v,cl,ic])=>'<div class="line '+(cl||'')+'"><span data-logo>'+ico(ic)+'<span>'+esc(n)+'</span></span><strong>'+esc(v)+'</strong></div>').join('');
+ if(tab===0)$('rows').children[4].title=a[4][4];
  $('rows').scrollTop=oldScroll;
  $('pages').innerHTML=tabs.map((_,i)=>'<i class="'+(i===tab?'sel':'')+'"></i>').join('');
 }
@@ -82,7 +99,8 @@ function show(d){
  const active=d.status==='CONNECTED';let msg=active?(d.ship?'遥测在线':d.game===1?'游戏菜单':d.game===2?'游戏载入中':'等待进入载具'):(statusText[d.status]||'等待游戏');
  put('live',demo?'演示数据':msg);$('live').className=demo?'warn':active?'ok':'';
  put('demo',demo?'返回实时':'演示模式');
- put('maker',d.maker||'舰船识别');put('title',d.ship||'未接入载具');
+ put('maker',d.maker||'舰船识别');put('title',shipCaption(d.ship,d.maker));
+ if($('title').title!==(d.ship||''))$('title').title=d.ship||'';
  shipImage(d.art);
  if(lanMode)$('demo').hidden=!demo&&(active&&!!d.ship||d.game===3||d.status==='OFFLINE');
  put('reason',d.ship?'通用舰况':msg);
