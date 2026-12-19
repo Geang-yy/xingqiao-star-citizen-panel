@@ -1,0 +1,25 @@
+# Portable runtime is shipped in the GitHub Release ZIP, not in Git
+runtime/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# Local credentials / user data (never commit)
+passphrase.txt
+connection.dat
+hub_config.json
+*.log
+*.tmp
+runtime-hub/
+runtime-icons/
+runtime-icons-multi/
+tmp/
+
+# Local backups / acceptance scratch / editor
+备份/
+维护/
+.idea/
+.vscode/

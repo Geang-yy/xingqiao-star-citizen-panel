@@ -1,0 +1,7 @@
+# Source-only dependencies (Windows x64, Python 3.12).
+# The portable Release ZIP already bundles runtime/ (Python 3.12 + these packages),
+# so normal users should download the ZIP instead of running from source.
+grpcio==1.86.1
+protobuf==7.37.0
+Pillow==13.0.0
+typing_extensions==4.16.0

@@ -1,0 +1,8 @@
+星桥 · 多屏中文控制中心（独立非官方社区项目）
+适用于 Star Citizen，非 RSI 或 Cloud Imperium Games 官方产品，未获其背书或支持。本软件免费，仅供非商业使用。
+Star Citizen SDK 5.0.4 与 StarDeck 由 Cloud Imperium Games 提供。项目分别使用其遥测协议派生的 Python 绑定及配置布局、字段和动作定义。
+变更包括中文显示、独立键面绘制、妙联宝按键映射与多设备控制、连接代码管理。未包含官方游戏图标、游戏素材、官方插件可执行文件或用户提供的图片包。
+保留相应 LICENSE、NOTICE 和第三方声明。来源 https://github.com/cig-oss/starcitizen-sdk 及 https://github.com/cig-oss/sc-stardeck-plugin 。
+妙联宝设备接口来自 MiraboxSpace StreamDock-Device-SDK，见 StreamDock-MIT.txt。
+本包只包含 Windows x64 运行文件。Python 3.12 许可见 runtime/LICENSE.txt。Tcl/Tk 许可见 runtime/tcl。
+Pillow、grpcio、protobuf 和 typing_extensions 许可随 runtime/Lib/site-packages 中的各 dist-info 目录提供。
