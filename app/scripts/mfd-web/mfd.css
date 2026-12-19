@@ -105,6 +105,12 @@ body.dim{filter:brightness(.54)}
 .taskView #mission p{font-size:1.06rem;margin:0;white-space:pre-line;line-height:1.65}
 .taskView #mission small{font-size:.86rem;color:var(--cy)}
 .taskView #mission .life{font-size:.92rem}
+#mission article h2{margin-top:0;overflow-wrap:anywhere}
+#mission article small{display:block;color:var(--cy);margin:.7rem 0 .22rem}
+#mission article p{margin:0;white-space:pre-line}
+#mission .missionNote{display:flex;align-items:flex-start;gap:.42rem;font-size:.83rem;line-height:1.5;color:#ffca80;margin-top:.82rem}
+#mission .missionNote svg{margin-top:.18em}
+#mission .cap span{white-space:nowrap}
 #mission h2{font-size:1.17rem;font-weight:600;margin:.36rem 0}#mission p{color:#c1dadd;font-size:.91rem;line-height:1.7;overflow-wrap:anywhere}#mission .life{font-size:.8rem;padding:.5rem 0}
 .taskPlace{padding:.7rem 0;border-top:1px solid #26414b;font-size:.76rem}.taskPlace b{font-size:.87rem;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #ann{background:none;border:0;text-align:left;height:95%}#ann:hover{color:var(--ac)}

@@ -182,17 +182,27 @@ function report(d){
  const lines=events.map(e=>'<div class="evt"><time>'+e.stamp+'</time><span>'+esc(e.label)+'</span><b class="'+['','warn','bad'][e.severity]+'">'+['解除','提示','严重'][e.severity]+'</b></div>').join('');
  return '<div class="cap"><strong>告警记录</strong><span>UTC · 本次窗口</span><button id="clearLog">清空</button></div><div class="history">'+(lines||'<div class="quiet">暂无记录</div>')+'</div><div class="kv report">'+cell('帧耗时',fix(d.frameMs,1,' ms'))+cell('显卡耗时',fix(d.gpu,1,' ms'))+cell('丢包率',fix(d.loss,1,'%'))+'</div>'
 }
+// Some localized objectives arrive with unexpanded format tokens. The SDK's
+// completed/total counts refer to objectives, never the parameters of their text.
+function missionText(text){
+ return text.replace(/(?<!%)%(?:\d+\$)?(?:l{0,2}[sdiu]|S)(?![A-Za-z0-9_])/g,'—')
+}
 function missionCard(d,expanded){
  const t=d.crew?.task,waiting=d.status!=='CONNECTED'||!d.crew;
  const progress=t?.total?t.done+'/'+t.total:'—';
  const title=waiting?'等待任务遥测':!t?'暂无追踪任务':t.pending?'正在同步任务':t.title||'已追踪任务';
  const objective=waiting?'等待游戏传回角色信息。':!t?'在游戏内选择追踪任务后，这里会显示任务目标和进度。':
   t.pending?'等待游戏发送当前任务详情。':t.description||'等待下一步目标';
+ const shownTitle=missionText(title),shownGoal=missionText(objective);
+ const missing=shownGoal!==objective||shownTitle!==title;
+ const note=missing?(shownGoal!==objective&&/波次/.test(objective)?
+  '游戏未传回波次数，请在游戏内查看。':'部分任务信息未传回，请在游戏内查看。'):'';
  const dest=taskFromDeck?'操控台':({hull:'舰况',crew:'人员',flight:'飞行',log:'告警'}[taskReturn]||'仪表');
  const back=expanded?'<button id="taskBack">‹ 返回'+dest+'</button>':'';
- return '<div class="cap"><strong>追踪任务</strong><span>'+esc(progress)+'</span>'+back+'</div>'+
-  '<article><small>当前目标</small><h2>'+esc(title)+'</h2><p>'+esc(objective)+'</p></article>'+
-  asGauge('完成进度',t?.total?t.done/t.total:null,'#60ebc5')
+ return '<div class="cap"><strong>追踪任务</strong><span>'+(t?.total?'已完成目标 ':'')+esc(progress)+'</span>'+back+'</div>'+
+  '<article><h2>'+esc(shownTitle)+'</h2><small>当前目标</small><p>'+esc(shownGoal)+'</p>'+
+  (note?'<div class="missionNote">'+ico('alert')+'<span>'+esc(note)+'</span></div>':'')+'</article>'+
+  asGauge('目标完成率',t?.total?t.done/t.total:null,'#60ebc5')
 }
 function walkPanel(d){
  const expanded=pane==='task';

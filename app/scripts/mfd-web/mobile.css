@@ -43,6 +43,8 @@ body.dim{filter:none}body.dim main{filter:brightness(.54)}
  #views button{flex:1 1 auto;font-size:1rem;white-space:nowrap;padding-inline:.13rem}
  .taskView #mission{padding:.65rem;gap:.2rem}
  .taskView #mission .cap{gap:.4rem;min-height:36px}
+ .taskView #mission .cap span{font-size:.9rem}
+ .taskView #mission #taskBack{padding-inline:.46rem}
  .taskView #mission #taskBack{min-height:36px;font-size:1rem}
  .taskView #mission article{padding:.8rem;margin:.22rem 0}
  .taskView #mission h2{font-size:1.33rem;margin:.3rem 0}
