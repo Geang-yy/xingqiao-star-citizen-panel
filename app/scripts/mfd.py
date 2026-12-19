@@ -108,6 +108,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.safe(True) or self.headers.get('Transfer-Encoding') or self.headers.get('Content-Length','0')!='0':
             self.close_connection=True;return self.send_error(403)
+        if self.path in ('/deck/state','/deck/tap','/deck/cancel','/deck/layout'):
+            if not self.allowed():return self.send_error(403)
+            if self.remote and self.path=='/deck/layout':return self.send_error(403)
+            app=self.server.app
+            def permission():
+                if not self.remote:return ('desktop','local')
+                return self.server.share.permission(self.server,self.client_address[0],self.headers.get('X-Bridge',''))
+            with app.lock:
+                if app.cockpit is None:
+                    from cockpit import Cockpit
+                    app.cockpit=Cockpit(app.hub)
+            result=app.cockpit.handle(self.path[6:],self.headers,permission)
+            return self.reply('application/json',json.dumps(result,ensure_ascii=False).encode())
         if self.remote:
             if self.path=='/pair':
                 code,token=self.server.share.pair(self.server,self.client_address[0],self.headers.get('X-Pair','').encode())
@@ -163,10 +176,13 @@ def display():
 class Display:
     def __init__(self,hub):
         self.hub=hub
+        self.cockpit=None
         self.key=secrets.token_hex(24)
         self.files={}
         for name,t in [('index.html','text/html; charset=utf-8'),('mfd.css','text/css'),('mfd.js','text/javascript'),('fighter.svg','image/svg+xml'),('f8c.svg','image/svg+xml'),('instruments.js','text/javascript'),('lan.js','text/javascript'),('mobile.css','text/css')]:
             self.files['/' if name=='index.html' else '/'+name]=(t,(ASSETS/name).read_bytes())
+        self.files['/cockpit.js']=('text/javascript',(ASSETS/'cockpit.js').read_bytes())
+        self.files['/cockpit.css']=('text/css',(ASSETS/'cockpit.css').read_bytes())
         self.rate=self.sample=self.sequence=None
         self.progress=self.next_check=0
         self.fleet={}

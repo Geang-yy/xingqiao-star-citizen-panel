@@ -126,7 +126,7 @@ async function poll(){
   if(lanMode&&r.status===403)return lockView('此设备已断开，请在电脑上重新配对。');
   if(!r.ok)throw Error();
   const data=await r.json();if(activeKey!==key)return;last=data;
-  if(last.status==='CONNECTED'&&last.ship&&!connected)demo=false;
+  if(last.status==='CONNECTED'&&last.ship&&!connected&&$('cockpit').hidden)demo=false;
   connected=last.status==='CONNECTED'&&!!last.ship
  }catch(_){if(activeKey!==key)return;last={status:'OFFLINE'};connected=false}
  finally{clearTimeout(timeout)}

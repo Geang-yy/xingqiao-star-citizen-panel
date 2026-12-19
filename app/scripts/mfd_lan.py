@@ -98,7 +98,7 @@ class Share:
                 return 403,None
             token=secrets.token_urlsafe(32)
             self.last=time.monotonic()
-            self.clients[token]=dict(ip=ip,seen=self.last,expiry=self.last+21600,id=secrets.token_hex(8))
+            self.clients[token]=dict(ip=ip,seen=self.last,expiry=self.last+21600,id=secrets.token_hex(8),grant='')
             self.clear();return 200,token
     def valid(self,srv,ip,token,leave=False):
         with self.lock:
@@ -108,6 +108,12 @@ class Share:
             c['seen']=self.last=time.monotonic()
             if leave:del self.clients[token]
             return True
+    def permission(self,srv,ip,token):
+        with self.lock:
+            self.prune()
+            c=self.clients.get(token)
+            if not c or self.listener is not srv or c['ip']!=ip:return None,None
+            return c['id'],c['grant']
     def manage(self,op,arg):
         with self.control:
             if op in ('info','open') and not self.listener:self.interfaces=networks()
@@ -121,6 +127,10 @@ class Share:
                     if not self.listener or len(self.clients)>=6:raise ValueError()
                     self.new()
                 elif op=='stop':self.stop()
+                elif op in ('grant','revoke'):
+                    client=next((c for c in self.clients.values() if c['id']==arg),None)
+                    if not client:raise ValueError()
+                    client['grant']=secrets.token_hex(12) if op=='grant' else ''
                 elif op=='drop':
                     for t,c in list(self.clients.items()):
                         if c['id']==arg:self.clients.pop(t)
@@ -128,4 +138,4 @@ class Share:
                 return dict(active=bool(self.listener),address=self.address if self.listener else None,
                             options=[dict(ip=k,public=v[1]) for k,v in self.interfaces.items()],
                             pin=self.pin,qr=self.qr,seconds=max(0,int(self.expiry-time.monotonic())),
-                            devices=[dict(ip=c['ip'],id=c['id'],online=time.monotonic()-c['seen']<20) for c in self.clients.values()])
+                            devices=[dict(ip=c['ip'],id=c['id'],control=bool(c['grant']),online=time.monotonic()-c['seen']<20) for c in self.clients.values()])

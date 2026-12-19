@@ -154,7 +154,9 @@ class TelemetryHub:
         self.status = 'CONNECTING'
         self.latest = None
         self.last_frame = 0.0
+        self.last_progress = 0.0
         self.actions = set()
+        self.holdable = set()
         self.generation = 0
         self.stream_connections = 0
         self.action_channel = None
@@ -167,6 +169,8 @@ class TelemetryHub:
                 self.status = status
                 self.generation += 1
             if latest is not None:
+                if self.latest is None or latest.header.sequence!=self.latest.header.sequence:
+                    self.last_progress = time.monotonic()
                 self.latest = latest
                 self.last_frame = time.monotonic()
             if clear_actions:
@@ -182,6 +186,8 @@ class TelemetryHub:
                      and (time.monotonic() - self.last_frame) <= STALE_FRAME_SECONDS)
             return {'status': self.status, 'latest': self.latest,
                     'last_frame': self.last_frame, 'actions': set(self.actions),
+                    'last_progress': self.last_progress,
+                    'holdable': self.holdable.intersection(self.actions),
                     'generation': self.generation, 'fresh': fresh,
                     'stream_connections': self.stream_connections,
                     'action_count': len(self.actions)}
@@ -235,6 +241,7 @@ class TelemetryHub:
                 with self._lock:
                     if revision!=self._revision:continue
                     self.actions={a.action_name for a in resp.actions}
+                    self.holdable={a.action_name for a in resp.actions if getattr(a,'holdable',False)}
                 stream=stub.TelemetryStream(api_pb2.TelemetryStreamRequest(),metadata=meta)
                 first=True
                 for frame in stream:

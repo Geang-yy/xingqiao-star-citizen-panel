@@ -1,0 +1,85 @@
+#console.inDeck{grid-template-rows:6.7% minmax(0,1fr)}
+.inDeck :is(#upper,#lower,footer){display:none!important}
+#takeDeck{border-color:#388b83;color:var(--ac)}
+#takeDeck:hover{color:#082323}
+.inDeck #views [data-pane][aria-pressed]{background:#12262f;box-shadow:none;color:var(--cy);border-color:#33555e}
+#views #takeDeck[aria-pressed=true],#saveLayout{color:#042722;background:var(--ac)}
+#cockpit{display:grid;grid-template-columns:8.1rem minmax(0,1fr);gap:.62rem;min-height:0;padding-top:.25rem}
+#banks{display:grid;grid-template-rows:repeat(9,1fr);gap:.26rem;min-height:0}
+#banks button{position:relative;display:flex;align-items:center;justify-content:center;gap:.65rem;font-size:1rem;height:100%;border:1px solid #1b3641;background:#0d1e26;color:#9cbdc9}
+#banks .ico{height:1.3em;width:1.3em}
+#banks button[aria-pressed=true],#slots button[aria-pressed=true]{color:#82ffda;background:#143b39;border-color:#4bb49e;box-shadow:inset .18rem 0 var(--ac)}
+#banks button:last-child{color:#ff9c86;border-color:#713d36}
+#banks button:last-child[aria-pressed=true]{background:#42231f;box-shadow:inset .18rem 0 #ff9c86}
+#deckBody{display:grid;grid-template-rows:3.2rem minmax(0,1fr) 2.65rem;gap:.44rem;min-width:0;min-height:0}
+#deckHead,#deckBar{display:flex;align-items:center;gap:.7rem;padding:0 .85rem;border:1px solid var(--line);background:#0b1d25;min-width:0}
+#bankTitle{font-size:1.26rem;letter-spacing:.07em}
+#deckMode{font-size:.9rem;color:var(--soft);border-left:1px solid #36555d;padding-left:.78rem}
+#deckMode.enabled{color:var(--ac)}
+#deckPage{color:var(--cy);font:600 1rem var(--num)}
+#deckHead button{height:80%;font-size:.92rem}
+#deckHead :is(#bankPrev,#bankNext){font-size:1.6rem;line-height:1}
+#keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:.5rem;min-height:0}
+#keys.critical{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+.pad{--tone:#87d6e9;--glow:#122e3b;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.55rem;min-width:0;min-height:0;height:100%;padding:.28rem .12rem;overflow:hidden;border:1px solid #365363;border-radius:.43rem;box-shadow:inset 0 1px #9edbff15,0 .1rem .24rem #0007;touch-action:manipulation;-webkit-touch-callout:none}
+#keys .pad{color:var(--tone);background:radial-gradient(ellipse at top,var(--glow),#0c1b24 91%)}
+.pad.wide{grid-column:span 2}
+.pad:before{content:"";position:absolute;top:0;width:21%;height:.14rem;background:var(--tone);border-radius:.3rem;opacity:.55}
+.pad small{position:absolute;top:.5rem;left:.62rem;color:#65858e;font:500 .7rem var(--num);letter-spacing:.11em}
+.pad .ico,.pad .mood{font-size:2.35rem;height:1em;width:1em;line-height:1;stroke-width:1.5}
+.pad strong{font-size:1.29rem;line-height:1.15;color:#e8faff;letter-spacing:.03em;white-space:nowrap}
+.pad .readout{font-size:.9rem;font-weight:600;min-width:45%;line-height:1.6;border-radius:.23rem;background:#08171eb0;padding:0 .52rem}
+.pad.lit{--tone:#70f9d2;--glow:#15403e;border-color:#317e72}
+.pad[aria-disabled=true]{--tone:#7c9da8;--glow:#12232d;border-color:#223c47}
+.pad[aria-disabled=true] strong{color:#aac1c9}
+.pad.danger{--tone:#ffa78c;--glow:#3a2529;border-color:#81483f}
+.pad.danger strong{color:#ffdad1}
+#keys .pad.armed{--tone:#ffefdc;--glow:#c84d34;background:#843327;border:2px solid #ffb59d}
+#keys .armed small{color:#ffcebc}
+.pad.armed:before{width:100%;opacity:1}
+.pad:active{box-shadow:inset 0 0 0 .14rem var(--tone);transform:scale(.98)}
+@media(hover:hover){.pad:hover,#banks button:hover{border-color:var(--tone,var(--cy));filter:brightness(1.2)}}
+#deckBar{font-size:.88rem;justify-content:space-between;color:var(--cy)}
+#receipt{color:var(--ac);white-space:nowrap}
+#deckInfo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#layoutEditor{border:1px solid #355d6a;background:#0d1d25;color:#dcf8f9;padding:18px;width:min(800px,96vw);max-height:93vh;overflow:auto;border-radius:12px;font-size:15px}
+#layoutEditor::backdrop{background:#020c13e0}
+#layoutEditor p{color:#a5c4cd;line-height:1.6}
+#layoutEditor button,#sourceGroup{font-weight:600;font-family:inherit;font-size:15px;min-width:0;height:42px;padding:0 12px}
+#layoutEditor button:disabled{color:#708996;background:#102128;border-color:#19343c}
+#slots,#sourceKeys,.edActions{display:flex;flex-wrap:wrap;gap:6px}
+.edActions{margin-top:12px}
+#sourceGroup{color:var(--ac);background:#0a181d;border:1px solid #507a87;margin:18px 0 10px;width:100%}
+#clients>div{flex-wrap:wrap}
+#clients button:first-child{margin-left:auto;color:var(--ac);background:#143333}
+@media(max-height:550px) and (orientation:landscape){
+ #console.inDeck{grid-template-rows:10% minmax(0,1fr);width:100vw;height:100vh;height:100dvh}
+ #cockpit{grid-template-columns:9.3rem 1fr}
+ #banks button{font-size:1.14rem;gap:.45rem}
+ #deckBody{grid-template-rows:3.6rem minmax(0,1fr) 2.8rem}
+ #deckHead button{font-size:1.1rem;min-width:4.8rem}
+ #deckMode,#deckPage,#deckBar,.pad .readout{font-size:1.08rem}
+ .pad{gap:.35rem}.pad strong{font-size:1.44rem}.pad .ico,.pad .mood{font-size:2.27rem}
+ .pad small{font-size:.95rem}
+}
+@media(max-aspect-ratio:11/10){
+ #console.inDeck{min-height:100vh;min-height:100dvh;grid-template-rows:auto 1fr}
+ #cockpit{grid-template-columns:100%;grid-template-rows:auto 1fr;gap:.38rem}
+ #banks{grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,1fr);gap:.2rem}
+ #banks button{min-width:0;padding:0;height:max(36px,2.65rem);gap:.25rem}
+ #banks button:last-child{grid-column:span 2}
+ #banks .ico{height:1em;width:1em}
+ #deckHead,#deckBar{padding:0 .44rem;gap:.36rem}
+ #bankTitle{font-size:1.05rem}#deckMode{padding-left:.36rem;font-size:.85rem}
+ #deckHead button{height:95%;padding:0 .46rem;min-width:2.6rem}
+ #deckBody{grid-template-rows:max(40px,3rem) minmax(32rem,1fr) 3rem}
+ #keys{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(5,minmax(5.75rem,1fr));gap:.32rem}
+ .pad{gap:.24rem}.pad strong{font-size:1.01rem}.pad small{top:.27rem;left:.29rem;font-size:.68rem}
+ .pad .ico,.pad .mood{font-size:1.87rem}
+ .pad .readout{font-size:.83rem;line-height:1.4}
+ #deckInfo{display:none}
+ #receipt{white-space:normal}
+ #layoutEditor{padding:12px}
+ #layoutEditor button{padding:0 9px}
+}
+@media(max-aspect-ratio:11/10) and (max-width:540px){#console.inDeck header .mark{display:none}}

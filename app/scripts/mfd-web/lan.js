@@ -18,6 +18,7 @@ function store(value){
  try{if(key)sessionStorage.setItem('mfd',key);else sessionStorage.removeItem('mfd')}catch(_){}
 }
 function lockView(text,retry=false){
+ if(typeof cockpitUI!=='undefined')cockpitUI.close();
  clearTimeout(pollTimer);misses=0;
  if(!retry)store('');
  demo=false;connected=false;last={status:'OFFLINE'};
@@ -77,7 +78,8 @@ function stateUI(s){
   lastClients=stamp;const list=$('clients');list.replaceChildren();
   const summary=document.createElement('strong');summary.textContent=s.devices.length?'已配对　'+s.devices.length+' / 6':'暂未配对设备';list.append(summary);
   for(const c of s.devices){
-   const row=document.createElement('div');row.textContent=c.ip+(c.online?'　在线':'　未活跃');
+   const row=document.createElement('div');row.textContent=c.ip+(c.online?'　在线':'　未活跃')+(c.control?' · 可操作':' · 只读');
+   row.append(smallBtn('grant-'+c.id,c.control?'撤销操作':'允许操作',()=>manage(c.control?'revoke':'grant',c.id)));
    row.append(smallBtn('remove-'+c.id,'断开',()=>manage('drop',c.id)));list.append(row)
   }
  }
