@@ -10,7 +10,7 @@ const cockpitUI=(()=>{
  const emotes='👍 😠 😣 🫡 🗣️ 😐 🙇 💨 🙌 🐔 👏 🫴 😭 🕺 👎 😩 💪 😉 😮 😏 👋 😂 🚀 👉 🤬 🫡 🪑 😴 👃 😜 ✊ ✋ 🖐️ 😙'.split(' ');
  const glyph={
   gear:'gear',ifcs_coupled:'link',v_atc_request:'tower','master-mode':'swap','operator-mode':'switch',
-  pwr_all:'power',pwr_engines:'thr',pwr_weapons:'gun',pwr_shields:'shield','quantum-drive':'qt',
+  pwr_all:'ignition',pwr_engines:'thr',pwr_weapons:'gun',pwr_shields:'shield','quantum-drive':'qt',
   lights:'lamp',doors_lock:'lock',doors_open:'door',v_invoke_ping:'radar',v_starmap:'map',
   v_eject:'eject',v_self_destruct:'blast',v_emergency_exit:'exit',v_jettison_volatile_cargo:'cargo',
   v_flightready:'hull',vtol:'vtol',transformation:'swap',ifcs_cruise:'speed',ifcs_speed_limiter:'speed',
@@ -20,6 +20,12 @@ const cockpitUI=(()=>{
   light_amp:'lamp',toggleEquipHelmet:'helmet',visor_wipe:'helmet',v_scanning_trigger_scan:'hit'
  };
  Object.assign(iconPaths,{
+  ignition:'M12 2v10M7 5a9 9 0 1 0 10 0',
+  unlocked:'M4 10h16v11H4ZM7 10V7a5 5 0 0 1 10 0M12 14v3',
+  doorOpen:'M3 3h18v18H3ZM7 4v16m10-16v16M10 10v4m4-4v4',
+  gearUp:'M3 4h18M5 4l4 6h6l4-6M6 10h12M9 20l3-4 3 4',
+  lampOff:'M10 5q12-3 12 7t-12 7ZM3 10l4 4m0-4-4 4',
+  unlinked:'M9 7l3-3a5 5 0 0 1 7 7l-2 2M7 11l-2 2a5 5 0 0 0 7 7l3-3M4 4l16 16',
   tower:'M9 21l3-12 3 12M10 17h4M8 4a5 5 0 0 0 0 8m8-8a5 5 0 0 1 0 8M5 2a9 9 0 0 0 0 12m14-12a9 9 0 0 1 0 12M12 7v1',
   swap:'M3 8h17l-5-5m6 13H4l5 5',switch:'M3 12a9 9 0 1 0 3-7L3 8m0-6v6h6M12 8v8m-4-4h8',
   lamp:'M10 5q12-3 12 7t-12 7ZM2 8l5-2m-5 6l5-2m-5 6l5-2m-5 6l5-2',
@@ -38,11 +44,13 @@ const cockpitUI=(()=>{
   hand:'M7 12V5q2-4 4 0v5-7q2-3 4 0v8-6q2-2 3 0v7-4q2-2 3 0v8l-4 6H9L2 12q1-3 5 0Z'
  });
  const groupIcon={'常用':'grid','飞行':'hull','能源':'power','战术':'hit','通讯':'tower','人物':'helmet','作业':'tool','社交':'hand','应急':'alert'};
- function icon(k){
+ function icon(k,flag=''){
   const i=catalog.groups['社交'].indexOf(k);
   if(i>=0)return '<span class="mood" aria-hidden="true">'+emotes[i]+'</span>';
   const other=Object.keys(catalog.groups).find(n=>catalog.groups[n].includes(k));
-  return ico(glyph[k]||(k.startsWith('wpn_')?'gun':groupIcon[other]||'grid'))
+  const alt=flag==='off'?{gear:'gearUp',lights:'lampOff',doors_lock:'unlocked',ifcs_coupled:'unlinked'}[k]:flag==='on'&&k==='doors_open'?'doorOpen':null;
+  const svg=ico(alt||glyph[k]||(k.startsWith('wpn_')?'gun':groupIcon[other]||'grid'));
+  return flag==='off'&&!alt&&k!=='doors_open'?svg.replace('</svg>','<path d="M3 3l18 18" stroke-width="2.1"/></svg>'):svg
  }
  function say(t,ms=2000){
   receiptUntil=Date.now()+ms;put('receipt',t)
@@ -126,22 +134,33 @@ const cockpitUI=(()=>{
   paint()
  }
  const isDanger=k=>catalog.danger.includes(k);
- const demoValues={gear:'已收起',lights:'已开',doors_open:'已关',doors_lock:'已锁',ifcs_coupled:'已开','master-mode':'战斗','operator-mode':'飞行','quantum-drive':'待机',pwr_all:'已开',pwr_engines:'已开',pwr_shields:'已开',pwr_weapons:'已开'};
+ const demoValues={gear:'已收起',lights:'已开',doors_open:'已关',doors_lock:'已锁',ifcs_coupled:'已耦合','master-mode':'战斗','operator-mode':'飞行','quantum-drive':'待机',pwr_all:'已开',pwr_engines:'已开',pwr_shields:'已开',pwr_weapons:'已开'};
+ const pairs=[['已关','已开'],['未锁','已锁'],['已收起','已放下'],['已解耦','已耦合']];
+ function indicator(b,k,val){
+  const pair=pairs.find(a=>a.includes(val));
+  const flag=pair?(val===pair[1]?'on':'off'):['放下中','收起中'].includes(val)?'moving':'';
+  if((b.dataset.signal||'')===flag)return;
+  if(flag)b.dataset.signal=flag;else delete b.dataset.signal;
+  if(pair)b.setAttribute('aria-pressed',String(flag==='on'));else b.removeAttribute('aria-pressed');
+  const svg=b.querySelector('.ico');
+  if(svg)svg.outerHTML=icon(k,flag)
+ }
  function paint(){
   if(ui.hidden||!catalog)return;
   if(arm&&arm.end<=Date.now())stopArm();
-  const available=state?.access&&state?.status==='可操作'&&performance.now()-seen<1900;
-  const mode=demo?'演示 · 不发送':state?.status||'正在同步';
+  const fresh=state&&performance.now()-seen<1900;
+  const available=fresh&&state.access&&state.status==='可操作';
+  const mode=demo?'演示 · 不发送':state&&!fresh?'遥测过期':state?.status||'正在同步';
   put('deckMode',mode);$('deckMode').className=demo?'warn':available?'enabled':'';
   if(Date.now()>=receiptUntil)put('receipt',arm?'再次点选「'+catalog.labels[arm.key]+'」确认':demo?'演示中，触摸不会操作游戏':!state?'正在同步…':!state.access?'只读 · 请在电脑的「手机 / 平板」允许操作':state.status==='游戏未开放动作'?'请在游戏设置开启 Game Telemetry Actions':!available?'等待游戏遥测':active==='应急'?'同一键再次确认，4 秒后取消':'点按操作 · 长按键在松开后发送');
   const data=demo?sample:last;
-  put('deckInfo',data?.ship?(data.ship+'　'+fix(data.speed,0,' m/s')+'　护盾 '+pct(data.shield)):'');
+  put('deckInfo',data?.ship?(shipCaption(data.ship,data.maker)+'　'+fix(data.speed,0,' m/s')+'　护盾 '+pct(data.shield)):'');
   for(const b of grid.children){
    const k=b.dataset.key,[can,v,hold]=state?.keys?.[k]||[];
    const isArmed=k===arm?.key;
-   const val=demo?demoValues[k]:v;
+   const val=demo?demoValues[k]:fresh?v:null;
    b.classList.toggle('armed',isArmed);
-   b.classList.toggle('lit',['已开','已锁','已放下','已开启','已耦合'].includes(val));
+   indicator(b,k,val);
    b.setAttribute('aria-disabled',String(!demo&&(!available||!can)));
    let text=isArmed?'再按确认 · '+Math.ceil((arm.end-Date.now())/1000)+'s':(val||(!demo&&!state?.access?'只读':isDanger(k)?'二次确认':demo?'演示':!available?'—':hold?'可长按':'点按'));
    if(b.querySelector('.readout').textContent!==text)b.querySelector('.readout').textContent=text
@@ -178,11 +197,11 @@ const cockpitUI=(()=>{
   const label=catalog.labels[k];
   if(demo){
    if(isDanger(k)&&previous?.key!==k){arm={key:k,end:Date.now()+4000};receiptUntil=0}
-   else{if(['已开','已关'].includes(demoValues[k]))demoValues[k]=demoValues[k]==='已开'?'已关':'已开';say('演示 · '+label+'，未发送')}
+   else{const pair=pairs.find(a=>a.includes(demoValues[k]));if(pair)demoValues[k]=pair[1-pair.indexOf(demoValues[k])];say('演示 · '+label+'，未发送')}
    paint();return
   }
   if(!state?.access||!state?.keys?.[k]?.[0]||performance.now()-seen>1900){
-    say(!state?'连接中断':!state.access?'请在电脑上允许此设备操作':performance.now()-seen>1900?'遥测过期，已取消':state.keys[k]?.[1]||'当前不可用');paint();return
+    say(!state?'连接中断':!state.access?'请在电脑上允许此设备操作':performance.now()-seen>1900?'遥测过期，已取消':pairs.some(a=>a.includes(state.keys[k]?.[1]))?'当前不可操作':state.keys[k]?.[1]||'当前不可用');paint();return
   }
   const v=version;busy=true;clearTimeout(timer);
   const h={'X-Button':k,'X-Nonce':state.nonce,'X-Hold':String(Math.min(ms,10000))};

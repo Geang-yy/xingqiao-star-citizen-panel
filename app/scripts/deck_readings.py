@@ -31,7 +31,8 @@ FIELDS={'ann_radr': ('vehicle.state.annunciators.radr', ()),
  'intoxication': ('actor.vitals.intoxication_level', ()),
  'light_amp': (None, ('v_light_amplification_toggle',)),
  'pressure': ('actor.vitals.pressure', ()),
- 'pwr_all': (None, ('v_power_toggle',)),
+ # A ship can have live reactors while individual consumers are switched off.
+ 'pwr_all': ('vehicle.state.power.powerplants', ('v_power_toggle',)),
  'thirst': ('actor.vitals.thirst', ()),
  'transformation': ('vehicle.state.flight.state.transformation', ('v_transform_deploy', 'v_transform_retract')),
  'uec': ('actor.state.uec_balance', ()),
@@ -54,10 +55,6 @@ def read(frame,path):
     return obj
 
 def extra_value(field,frame):
-    if field=='pwr_all':
-        p=read(frame,'vehicle.state.power')
-        if p is None:return None
-        return all(getattr(p,k) for k in ('powerplants','engines','weapons','coolers','life_support','gravity_generators','sensors','shield_generators','shield_emitters'))
     if field=='light_amp':
         t=read(frame,'turret.light_amplification')
         return read(frame,'vehicle.state.flight.settings.flight_light_amplification') if t is None else t
@@ -65,7 +62,7 @@ def extra_value(field,frame):
     if field not in FIELDS:return None
     x=read(frame,FIELDS[field][0])
     if x is None:return None
-    if hasattr(x,'enabled'):return x.enabled
+    if hasattr(x,'active'):return x.active
     return not x if field=='wpn_gimbal' else x
 
 def extra_actions(field):
@@ -76,6 +73,9 @@ def action_for(cell,frame,actions):
     choices=extra_actions(field)
     if not choices or M.cell_kind(cell)!='state-toggle':
         return M.cell_action(cell,frame,actions)
+    path=FIELDS[field][0]
+    if path and getattr(read(frame,path),'enabled',True) is False:
+        return None,False,'unavailable'
     v=extra_value(field,frame)
     if v is None:return None,False,'no_data'
     if field in ('transformation','vtol') and v not in (1,3):return None,False,'transient'

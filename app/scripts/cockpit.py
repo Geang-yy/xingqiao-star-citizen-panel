@@ -49,7 +49,7 @@ for keys in GROUPS.values():
         CELLS[key] = cell
         NAMES[key] = LABELS.get(key, name)
 
-def resolve(key, snap):
+def resolve(key, snap, *, display=False):
     frame, actions = snap['latest'], snap['actions']
     cell = CELLS[key]
     action, ok, reason = R.action_for(cell, frame, actions)
@@ -60,13 +60,13 @@ def resolve(key, snap):
         value = R.reading(cell,'CONNECTED',frame,True,actions)['value']
     if needs and not vehicle:
         return None, '未登舰'
-    if key in R.FIELDS and R.FIELDS[key][0]:
-        field_state=R.read(frame,R.FIELDS[key][0])
-        if hasattr(field_state,'active'):
-            if not field_state.enabled:return None,'不可用'
-            value='已开' if field_state.active else '已关'
+    if reason=='unavailable':
+        return None,'不可用'
     if not ok or action not in actions:
-        if reason in ('transient','no_data','no_vehicle','unavailable'):
+        # Read access and permission to send a toggle are independent.
+        if display and cell.get('kind')=='state-toggle' and value:
+            return None,value
+        if reason in ('transient','no_data','no_vehicle'):
             return None, value or '无数据'
         return None, ('未授权' if not actions else '不支持')
     return action, value
@@ -171,7 +171,7 @@ class Cockpit:
                 if scene:
                     offered={}
                     for key in CELLS:
-                        act,value=resolve(key,snap)
+                        act,value=resolve(key,snap,display=True)
                         hold=bool(act and act in snap.get('holdable',set()) and key not in M.DANGEROUS_ACTIONS)
                         data['keys'][key]=[bool(act),value,hold]
                         offered[key]=(act,value,hold)
