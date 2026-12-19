@@ -9,6 +9,17 @@ $utf=[Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding=$utf
 $reader=[IO.StreamReader]::new([Console]::OpenStandardInput(),$utf)
 function Emit($o){ [Console]::WriteLine((ConvertTo-Json -InputObject $o -Compress -Depth 3)) }
+function Recognition($result){
+    $row=@{heard=$result.Text;score=$result.Confidence}
+    if($cfg.audio -and $result.Audio){
+        $data=[IO.MemoryStream]::new()
+        try {
+            $result.Audio.WriteToWaveStream($data)
+            $row.wav=[Convert]::ToBase64String($data.ToArray())
+        } finally {$data.Dispose()}
+    }
+    Emit $row
+}
 try {
     Add-Type -AssemblyName System.Speech
     $cfg=ConvertFrom-Json $reader.ReadLine()
@@ -43,7 +54,7 @@ try {
             $s.Position=0
             $engine.SetInputToWaveStream($s)
             $result=$engine.Recognize()
-            Emit @{heard=$result.Text;score=$result.Confidence;size=$s.Length}
+            Recognition $result
             $engine.SetInputToNull()
             $s.Dispose()
         }
@@ -63,7 +74,13 @@ try {
             if($cmd.stop){break}
             if($null -ne $cmd.listen){$listen=$cmd.listen}
             if($open){$engine.SetInputToNull();$open=$false}
-            if($cmd.say){
+            if($cmd.wave){
+                $wav=[IO.MemoryStream]::new([Convert]::FromBase64String($cmd.wave))
+                $player=[System.Media.SoundPlayer]::new($wav)
+                try {$player.PlaySync()} finally {$player.Dispose();$wav.Dispose()}
+                Start-Sleep -Milliseconds 180
+                Emit @{done=$true}
+            } elseif($cmd.say){
                 if($cmd.preview){
                     $tts.Volume=[int]$cmd.preview.volume
                     $tts.Rate=[int]$cmd.preview.rate
@@ -85,7 +102,7 @@ try {
         if(!$listen){Start-Sleep -Milliseconds 35;continue}
         if(!$open){$engine.SetInputToDefaultAudioDevice();$open=$true}
         $result=$engine.Recognize([TimeSpan]::FromMilliseconds(300))
-        if($result -and $result.Text){Emit @{heard=$result.Text;score=$result.Confidence}}
+        if($result -and $result.Text){Recognition $result}
     }
 } catch { Emit @{error='语音引擎不可用，请检查中文语音包、默认音频设备及麦克风权限';detail=$_.Exception.GetType().Name;line=$_.InvocationInfo.ScriptLineNumber} }
 finally {if($engine){$engine.Dispose()};if($tts){$tts.Dispose()}}
@@ -107,6 +124,8 @@ def probe(config):
 
 class Audio:
     def __init__(self,config):
+        self.config=config
+        self.clips=None
         self.events=queue.Queue(maxsize=24)
         self.proc=launch()
         self.send(**config)
@@ -121,6 +140,14 @@ class Audio:
             try:self.events.put_nowait((time.monotonic(),{'error':'语音服务已停止'}))
             except queue.Full:pass
     def send(self,**data):
+        if 'say' in data:
+            from pilot_sound import Clips,PACKS
+            prefs=data.get('preview') or self.config
+            name=prefs.get('voice')
+            if name in PACKS:
+                if not self.clips or self.clips.voice!=name:self.clips=Clips(name)
+                audio=self.clips.audio(data['say'],prefs['volume'],prefs['rate'])
+                if audio:data={'wave':audio}
         self.proc.stdin.write(json.dumps(data)+'\n')
         self.proc.stdin.flush()
     def close(self):

@@ -52,14 +52,79 @@ for word in ('汇报舰况','汇报燃料','汇报飞行状态','汇报反制措
     add(Intent(word,kind='report'),word)
 add(Intent('取消',kind='cancel'),'取消','取消操作','取消确认')
 
+# Preferred spoken forms first. Keep old words as synonyms for saved layouts.
+ORIGINAL=COMMANDS.copy()
+SPOKEN={}
+def plain(canonical, variants):
+    it=ORIGINAL[canonical]
+    for t in variants.split():
+        if t in COMMANDS and COMMANDS[t]!=it:raise ValueError(t)
+        COMMANDS[t]=it
+        SPOKEN[t]=it
+
+for name,words in {
+    '打开外灯':'开灯 打开灯 把灯打开 开外灯 把大灯打开 开大灯 帮我开灯',
+    '关闭外灯':'关灯 关掉灯 把灯关了 关外灯 把大灯关掉 关大灯 帮我关灯',
+    '收起起落架':'收轮子 收起轮子 收起落架 把起落架收起来 收轮',
+    '放下起落架':'放轮子 放下轮子 放起落架 把起落架放下来 放轮',
+    '申请降落':'我要降落 申请着陆 请求降落 我要停船 叫塔台 联系塔台',
+    '申请起飞':'我要起飞 请求起飞 申请出港',
+    '汇报燃料':'还剩多少油 还有多少油 油还够吗 油量多少 看看油量',
+    '汇报舰况':'飞船怎么样 船怎么样了 船还好吗 报一下船况 看看船况',
+    '汇报护盾':'盾还剩多少 还有多少盾 护盾怎么样 护盾还剩多少',
+    '汇报飞行状态':'飞多快了 现在多高 飞多高了 报一下速度',
+    '汇报反制措施':'还有多少诱饵 反制还剩多少',
+    '汇报起落架':'轮子放下了吗 起落架收了吗 起落架放下了吗',
+    '打开舱门':'开门 开舱门 把门打开 打开舱门 帮我开门',
+    '关闭舱门':'关门 关舱门 把门关上 把门关了 帮我关门',
+    '锁定舱门':'锁门 把门锁上 上锁','解锁舱门':'开锁 解锁 把门解锁',
+    '切换战斗模式':'战斗模式 进入战斗 准备战斗 换成战斗模式',
+    '切换导航模式':'导航模式 切回导航 进入导航 换成导航模式',
+    '开启巡航':'开巡航 开始巡航 自动巡航','关闭巡航':'关巡航 停止巡航 取消巡航',
+    '开启耦合':'开耦合 恢复耦合','关闭耦合':'关耦合 解除耦合',
+    '主动扫描':'扫一下 扫一圈 扫描周围 发个脉冲 扫描一下',
+    '扫描目标':'扫目标 扫一下目标','呼叫目标':'联系目标 呼叫对方',
+    '飞行准备':'准备起飞 准备飞行 启动飞船 开船',
+    '切换星图':'星图 地图 看地图 切换地图','擦拭面罩':'擦玻璃 擦一下头盔 擦面罩',
+    '取消':'算了 不用了 取消吧 先别动 取消刚才的操作',
+}.items():plain(name,words)
+
+for key,label in [('pwr_engines','引擎'),('pwr_shields','护盾'),('pwr_weapons','武器')]:
+    for target,verb,full in [('已开','开','打开'),('已关','关','关闭')]:
+        action=Intent(key,target)
+        for phrase in (verb+label,full+label,full+label+'供电','把'+label+full):
+            if phrase in COMMANDS:raise ValueError(phrase)
+            COMMANDS[phrase]=SPOKEN[phrase]=action
+
+_labels={'pwr_engines':'引擎','pwr_shields':'护盾供电','pwr_weapons':'武器供电','pwr_all':'电源',
+         'vtol':'垂直起降','quantum-drive':'量子引擎','operator-mode':'操作模式',
+         'light_amp':'夜视','v_ifcs_speed_limiter_up':'提高限速','v_ifcs_speed_limiter_down':'降低限速',
+         'toggle_flashlight':'手电筒','mobiglas':'腕机','pc_pit_inventory':'背包',
+         'toggleEquipHelmet':'换头盔','v_atc_loading_area_request':'申请装卸区','v_toggle_docking_request':'申请对接'}
+for text,it in ORIGINAL.items():
+    if it.kind!='action' or it.key in DANGER or it.target:continue
+    label=cockpit.NAMES[it.key].translate(str.maketrans('123','一二三'))
+    if it.key.startswith('emote_'):
+        if label not in ('发射','反对','同意','等待','过来','哭','指向'):plain(text,label)
+        if label=='指向':plain(text,'指给我看')
+        plain(text,'做个'+label+'的动作')
+    elif text.startswith(('执行','切换')):
+        phrase=_labels.get(it.key,label)
+        if phrase not in COMMANDS or COMMANDS[phrase]==it:plain(text,phrase)
+COMMANDS={**SPOKEN,**COMMANDS}
+
 def vocabulary(aliases):
     result=COMMANDS.copy()
     for key,word in aliases.items():
-        if key not in COMMANDS or COMMANDS[key].kind!='action' or COMMANDS[key].key in DANGER:
-            raise ValueError('仅普通操作可添加别名')
-        if not re.fullmatch('[一-龥]{3,12}',word) or word in result or word.startswith(('确认','取消','准备')):
-            raise ValueError('别名须为不重复的三至十二个汉字，不能以确认、准备或取消开头')
-        result[word]=COMMANDS[key]
+        if key not in COMMANDS or COMMANDS[key].kind not in ('action','report') or COMMANDS[key].key in DANGER:
+            raise ValueError('只有普通操作和查询可以添加别名')
+        parts=re.split(r'[\s，,、/]+',word.strip())
+        if len(parts)>5:raise ValueError('每条最多五个自定义说法')
+        for part in parts:
+            if not re.fullmatch('[一-龥]{2,14}',part) or part.startswith(('确认','取消','准备','自毁','弹射')):
+                raise ValueError('请用二至十四个汉字，避开应急和确认用语')
+            if part in result and result[part]!=COMMANDS[key]:raise ValueError('“'+part+'”已分配给其他操作')
+            result[part]=COMMANDS[key]
     return result
 
 def fmt(n,unit=''):
@@ -84,6 +149,11 @@ def desired(intent,d):
         current=cockpit.M.MASTER_CN.get(d.get('mode'))
         if current=='隐身' and intent.target=='战斗':return '当前模式不能直接切换到战斗'
         if not d.get('spooled'):return '模式尚未就绪'
+    elif k in ('pwr_engines','pwr_shields','pwr_weapons'):
+        idx={'pwr_engines':1,'pwr_weapons':2,'pwr_shields':7}[k]
+        power=d.get('power') or []
+        if len(power)<=idx or power[idx] is None:return '状态未知'
+        current='已开' if power[idx] else '已关'
     elif k=='gear':
         if d.get('gear') in (2,4):return '起落架正在动作'
         current=cockpit.M.GEAR_CN.get(d.get('gear'))
