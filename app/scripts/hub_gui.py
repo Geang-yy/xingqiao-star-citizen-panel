@@ -86,9 +86,12 @@ class HubApp:
         self.switch = ttk.Checkbutton(bar, text='开机自启', variable=self.autorun, command=self.toggle_startup)
         self.switch.pack(side='left', ipady=3, ipadx=4)
         self.hint = ttk.Label(bar, foreground='#90a7bd', font=('Microsoft YaHei UI', 9))
-        self.hint.pack(side='left', padx=10)
         self.mfd_host = None
+        from bridge_voice import Voice
+        self.pilot_voice = Voice(self.center.telemetry)
+        ttk.Button(bar,text='语音副驾驶',command=self.open_voice).pack(side='right',padx=4)
         ttk.Button(bar,text='舰载仪表 MFD',style='Preview.TButton',command=self.open_mfd).pack(side='right',padx=5)
+        self.hint.pack(side='left', padx=10)
         self.sync_startup()
         ttk.Label(root, textvariable=self.unsup_var, foreground='#ffbf4a',
                   background='#0b1622', font=('Microsoft YaHei UI', 9)).pack(fill='x', padx=14)
@@ -135,8 +138,8 @@ class HubApp:
     def tray_hint(self):
         ok = bool(self.tray and self.tray.visible)
         self.hide_button.configure(state='normal' if ok else 'disabled')
-        self.hint.configure(text=('登录后静默启动。点 × 保持连接，双击托盘图标恢复窗口。' if ok
-                                  else '托盘暂不可用，点 × 将最小化。可尝试移到本机用户目录后再启动。'),
+        self.hint.configure(text=('点 × 收到托盘，双击图标恢复。' if ok
+                                  else '托盘不可用，点 × 最小化。'),
                             foreground='#90a7bd' if ok else '#ffbf4a')
 
     def hide(self):
@@ -161,6 +164,15 @@ class HubApp:
         w = self.root.grab_current() or self.root
         w.lift()
         w.focus_force()
+
+    def open_voice(self):
+        from voice_dialog import VoiceDialog
+        w=self.pilot_voice.window
+        if w is None or not w.winfo_exists():
+            w=VoiceDialog(self.root,self.pilot_voice).w
+            self.pilot_voice.window=w
+        w.deiconify()
+        w.lift()
 
     def open_mfd(self):
         try:
@@ -244,12 +256,12 @@ class HubApp:
                 shown = '数据过期'
         online = sum(1 for d in snap['devices'] if d.get('online'))
         if self.tray:
-            self.tray.update(f'星桥 · 游戏{shown} · 面板 {online}/{len(snap["devices"])}\n双击打开控制中心，右键退出')
+            self.tray.update(f'星桥 · 游戏{shown} · 面板 {online}/{len(snap["devices"])}\n语音 · {self.pilot_voice.status}  ·  双击打开，右键退出')
         self.status_var.set(f'游戏 · {shown}{age}     面板 {online}/{len(snap["devices"])}')
         if snap.get('unsupported'):
             self.unsup_var.set('已忽略的不支持设备：' + '、'.join(sorted(set(snap['unsupported']))))
         else:
-            self.unsup_var.set('')
+            self.unsup_var.set('语音副驾驶 · '+self.pilot_voice.status if self.pilot_voice.status!='已关闭' else '')
         sig = tuple((d['identity'], d['mode'],
                      tuple((p['name'], p['label']) for p in d['pages']))
                     for d in snap['devices'])
@@ -339,6 +351,7 @@ class HubApp:
         if self._closed:
             return
         self._closed = True
+        self.pilot_voice.close()
         if self.tray:
             self.tray.close()
         if hasattr(self,"_polljob"):self.root.after_cancel(self._polljob)
@@ -398,6 +411,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         pass
     finally:
+        if app:app.pilot_voice.close()
         if app and app.mfd_host:app.mfd_host.close()
         if app and app.tray:
             app.tray.close()
