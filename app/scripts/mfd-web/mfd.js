@@ -38,15 +38,16 @@ function arc(a,b,c,w){return '<path fill="none" stroke="'+c+'" stroke-width="'+w
 let oldFaces='';
 function ring(d){
  const a=[1,2,4].includes(d.faces?.length)?d.faces:[d.shield],n=a.length;
- const key=JSON.stringify(a.map(x=>pct(x)));if(key===oldFaces)return;oldFaces=key;
+ const key=JSON.stringify(a.map(x=>good(x)?Math.round(clip(x)*1000):null));if(key===oldFaces)return;oldFaces=key;
  let html='';
  a.forEach((v,i)=>{
   let center=angles[i],s=center-180/n+1.5,e=center+180/n-1.5,c=v<.2?'#ff7676':v<.45?'#ffc068':'#56f3cc';
   html+=arc(s,e,'#24434b',19);
   if(good(v)&&v>0)html+=arc(s,s+(e-s)*clip(v),c,16);
   if(n>1){
+    const tone=good(v)?c:'#9ab2bd';
     let [x,y]=point(center,246).split(' ');
-    html+='<g transform="translate('+x+' '+y+')"><rect x="-42" y="-15" width="84" height="30" rx="3" fill="#0a2028" stroke="#497a80"/><text text-anchor="middle" y="6" font-size="17" font-weight="700" fill="#e1ffff">'+abbr[i]+' '+pct(v)+'</text></g>';
+    html+='<g transform="translate('+x+' '+y+')"><rect x="-42" y="-15" width="84" height="30" rx="3" fill="#0a2028" stroke="'+tone+'" stroke-width="1.4"/><text text-anchor="middle" y="6" font-size="17" font-weight="700" fill="'+tone+'">'+abbr[i]+' '+pct(v)+'</text></g>';
   }
  });
  $('faces').innerHTML=html
@@ -74,6 +75,57 @@ function cooling(d){
  }
  return ['冷却',statusNames[lamp]||'—',levels[lamp],'cool',detail];
 }
+// Tint measured whole-vehicle health only. Never infer a damaged part from the shield face.
+const hullStops=[[0,255,65,75],[.3,255,100,90],[.6,255,203,78],[.85,93,230,212],[1,111,249,231]];
+function hullColor(hp){
+ if(!good(hp))return [163,182,192];
+ const h=clip(hp),i=hullStops.findIndex((p,j)=>j>0&&h<=p[0]);
+ const a=hullStops[i-1],b=hullStops[i],t=(h-a[0])/(b[0]-a[0]);
+ return [1,2,3].map(j=>Math.round(a[j]+(b[j]-a[j])*t));
+}
+let paintedHealth,paintedPins='',impactSource='',previousHit=false,previousRaw=false,lastPulse=-Infinity;
+function paintHull(d){
+ const h=d.ship&&good(d.hp)?Math.round(clip(d.hp)*1000)/1000:null;
+ $('hullGauge').toggleAttribute('hidden',!d.ship);
+ if(paintedHealth===h)return;
+ paintedHealth=h;
+ const rgb=hullColor(h),color='rgb('+rgb.join(',')+')';
+ // Recolour luminance, retaining the original drawing's highlights, shading and alpha.
+ const rows=rgb.map(c=>[.213,.715,.072].map(v=>(v*c*1.15/255).toFixed(4)).join(' ')+' 0 0');
+ $('hullMatrix').setAttribute('values',rows.join(' ')+' 0 0 0 1 0');
+ $('ship').style.setProperty('--hullGlow','rgba('+rgb.join(',')+',.29)');
+ put('hullPct',pct(h));
+ $('hullPct').setAttribute('fill',color);
+ $('hullFill').setAttribute('stroke',color);
+ $('hullFill').setAttribute('transform','scale('+clip(h)+' 1)');
+}
+const pinSlots=[[256,-256],[207,-256],[256,-207],[256,256],[207,256],[-256,256],[-207,256]];
+function systemPins(d){
+ const pins=systems.map((name,i)=>({name,i,level:d.ship?d.systems?.[i]:0}))
+  .filter(p=>p.level>=3&&p.level<=6).sort((a,b)=>(b.level>=5)-(a.level>=5));
+ const key=pins.map(p=>p.i+'-'+p.level).join(',');
+ if(key===paintedPins)return;
+ paintedPins=key;
+ // The corners form a legend, independent of the ship silhouette.
+ $('systemPins').innerHTML=pins.map(({name,i,level},j)=>{
+  const label=name+' · '+statusNames[level]+'告警';
+  const [x,y]=pinSlots[j];
+  return '<g transform="translate('+x+' '+y+')" role="img" aria-label="'+label+'" class="'+levels[level]+'">'+
+   '<title>'+label+'</title><rect x="-21" y="-21" width="42" height="42" rx="6" fill="'+(level>=5?'#4b1e26':'#392c1b')+'" stroke="currentColor" stroke-width="1.6"/>'+
+   '<path transform="scale(1.35) translate(-12 -12)" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="'+iconPaths[glyphs[i]]+'"/></g>'
+ }).join('');
+}
+function impactPulse(d,hit){
+ const source=d.ship?[demo?'demo'+scenario:'live',d.model,d.ship].join('|'):'';
+ const active=!!source&&hit>=3&&hit<=6,raw=active&&d.systems?.[7]>=3&&d.systems[7]<=6;
+ const changed=source!==impactSource,now=performance.now();
+ if(changed||!active)$('ship').classList.remove('impactPulse');
+ if(active&&(changed||!previousHit||(raw&&!previousRaw))&&(changed||now-lastPulse>=1000)){
+  $('ship').classList.add('impactPulse');lastPulse=now;
+ }
+ impactSource=source;previousHit=active;previousRaw=raw;
+}
+$('ship').addEventListener('animationend',()=>$('ship').classList.remove('impactPulse'));
 function weaponRow(d){
  const lamp=d.systems?.[1]||0, total=d.weapons?.length||0;
  if(!total)return ['武器',statusNames[lamp]||'—',levels[lamp],'gun'];
@@ -146,6 +198,7 @@ function show(d){
  const hit=hitLight(d);
  alarms.forEach(([,k],i)=>{$('alert-'+k).className=levels[i===0?hit:d.systems?.[7+i]]||''});
  $('craft').classList.toggle('struck',hit>=3&&hit<=6);
+ paintHull(d);systemPins(d);impactPulse(d,hit);
  put('alt',fix(d.alt,0,' m'));put('radar',fix(d.radar,0,' m'));put('place',d.place||'—');put('law',d.law||'—');
  put('rate',fix(d.hz,1,' Hz'));put('server',fix(d.server,1,' FPS'));put('ping',fix(d.ping,0,' ms'));
  instruments(d,msg);

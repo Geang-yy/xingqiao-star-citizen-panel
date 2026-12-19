@@ -18,7 +18,20 @@
 <section id="craft" class="field">
 <div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
 <div class="orbit">
-<svg viewBox="-300 -300 600 600" id="dial"><g id="ticks"></g><g id="faces"></g></svg>
+<svg viewBox="-300 -300 600 600" id="dial">
+<defs>
+ <filter id="hullTone" color-interpolation-filters="sRGB"><feColorMatrix id="hullMatrix" type="matrix"/></filter>
+ <filter id="hitTone" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".34 1.05 .11 0 .17  .08 .26 .025 0 .01  .08 .21 .02 0 .02  0 0 0 1 0"/></filter>
+</defs>
+<g id="ticks"></g><g id="faces"></g>
+<g id="hullGauge" transform="translate(-271 -267)" hidden>
+ <text y="17" fill="#acced9" font-size="21">船体</text>
+ <text id="hullPct" y="51" font-size="31" font-weight="700">—</text>
+ <path d="M0 63h66" stroke="#27404a" stroke-width="5"/>
+ <path id="hullFill" d="M0 63h66" stroke-width="5"/>
+</g>
+<g id="systemPins" role="group" aria-label="系统告警"></g>
+</svg>
 <img id="ship" alt="舰船俯视图" hidden><span id="sketch" hidden>轮廓示意</span>
 <div id="unmapped"><span id="noIcon"></span><strong id="reason">等待遥测</strong><small id="hint">启动游戏并进入驾驶席</small></div>
 <div class="total" hidden>总护盾 <b id="shieldTotal">—</b></div>
