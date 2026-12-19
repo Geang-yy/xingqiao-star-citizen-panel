@@ -23,3 +23,15 @@ tmp/
 维护/
 .idea/
 .vscode/
+
+# Local exports, telemetry and build artifacts
+*.glb
+*.gltf
+*.p4k
+*.key
+*.zip
+*.lnk
+*.pem
+.env*
+app/scripts/mfd-web/ships/
+app/scripts/mfd-web/ships.json

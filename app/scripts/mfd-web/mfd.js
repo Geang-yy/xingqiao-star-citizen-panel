@@ -1,0 +1,142 @@
+'use strict';
+const $=id=>document.getElementById(id),put=(id,v)=>{let t=v??'—';if($(id).textContent!==String(t))$(id).textContent=t};
+const iconPaths={
+speed:'M4 19a10 10 0 1 1 16 0M12 13l5-6M5 12h2m5-7v2m5 5h2M10 15a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+power:'M14 2 4 14h7l-1 8 10-13h-7Z',gun:'M4 19V7l2-4 2 4v12zm8 0V7l2-4 2 4v12zM3 15h6m2 0h6m3-11v15',
+thr:'M4 13 12 5l8 8M4 20l8-8 8 8',shield:'M12 2 3 5v6q1 7 9 11 8-4 9-11V5ZM12 6v11',
+cool:'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3',
+qt:'M16 3a10 10 0 1 0 5 6M14 7a6 6 0 1 0 3 4M12 12 22 2M19 2h3v3',
+radar:'M3 10a9 9 0 1 0 11-7M7 10a5 5 0 1 0 7-3M12 12 5 3',
+flare:'M12 1v6m0 10v6M1 12h6m10 0h6M4 4l4 4m8 8 4 4M4 20l4-4m8-8 4-4',
+noise:'M2 9q10-11 20 0M5 12q7-8 14 0M8 15q4-5 8 0M11 18h2',
+pin:'M12 22S4 14 4 10a8 8 0 1 1 16 0q0 5-8 12zM9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+hull:'M12 2 3 20l9-4 9 4ZM12 6v10',fuel:'M3 21h12M5 20V3h9v17M6 9h7m1 3h1q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4M19 7v3h2',
+diamond:'M12 2 2 12l10 10 10-10ZM13 7l-4 6h5l-3 4',
+gear:'M3 3h18M6 3l6 9 6-9m-6 9v7m-5-4h3v6H7zm7 0h3v6h-3z',
+link:'M10 8l3-3a4 4 0 1 1 6 6l-3 3m-2 2-3 3a4 4 0 1 1-6-6l3-3m0 6 8-8',
+vtol:'M12 17V3M6 9l6-6 6 6M3 20h18',
+hit:'M12 2v5m0 10v5M2 12h5m10 0h5M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0',
+missile:'M10 15 5 14l3-4 3-1q4-6 10-6 0 6-6 10l-1 3-4 3ZM3 21l4-4m8-9 1 1',
+alert:'M12 3 1 21h22ZM12 9v5m0 3v.3'
+};
+const ico=k=>'<svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="'+iconPaths[k]+'"/></svg>';
+document.querySelectorAll('[data-logo]').forEach(e=>e.insertAdjacentHTML('afterbegin',ico(e.dataset.logo)));
+$('noIcon').innerHTML=ico('radar');
+const good=x=>Number.isFinite(x),fix=(v,k=0,s='')=>good(v)?v.toFixed(k)+s:'—',pct=v=>fix(good(v)?v*100:null,0,'%'),clip=v=>Math.max(0,Math.min(1,v||0));
+const metrics=[['护盾','shield','shield','#62f7d0'],['船体','hp','hull','#e6efef'],['氢燃料','h2','fuel','#85d9f0'],['量子燃料','qf','diamond','#b1afff']];
+$('meters').innerHTML=metrics.map(([name,k,icon])=>'<div class="meter"><div class="row"><span data-logo>'+ico(icon)+name+'</span><b id="'+k+'">—</b></div><div class="bar"><i id="bar-'+k+'"></i></div></div>').join('');
+const switches=[['耦合','coupled','link'],['起落架','gear','gear'],['巡航','cruise','speed'],['垂直起降','vtol','vtol']];
+$('toggles').innerHTML=switches.map(([name,k,icon])=>'<div><span data-logo>'+ico(icon)+name+'</span><b id="'+k+'"></b></div>').join('');
+const alarms=[['受击','hit'],['导弹','missile'],['接近','alert']];
+$('alerts').innerHTML=alarms.map(([n,k])=>'<div id="alert-'+k+'">'+ico(k)+n+'</div>').join('');
+let ticks='<circle r="278" fill="none" stroke="#3a5f67"/><circle r="225" fill="none" stroke="#30535e" stroke-dasharray="2 7"/><path fill="none" stroke="#39606b" stroke-width="1" stroke-dasharray="6 8" d="M0 -225V225M-225 0H225"/>';
+for(let i=0;i<120;i++)ticks+='<path stroke="'+(i%5?'#42616d':'#9ad8d2')+'" stroke-width="'+(i%5?1:2)+'" transform="rotate('+i*3+')" d="M0 -274v'+(i%5?6:13)+'"/>';
+$('ticks').innerHTML=ticks;
+const abbr=['前','后','左','右'],angles=[0,180,270,90];
+function point(angle,r=244){let a=angle*Math.PI/180;return [Math.sin(a)*r,-Math.cos(a)*r].map(x=>x.toFixed(2)).join(' ')}
+function arc(a,b,c,w){return '<path fill="none" stroke="'+c+'" stroke-width="'+w+'" d="M'+point(a)+'A244 244 0 '+(b-a>180?1:0)+' 1 '+point(b)+'"/>'}
+let oldFaces='';
+function ring(d){
+ const a=[1,2,4].includes(d.faces?.length)?d.faces:[d.shield],n=a.length;
+ const key=JSON.stringify(a.map(x=>pct(x)));if(key===oldFaces)return;oldFaces=key;
+ let html='';
+ a.forEach((v,i)=>{
+  let center=angles[i],s=center-180/n+1.5,e=center+180/n-1.5,c=v<.2?'#ff7676':v<.45?'#ffc068':'#56f3cc';
+  html+=arc(s,e,'#24434b',19);
+  if(good(v)&&v>0)html+=arc(s,s+(e-s)*clip(v),c,16);
+  if(n>1){
+    let [x,y]=point(center,246).split(' ');
+    html+='<g transform="translate('+x+' '+y+')"><rect x="-42" y="-15" width="84" height="30" rx="3" fill="#0a2028" stroke="#497a80"/><text text-anchor="middle" y="6" font-size="17" font-weight="700" fill="#e1ffff">'+abbr[i]+' '+pct(v)+'</text></g>';
+  }
+ });
+ $('faces').innerHTML=html
+}
+const statusNames=['—','正常','关闭','轻微','轻微','严重','严重'],levels=['','ok','','warn','warn','bad','bad'];
+const systems=['电力','武器','推进器','护盾','冷却','量子引擎','雷达'],glyphs=['power','gun','thr','shield','cool','qt','radar'];
+const elect=['发电机','引擎','武器供电','冷却器','生命维持','重力系统','传感器','护盾发生器','护盾发射器'];
+const tabs=['系统状态','供电状态','武器状态','量子航行','飞行辅助','舱门灯光'];
+const phase=['—','关闭','待机','对准中','航行中','冷却中'];
+let tab=0,lastRows='',last={},demo=false,connected=false;
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function panel(d){
+ let a;
+ if(tab===4)a=['过载保护','瞄准辅助','速度限制','重力补偿','近地辅助','稳定控制'].map((label,i)=>[label,onOff(d.assists?.[i]),d.assists?.[i]?'ok':'',i%2?'hit':'thr']);
+ if(tab===5)a=[['外部灯光',onOff(d.lights),'','flare'],['舱门',['—','开启','关闭'][d.door]||'—',d.door===1?'warn':'','gear'],['门锁',['—','解锁','锁定'][d.lock]||'—',d.lock===2?'ok':'','shield'],['着陆',d.landed==null?'—':d.landed?'已着陆':'未着陆','','vtol'],['主模式',d.spooled==null?'—':d.spooled?'就绪':'切换中','','qt'],['加力',d.critical?'过低':onOff(d.engaged),d.critical?'warn':'','thr']];
+ if(tab===0)a=systems.map((n,i)=>{let v=d.systems?.[i]||0;return [n,statusNames[v]||'—',levels[v],glyphs[i]]});
+ if(tab===1)a=elect.map((n,i)=>{let v=d.power?.[i];return [n,onOff(v),v?'ok':'','power']});
+ if(tab===2){
+  a=(d.weapons||[]).map((w,i)=>[w.name||'武器 '+(i+1),w.ready?'就绪':w.on?'等待':'关闭',w.ready?'ok':'','gun']);
+  if(!a.length)a=[['武器','无数据','','gun']];
+ }
+ if(tab===3)a=[['状态',phase[d.quantum]||'—','','qt'],[d.target||'目标未指定','目标','','pin'],['预热',pct(d.spool),'','power'],['校准',pct(d.cal),'','hit'],['剩余距离',good(d.dist)?fix(d.dist/1000,1,' km'):'—','','radar'],['预计抵达',fix(d.eta,0,' 秒'),'','speed']];
+ let k=JSON.stringify([tab,a]);if(k===lastRows)return;lastRows=k;
+ put('tab',tabs[tab]);$('rows').classList.toggle('many',a.length>8);
+ const oldScroll=$('rows').scrollTop;
+ $('rows').innerHTML=a.map(([n,v,cl,ic])=>'<div class="line '+(cl||'')+'"><span data-logo>'+ico(ic)+'<span>'+esc(n)+'</span></span><strong>'+esc(v)+'</strong></div>').join('');
+ $('rows').scrollTop=oldScroll;
+ $('pages').innerHTML=tabs.map((_,i)=>'<i class="'+(i===tab?'sel':'')+'"></i>').join('');
+}
+const statusText={CONNECTING:'连接中',NO_GAME:'等待游戏启动',NEED_PASS:'请在控制中心填写连接代码',BAD_PASS:'请在控制中心更新连接代码',COOLDOWN:'遥测限流，正在重连',ERROR:'遥测暂不可用',STALE:'遥测已暂停',OFFLINE:'控制中心已断开'};
+function onOff(v){return v==null?'—':v?'开启':'关闭'}
+function show(d){
+ const active=d.status==='CONNECTED';let msg=active?(d.ship?'遥测在线':d.game===1?'游戏菜单':d.game===2?'游戏载入中':'等待进入载具'):(statusText[d.status]||'等待游戏');
+ put('live',demo?'演示数据':msg);$('live').className=demo?'warn':active?'ok':'';
+ put('demo',demo?'返回实时':'演示模式');
+ put('maker',d.maker||'舰船识别');put('title',d.ship||'未接入载具');
+ shipImage(d.art);
+ if(lanMode)$('demo').hidden=!demo&&(active&&!!d.ship||d.game===3||d.status==='OFFLINE');
+ put('reason',d.ship?'通用舰况':msg);
+ put('hint',d.ship?'暂无专属舰影':d.status==='OFFLINE'?(lanMode?'正在重连电脑':'请从星桥重新打开仪表'):$('demo').hidden?'请进入驾驶席':d.status==='NO_GAME'?'可先试用「演示模式」':'请进入驾驶席');
+ $('shieldTotal').parentElement.hidden=!d.ship||!good(d.shield);
+ put('shieldTotal',pct(d.shield));ring(d);panel(d);
+ put('speed',fix(d.speed));put('heading',fix(d.head,0,'°'));put('gforce',fix(d.g,1,' G'));put('vertical',fix(d.vs,1,' m/s'));
+ let max=[250,500,1000,1500,2000,5000].find(x=>x>=(d.speed??500))||Math.ceil(d.speed/1000)*1000;
+ put('half',max/2);put('max',max);$('pin').hidden=!good(d.speed);$('pin').style.left=clip(d.speed/max)*100+'%';
+ put('decoy',d.decoy);put('noise',d.noise);put('ready',d.weapons?d.weapons.filter(x=>x.ready).length+' / '+d.weapons.length:'—');
+ for(let [,k,,color] of metrics){
+  let v=d[k];put(k,pct(v));$('bar-'+k).style.width=clip(v)*100+'%';$('bar-'+k).style.background=v<.2?'#ff7975':color;$(k).className=good(v)&&v<.2?'bad':'';
+ }
+ $('track').firstElementChild.style.height=clip(d.boost)*100+'%';$('boost').lastElementChild.textContent=pct(d.boost);
+ switches.forEach(([,k])=>{let v=d[k];put(k,typeof v==='boolean'?onOff(v):['—','收起','展开中','展开','收起中'][v]||'—');$(k).parentElement.classList.toggle('on',v===true||v===3)});
+ $('mode').firstElementChild.textContent=['—','NAV','SCM','隐身'][d.mode]||'—';
+ $('mode').lastElementChild.textContent=d.spooled===false?'切换中':'主模式';
+ alarms.forEach(([,k],i)=>{$('alert-'+k).className=levels[d.systems?.[7+i]]||''});
+ put('alt',fix(d.alt,0,' m'));put('radar',fix(d.radar,0,' m'));put('place',d.place||'—');put('law',d.law||'—');
+ put('rate',fix(d.hz,1,' Hz'));put('server',fix(d.server,1,' FPS'));put('ping',fix(d.ping,0,' ms'));
+ instruments(d,msg);
+}
+const sample={status:'CONNECTED',ship:'Gladius · 短剑',model:'AEGS_Gladius',maker:'AEGIS DYNAMICS',speed:184,vs:3.4,head:216,g:1.2,h2:.82,qf:.94,hp:.96,shield:.86,faces:[.72,.94,.88,.90],boost:.78,gear:1,vtol:null,coupled:true,cruise:false,mode:2,systems:[1,3,1,1,1,2,1,2,2,2],power:[true,true,true,true,true,true,true,true,true],quantum:2,spool:0,cal:0,weapons:['机鼻炮','左翼炮','右翼炮'].map((name,i)=>({name,on:true,ready:i!==1})),decoy:48,noise:5,place:'斯坦顿 · 微科星',law:'微科公司',alt:1360,radar:426,hz:20,ping:48,server:28.7};
+function change(n){tab=(tab+n+tabs.length)%tabs.length;panel(demo?sample:last)}
+$('prev').onclick=()=>change(-1);$('next').onclick=$('tab').onclick=()=>change(1);
+$('demo').onclick=()=>{demo=!demo;setScene(0);show(demo?sample:last)};
+$('scene').onclick=()=>{setScene((scenario+1)%4);show(sample)};
+$('dim').onclick=()=>{const flag=document.body.classList.toggle('dim');$('dim').setAttribute('aria-pressed',flag);try{localStorage.setItem('dim',flag?'1':'0')}catch(_){}};
+try{if(localStorage.getItem('dim')==='1')$('dim').click()}catch(_){}
+$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>put('ann','请在浏览器菜单里选择全屏'))};
+if(!document.documentElement.requestFullscreen||!document.fullscreenEnabled)$('full').hidden=true;
+document.onfullscreenchange=()=>put('full',document.fullscreenElement?'退出全屏':'全屏');
+document.onkeydown=e=>{if($('sharing').open||!$('gate').hidden)return;if(e.key==='ArrowLeft')change(-1);if(e.key==='ArrowRight')change(1)};
+async function poll(){
+ if(lanMode&&!key)return;
+ const activeKey=key;
+ let ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),2000);
+ try{
+  let r=await fetch('/frame',{headers:{'X-Bridge':key||''},signal:ctl.signal,cache:'no-store'});
+  if(activeKey!==key)return;
+  if(lanMode&&r.status===403)return lockView('此设备已断开，请在电脑上重新配对。');
+  if(!r.ok)throw Error();
+  const data=await r.json();if(activeKey!==key)return;last=data;
+  if(last.status==='CONNECTED'&&last.ship&&!connected)demo=false;
+  connected=last.status==='CONNECTED'&&!!last.ship
+ }catch(_){if(activeKey!==key)return;last={status:'OFFLINE'};connected=false}
+ finally{clearTimeout(timeout)}
+ if(activeKey!==key)return;
+ if(!demo)show(last);else if(pane==='flight')instruments(sample,'演示');
+ if(lanMode&&!connected&&last.status==='OFFLINE'){
+  if(++misses>=5)return lockView('电脑暂不可达，请检查共享与无线网络。',true)
+ }else misses=0;
+ pollTimer=setTimeout(poll,document.hidden?1500:last.status==='CONNECTED'?100:800)
+}
+initInstruments();
+function utc(){put('clock',new Date().toISOString().slice(11,19))}
+utc();setInterval(utc,1000);startView();

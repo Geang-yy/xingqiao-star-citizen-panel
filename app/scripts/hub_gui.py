@@ -18,6 +18,8 @@ from single_instance import acquire, release
 from launcher import existing_bridge_pids
 from connection_dialog import CodeDialog
 from connection_code import PORTABLE
+import hub_startup
+import hub_tray
 
 STATUS_CN = {
     'CONNECTED': '已连接', 'CONNECTING': '连接中', 'NO_GAME': '未连接',
@@ -29,12 +31,15 @@ MODE_BACK = {v: k for k, v in MODE_CN.items()}
 
 
 class HubApp:
-    def __init__(self, root, center):
+    def __init__(self, root, center, background=False):
         self.root = root
         self.center = center
         self.cards = {}
         self._sig = None
         self._closed = False
+        self.tray = None
+        self._retry_at = 0
+        self._tray_misses = 0
         root.title('星桥 · 多屏中文控制中心    |    适用于《星际公民》 · 非官方工具')
         self.previews={}
         root.geometry(f"{min(980,root.winfo_screenwidth()-40)}x{min(785,root.winfo_screenheight()-96)}")
@@ -72,7 +77,19 @@ class HubApp:
         ttk.Label(top, textvariable=self.status_var, font=('Microsoft YaHei UI', 12, 'bold')).pack(side='left')
         ttk.Button(top, text='连接代码',style='Preview.TButton',command=lambda:CodeDialog(self.root,self.center.telemetry)).pack(side='right')
         ttk.Button(top, text='刷新设备', command=self._refresh).pack(side='right',padx=(6,6))
-        ttk.Button(top, text='退出', command=self.on_close).pack(side='right', padx=(0, 6))
+        ttk.Button(top, text='彻底退出', command=self.on_close).pack(side='right', padx=(0, 6))
+        self.hide_button = ttk.Button(top, text='隐藏到托盘', command=self.hide)
+        self.hide_button.pack(side='right', padx=(0, 6))
+        bar = ttk.Frame(root)
+        bar.pack(fill='x', padx=12, pady=(6, 0))
+        self.autorun = tk.BooleanVar(value=False)
+        self.switch = ttk.Checkbutton(bar, text='开机自启', variable=self.autorun, command=self.toggle_startup)
+        self.switch.pack(side='left', ipady=3, ipadx=4)
+        self.hint = ttk.Label(bar, foreground='#90a7bd', font=('Microsoft YaHei UI', 9))
+        self.hint.pack(side='left', padx=10)
+        self.mfd_host = None
+        ttk.Button(bar,text='舰载仪表 MFD',style='Preview.TButton',command=self.open_mfd).pack(side='right',padx=5)
+        self.sync_startup()
         ttk.Label(root, textvariable=self.unsup_var, foreground='#ffbf4a',
                   background='#0b1622', font=('Microsoft YaHei UI', 9)).pack(fill='x', padx=14)
         ttk.Label(root, text='每台设备可单独设置。更改自动保存。勾选「跟随场景」后，只有这一台会随游戏状态切换页面。',
@@ -89,7 +106,93 @@ class HubApp:
         self.inner.bind('<Configure>', self._on_inner_configure)
         self.canvas.bind('<Configure>', self._on_canvas_configure)
         self.canvas.bind_all('<MouseWheel>', self._on_mousewheel)
+        try:
+            self.tray = hub_tray.Tray()
+        except Exception:
+            self.tray = None
+        self.tray_hint()
+        root.protocol('WM_DELETE_WINDOW', self.hide)
+        if background and self.tray and self.tray.visible:
+            root.withdraw()
         self.poll()
+
+    def sync_startup(self):
+        try:
+            self.autorun.set(hub_startup.enabled())
+            self.switch.state(['!disabled'])
+        except OSError:
+            self.switch.state(['disabled'])
+
+    def toggle_startup(self):
+        try:
+            hub_startup.change(self.autorun.get(), lambda: messagebox.askyesno(
+                '开机自启', '已有另一个位置的星桥启动项。改用当前版本吗？', parent=self.root, default='no'))
+        except OSError:
+            messagebox.showerror('开机自启', '无法保存启动项，请检查当前用户权限及安装路径。', parent=self.root)
+        finally:
+            self.sync_startup()
+
+    def tray_hint(self):
+        ok = bool(self.tray and self.tray.visible)
+        self.hide_button.configure(state='normal' if ok else 'disabled')
+        self.hint.configure(text=('登录后静默启动。点 × 保持连接，双击托盘图标恢复窗口。' if ok
+                                  else '托盘暂不可用，点 × 将最小化。可尝试移到本机用户目录后再启动。'),
+                            foreground='#90a7bd' if ok else '#ffbf4a')
+
+    def hide(self):
+        if self._closed:
+            return
+        if self.root.grab_current():
+            self.root.grab_current().lift()
+            return
+        for p in self.previews.values():
+            if p.window.winfo_exists():
+                p.window.destroy()
+        self.previews.clear()
+        if self.tray and self.tray.visible:
+            self.root.withdraw()
+        else:
+            self.root.iconify()
+
+    def show(self):
+        self.sync_startup()
+        self.root.deiconify()
+        self.root.lift()
+        w = self.root.grab_current() or self.root
+        w.lift()
+        w.focus_force()
+
+    def open_mfd(self):
+        try:
+            import mfd
+            if self.mfd_host is None:
+                self.mfd_host = mfd.Display(self.center.telemetry)
+            self.mfd_host.open()
+        except Exception as exc:
+            self.show()
+            messagebox.showerror('舰载仪表','无法打开仪表，请检查星桥文件和浏览器。'+type(exc).__name__,parent=self.root)
+
+    def service_tray(self):
+        tray = self.tray
+        if not tray:
+            return
+        request, tray.pending = tray.pending, None
+        if request == hub_tray.QUIT:
+            self.on_close()
+            return
+        if request == hub_tray.MFD:
+            self.open_mfd()
+        if request == hub_tray.SHOW:
+            self.show()
+        if not tray.visible and time.monotonic() >= self._retry_at:
+            self._retry_at = time.monotonic() + 3
+            if tray.install():
+                self._tray_misses = 0
+            else:
+                self._tray_misses += 1
+                if self._tray_misses >= 2 and self.root.state() == 'withdrawn':
+                    self.show()
+            self.tray_hint()
 
     def _on_inner_configure(self, _event=None):
         self.canvas.configure(scrollregion=self.canvas.bbox('all'))
@@ -120,6 +223,9 @@ class HubApp:
         if self._closed:
             return
         try:
+            self.service_tray()
+            if self._closed:
+                return
             snap = self.center.snapshot()
             self._update(snap)
         except Exception as e:
@@ -137,6 +243,8 @@ class HubApp:
             if not t['fresh']:
                 shown = '数据过期'
         online = sum(1 for d in snap['devices'] if d.get('online'))
+        if self.tray:
+            self.tray.update(f'星桥 · 游戏{shown} · 面板 {online}/{len(snap["devices"])}\n双击打开控制中心，右键退出')
         self.status_var.set(f'游戏 · {shown}{age}     面板 {online}/{len(snap["devices"])}')
         if snap.get('unsupported'):
             self.unsup_var.set('已忽略的不支持设备：' + '、'.join(sorted(set(snap['unsupported']))))
@@ -231,6 +339,8 @@ class HubApp:
         if self._closed:
             return
         self._closed = True
+        if self.tray:
+            self.tray.close()
         if hasattr(self,"_polljob"):self.root.after_cancel(self._polljob)
         try:
             self.center.stop()
@@ -245,8 +355,16 @@ class HubApp:
 def main(argv=None):
     ap = argparse.ArgumentParser(description='星际公民多屏中文控制中心')
     ap.add_argument('--config', default=None)
+    ap.add_argument('--background', action='store_true')
+    ap.add_argument('--mfd',action='store_true')
     args = ap.parse_args(argv)
+    if args.mfd and hub_tray.wake_existing(True):return 0
+    if args.mfd:args.background=True
+    if not args.background and hub_tray.wake_existing():
+        return 0
     pids = existing_bridge_pids()
+    if args.background and not args.mfd and pids:
+        return 0
     if pids and PORTABLE:
         r=tk.Tk();r.withdraw()
         messagebox.showinfo('多屏控制中心','请先关闭旧的单设备面板，再启动多屏控制中心。',parent=r)
@@ -254,6 +372,8 @@ def main(argv=None):
         return 0
     mutex = acquire()
     if mutex is None:
+        if args.background or hub_tray.wake_existing():
+            return 0
         msg = '星际公民面板/多屏控制中心已经在运行，不会重复启动。'
         print(msg, flush=True)
         try:
@@ -263,17 +383,24 @@ def main(argv=None):
         except Exception:
             pass
         return 0
-    center = None
+    center = app = None
     try:
         root = tk.Tk()
-        center = ControlCenter()
+        if args.background:
+            root.withdraw()
+        center = ControlCenter(config_path=args.config)
         center.start()
-        app = HubApp(root, center)
-        root.protocol('WM_DELETE_WINDOW', app.on_close)
+        app = HubApp(root, center, background=args.background)
+        if args.background and not (app.tray and app.tray.visible):
+            root.deiconify()
+        if args.mfd:root.after(100,app.open_mfd)
         root.mainloop()
     except KeyboardInterrupt:
         pass
     finally:
+        if app and app.mfd_host:app.mfd_host.close()
+        if app and app.tray:
+            app.tray.close()
         if center is not None:
             try:
                 center.stop()

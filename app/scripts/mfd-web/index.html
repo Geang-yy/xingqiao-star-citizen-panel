@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>星桥 · 舰载多功能显示器</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="mfd.css"><link rel="stylesheet" href="mobile.css"></head>
+<body>
+<main id="console">
+<header><div class="mark"><svg viewBox="0 0 60 48" fill="none" stroke="currentColor" stroke-width="3"><path d="M30 3 48 42 30 31 12 42Z M30 14V31 M4 24 15 30M56 24 45 30"/></svg>星桥</div><nav id="views"><button data-pane="hull">舰况</button><button data-pane="flight">飞行</button><button data-pane="crew">人员</button><button data-pane="log">告警</button></nav><div class="spacer"></div><span id="live">连接中</span><button id="scene" hidden>换场景</button><button id="demo">演示模式</button><button id="dim" title="切换仪表亮度">亮度</button><button id="full">全屏</button></header>
+<div id="upper">
+<section id="craft" class="field">
+<div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
+<div class="orbit">
+<svg viewBox="-300 -300 600 600" id="dial"><g id="ticks"></g><g id="faces"></g></svg>
+<img id="ship" alt="舰船俯视图" hidden><span id="sketch" hidden>轮廓示意</span>
+<div id="unmapped"><span id="noIcon"></span><strong id="reason">等待遥测</strong><small id="hint">启动游戏并进入驾驶席</small></div>
+<div class="total" hidden>总护盾 <b id="shieldTotal">—</b></div>
+</div>
+<div class="identity"><span id="maker">舰船识别</span><strong id="title">等待连接</strong></div>
+<div id="alternate" hidden></div>
+</section>
+<section id="mid" class="field">
+<div class="slide"><button class="arrow" id="prev" aria-label="上一页">‹</button><button id="tab">系统状态</button><button class="arrow" id="next" aria-label="下一页">›</button></div>
+<div id="rows"></div><div id="pages"></div>
+</section>
+<section id="detail" class="field">
+<div id="speedPanel"><div class="row"><span class="cyan" data-logo="speed">航速</span><span class="mini">航向 <b id="heading">—</b></span><span class="mini">过载 <b id="gforce">—</b></span></div>
+<div class="row"><span id="speed">—</span><span class="unit">m/s</span><div class="spacer"></div><span class="mini">垂直速度 <b id="vertical">—</b></span></div>
+<div id="ruler"><div id="pin"></div></div><div class="scale"><span>0</span><span id="half">500</span><span id="max">1 000</span></div></div>
+<div class="split"><div class="row"><span data-logo="flare">诱饵</span><b id="decoy">—</b></div><div class="row"><span data-logo="noise">噪声</span><b id="noise">—</b></div></div>
+<div class="row ready"><span data-logo="gun">武器就绪</span><b id="ready">—</b></div>
+<div id="meters"></div>
+<div id="boost"><span>加力</span><div id="track"><i></i></div><strong>—</strong></div>
+</section>
+<section class="field" id="outside" hidden></section>
+<section class="field" id="mission" hidden></section>
+</div>
+<div id="lower">
+<div id="portable" class="field" hidden></div>
+<div id="toggles" class="field"></div>
+<div id="mode" class="field"><strong>—</strong><small>主模式</small></div>
+<div id="alerts" class="field"></div>
+<div class="field duo"><div class="row">海拔 <b id="alt">—</b></div><div class="row">雷达离地 <b id="radar">—</b></div></div>
+<div class="field duo location"><div class="row"><span data-logo="pin">位置</span><b id="place">—</b></div><div class="row">司法管辖区 <b id="law">—</b></div></div>
+</div>
+<footer><button id="ann">正在连接星桥</button><div class="stat">遥测频率 <b id="rate">—</b></div><div class="stat">本机 <b id="localFPS">—</b></div><div class="stat">服务器 <b id="server">—</b></div><div class="stat">延迟 <b id="ping">—</b></div><div class="stat">UTC <b id="clock">—</b></div></footer>
+</main>
+<dialog id="sharing" aria-label="手机与平板">
+ <div class="pairTitle"><strong>连接手机或平板</strong><button id="dismiss" aria-label="收起">×</button></div>
+ <div id="setup">
+  <p>手机和平板需与电脑在同一可信局域网。只读共享包含游戏位置、任务和仪表数据，使用未加密的 HTTP。</p>
+  <select id="interface" aria-label="选择本机网卡"></select>
+  <button class="primary" id="enable" disabled>开启局域网共享</button>
+ </div>
+ <div id="running" hidden>
+  <div id="invite">
+   <canvas id="qr" aria-label="一次性配对二维码"></canvas>
+   <div><h3>用相机扫码连接</h3><p>也可以在浏览器打开</p><strong id="address"></strong>
+   <p>输入一次性配对码</p><b id="digits"></b><small id="expiry"></small></div>
+  </div>
+  <div id="clients"></div>
+  <div class="actions"><button id="renew">再配一台</button><button id="disable">关闭共享</button></div>
+  <small>收起窗口后仍会共享。退出星桥或关闭共享会断开所有移动设备。</small>
+  <small>连不上时，请检查访客网络隔离和 Windows 防火墙对 TCP 29640 的限制。</small>
+ </div>
+ <div id="notice" role="status"></div>
+</dialog>
+<section id="gate" hidden><div id="login">
+ <strong>星桥　/　舰载仪表</strong><h1>连接这台电脑</h1>
+ <p>在电脑仪表点「手机 / 平板」，输入屏幕上的六位配对码。</p>
+ <form id="codeForm"><input aria-label="六位配对码" id="digitsInput" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000">
+ <button id="connect" class="primary">连接仪表</button></form>
+ <div id="feedback" role="status"></div><small>只在可信内网使用。请勿输入游戏连接代码或密码。</small>
+</div></section>
+<script src="instruments.js"></script><script src="lan.js"></script><script src="mfd.js"></script></body></html>

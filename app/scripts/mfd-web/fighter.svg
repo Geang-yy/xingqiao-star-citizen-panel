@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 370">
+ <defs>
+  <linearGradient id="metal"><stop stop-color="#4e8392"/><stop offset=".5" stop-color="#b2e3e6"/><stop offset="1" stop-color="#6598a4"/></linearGradient>
+  <g id="wing" stroke="#9edce2" stroke-linejoin="round" stroke-width="2">
+   <path d="M166 81 132 148 99 187 26 235 13 278 118 251 146 286 158 249Z" fill="#38616e"/>
+   <path d="M136 157 39 235 24 259 120 237Z" fill="#6e9daa"/>
+   <path d="M125 182 63 230 113 218Z" fill="#304e5c"/>
+   <path d="M118 165 129 121 150 150 141 225 130 314 105 314 100 271Z" fill="url(#metal)"/>
+   <path d="M112 253 133 233 128 303 108 303Z" fill="#1c404d"/>
+   <path d="M106 317H129L124 332H109Z" fill="#60eaca" stroke="#79dccc"/>
+   <path d="M95 270 117 244 99 304 54 332 59 314Z" fill="#6f9ba4"/>
+   <path d="M22 210 17 284" stroke-width="5"/>
+  </g>
+ </defs>
+ <use href="#wing"/><use href="#wing" transform="translate(340) scale(-1 1)"/>
+ <path d="M170 8 182 82 193 127 202 200 190 286 181 317 159 317 150 286 138 200 147 127 158 82Z" fill="url(#metal)" stroke="#b4e9ef" stroke-width="2"/>
+ <path d="M170 82 184 136 181 168 170 175 159 168 156 136Z" fill="#163b48" stroke="#a5e4e9" stroke-width="3"/>
+ <path d="M151 188H189L182 268H158Z" fill="#3d6473"/><path d="M170 190V280M153 213H187M155 226H185M156 239H184" stroke="#8ebfc8" stroke-width="3"/>
+ <path d="M158 322H182L178 344H162Z" fill="#4dbda8"/>
+</svg>

@@ -32,7 +32,9 @@ def run():
     if sys.argv[1:]==['--direction']:
         import deck_check
         return deck_check.main([])
-    return hub_gui.main([])
+    if sys.argv[1:]==['--mfd']:
+        return hub_gui.main(['--mfd'])
+    return hub_gui.main(['--background'] if sys.argv[1:]==['--background'] else [])
 if __name__=='__main__':
     try:rc=run()
     except Exception as exc:
