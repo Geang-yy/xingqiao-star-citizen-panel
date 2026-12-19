@@ -141,6 +141,22 @@ def scene_for_frame(frame):
         return None, None
 
 
+def _carry_contract(frame, previous):
+    # ActorContract.details is sent once per revision, sometimes a few frames late.
+    # Only complete an incoming frame before it becomes visible to hub consumers.
+    if (previous is None or frame.header.sequence < previous.header.sequence
+            or frame.game.state in (1, 2) or previous.game.state in (1, 2)):
+        return
+    state = frame.actor.state
+    if not state.HasField('tracked_contract'):
+        return
+    task = state.tracked_contract
+    old = previous.actor.state.tracked_contract
+    if (not task.HasField('details') and task.revision == old.revision
+            and old.HasField('details')):
+        task.details.CopyFrom(old.details)
+
+
 class TelemetryHub:
     """One TelemetryStream subscription and one shared TriggerGameAction channel."""
     def __init__(self, target=None, passphrase_reader=None, action_timeout=3.0):
@@ -284,6 +300,8 @@ class TelemetryHub:
                         if first:
                             self.stream_connections+=1
                             first=False
+                        else:
+                            _carry_contract(frame, self.latest)
                         self._set(status='CONNECTED',latest=frame)
             except grpc.RpcError as e:
                 code=e.code()

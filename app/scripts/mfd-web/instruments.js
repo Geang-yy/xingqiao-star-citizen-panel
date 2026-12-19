@@ -177,8 +177,11 @@ function walkPanel(d){
   '<div class="envBlock '+(v.air===false?'bad':'')+'">'+ico('noise')+'<strong>'+val+'</strong><small>环境空气</small></div>'+
   [['环境温度',fix(v.outside,1,' °C')],['重力',fix(v.gravity,2,' G')],['气压',fix(v.pressure,2,' atm')],['辐射速率',fix(v.radiation,3)],['停火区',d.safe==null?'—':d.safe?'是':'否']].map(([label,value])=>'<div class="row"><span>'+label+'</span><b>'+esc(value)+'</b></div>').join(''));
  const progress=t?.total?t.done+'/'+t.total:'—';
+ const title=!t?'暂无追踪任务':t.pending?'正在同步任务':t.title||'已追踪任务';
+ const objective=!t?'在游戏内选择追踪任务后，这里会显示任务目标和进度。':
+  t.pending?'等待游戏发送当前任务详情。':t.description||'等待下一步目标';
  set($('mission'),caption('追踪任务',progress)+
-  '<article><small>当前目标</small><h2>'+esc(t?.title||'暂无追踪任务')+'</h2><p>'+esc(t?.description||(t?'等待下一步目标':'在游戏内选择追踪任务后，这里会显示任务目标和进度。'))+'</p></article>'+
+  '<article><small>当前目标</small><h2>'+esc(title)+'</h2><p>'+esc(objective)+'</p></article>'+
   asGauge('完成进度',t?.total?t.done/t.total:null,'#60ebc5'));
  set($('portable'),cell('本机帧耗时',fix(d.frameMs,1,' ms'))+cell('显卡耗时',fix(d.gpu,1,' ms'))+cell('丢包率',fix(d.loss,1,'%'))+cell('区域状态',d.safe==null?'—':d.safe?'停火区':'非停火区'));
 }

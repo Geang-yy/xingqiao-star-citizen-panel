@@ -715,8 +715,10 @@ def _special_visual(cell, frame, actions):
         if actor is None or not actor.HasField('state'):
             return make_visual('special', label, '无数据', '', DIM, badge=badge)
         st = actor.state
-        if not st.HasField('tracked_contract') or not st.tracked_contract.HasField('details'):
+        if not st.HasField('tracked_contract'):
             return make_visual('special', label, '无任务', '只读', DIM, badge=badge)
+        if not st.tracked_contract.HasField('details'):
+            return make_visual('special', label, '同步中', '只读', DIM, badge=badge)
         d = st.tracked_contract.details
         total = int(d.objectives_total)
         done = int(d.objectives_completed)
@@ -725,7 +727,7 @@ def _special_visual(cell, frame, actions):
             text = f'{done}/{total}'
             sub = '只读'
         else:
-            text = (title[:4] + '…' if len(title) > 5 else title) or '无任务'
+            text = (title[:4] + '…' if len(title) > 5 else title) or '已追踪'
             sub = '只读'
         return make_visual('special', label, text, sub, CYAN, badge=badge)
     return make_visual('special', label, '无数据', '', DIM, badge=badge)

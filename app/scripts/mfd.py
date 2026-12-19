@@ -26,8 +26,9 @@ def crew(r):
     actor=field(r,'actor')
     if actor is None:return None
     state=field(actor,'state');v=field(actor,'vitals');env=field(actor,'environment')
-    contract=field(field(state,'tracked_contract'),'details')
-    task=None
+    tracked=field(state,'tracked_contract')
+    contract=field(tracked,'details')
+    task={'pending':True} if tracked is not None else None
     if contract is not None:
         objective=f(field(contract,'current_objective'),'text') or ''
         task=dict(title=contract.title[:140],description=objective[:520],
