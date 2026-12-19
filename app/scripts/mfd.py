@@ -209,7 +209,7 @@ class Display:
         for root,exe in [('ProgramFiles(x86)','Microsoft/Edge/Application/msedge.exe'),('ProgramFiles','Google/Chrome/Application/chrome.exe')]:
             path=Path(os.environ.get(root,'C:/Program Files'))/exe
             if path.is_file():
-                profile=Path(os.environ['LOCALAPPDATA'])/'XingQiaoPanel'/'mfd-browser'
+                profile=Path(os.environ['LOCALAPPDATA'])/'XingQiaoPanel'/'share'/'mfd-browser'
                 subprocess.Popen([str(path),'--user-data-dir='+str(profile),'--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-sync','--disable-extensions','--app='+self.url,*display()],close_fds=True)
                 return
         os.startfile(self.url)
