@@ -226,6 +226,8 @@ class Display:
                     self.sample=seq,now
             else:self.sample=self.rate=self.sequence=None
             d=encode(snap,self.rate)
+            if d.get('ship') and snap.get('recent'):
+                d['recent']=snap['recent']
             k=model_key(d.get('model',''))
             if k and k in self.fleet:d['art']='ships/'+self.fleet[k]+'.png'
             elif k=='aegs_gladius':d['art']='fighter.svg'

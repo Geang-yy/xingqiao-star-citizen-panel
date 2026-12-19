@@ -74,11 +74,23 @@ function cooling(d){
  }
  return ['冷却',statusNames[lamp]||'—',levels[lamp],'cool',detail];
 }
+function weaponRow(d){
+ const lamp=d.systems?.[1]||0, total=d.weapons?.length||0;
+ if(!total)return ['武器',statusNames[lamp]||'—',levels[lamp],'gun'];
+ const ready=d.weapons.filter(w=>w.ready).length;
+ const warning=lamp>=3&&lamp<=6?levels[lamp]:'';
+ const note='武器告警灯：'+(statusNames[lamp]||'—')+' · 可开火 '+ready+'/'+total;
+ return ['武器',ready+'/'+total+' 就绪',warning==='bad'?'bad':ready===total?'ok':'','gun',note,warning];
+}
+function hitLight(d){
+ const raw=d.systems?.[7];
+ return raw>=3&&raw<=6?raw:d.recent?.hit||raw;
+}
 function panel(d){
  let a;
  if(tab===4)a=['过载保护','瞄准辅助','速度限制','重力补偿','近地辅助','稳定控制'].map((label,i)=>[label,onOff(d.assists?.[i]),d.assists?.[i]?'ok':'',i%2?'hit':'thr']);
  if(tab===5)a=[['外部灯光',onOff(d.lights),'','flare'],['舱门',['—','开启','关闭'][d.door]||'—',d.door===1?'warn':'','gear'],['门锁',['—','解锁','锁定'][d.lock]||'—',d.lock===2?'ok':'','shield'],['着陆',d.landed==null?'—':d.landed?'已着陆':'未着陆','','vtol'],['主模式',d.spooled==null?'—':d.spooled?'就绪':'切换中','','qt'],['加力',d.critical?'过低':onOff(d.engaged),d.critical?'warn':'','thr']];
- if(tab===0)a=systems.map((n,i)=>{if(i===4)return cooling(d);let v=d.systems?.[i]||0;return [n,statusNames[v]||'—',levels[v],glyphs[i]]});
+ if(tab===0)a=systems.map((n,i)=>{if(i===1)return weaponRow(d);if(i===4)return cooling(d);let v=d.systems?.[i]||0;return [n,statusNames[v]||'—',levels[v],glyphs[i]]});
  if(tab===1)a=elect.map((n,i)=>{let v=d.power?.[i];return [n,onOff(v),v?'ok':'','power']});
  if(tab===2){
   a=(d.weapons||[]).map((w,i)=>[w.name||'武器 '+(i+1),w.ready?'就绪':w.on?'等待':'关闭',w.ready?'ok':'','gun']);
@@ -89,7 +101,19 @@ function panel(d){
  put('tab',tabs[tab]);$('rows').classList.toggle('many',a.length>8);
  const oldScroll=$('rows').scrollTop;
  $('rows').innerHTML=a.map(([n,v,cl,ic])=>'<div class="line '+(cl||'')+'"><span data-logo>'+ico(ic)+'<span>'+esc(n)+'</span></span><strong>'+esc(v)+'</strong></div>').join('');
- if(tab===0)$('rows').children[4].title=a[4][4];
+ if(tab===0){
+  const weapons=$('rows').children[1], [, , , ,note,warning]=a[1];
+  $('rows').children[4].title=a[4][4];
+  if(note)weapons.title=note;
+  if(warning){
+   const mark=document.createElement('span');
+   mark.className='warningMark '+warning;
+   mark.setAttribute('role','img');
+   mark.setAttribute('aria-label',warning==='bad'?'严重告警':'轻微告警');
+   mark.innerHTML=ico('alert');
+   weapons.firstElementChild.append(mark);
+  }
+ }
  $('rows').scrollTop=oldScroll;
  $('pages').innerHTML=tabs.map((_,i)=>'<i class="'+(i===tab?'sel':'')+'"></i>').join('');
 }
@@ -110,15 +134,18 @@ function show(d){
  put('speed',fix(d.speed));put('heading',fix(d.head,0,'°'));put('gforce',fix(d.g,1,' G'));put('vertical',fix(d.vs,1,' m/s'));
  let max=[250,500,1000,1500,2000,5000].find(x=>x>=(d.speed??500))||Math.ceil(d.speed/1000)*1000;
  put('half',max/2);put('max',max);$('pin').hidden=!good(d.speed);$('pin').style.left=clip(d.speed/max)*100+'%';
- put('decoy',d.decoy);put('noise',d.noise);put('ready',d.weapons?d.weapons.filter(x=>x.ready).length+' / '+d.weapons.length:'—');
+ put('decoy',d.decoy);put('noise',d.noise);put('ready',d.weapons?.length?d.weapons.filter(x=>x.ready).length+' / '+d.weapons.length:'—');
  for(let [,k,,color] of metrics){
-  let v=d[k];put(k,pct(v));$('bar-'+k).style.width=clip(v)*100+'%';$('bar-'+k).style.background=v<.2?'#ff7975':color;$(k).className=good(v)&&v<.2?'bad':'';
+  let v=d[k];put(k,pct(v));
+  $(k).closest('.meter').classList.toggle('falling',good(v)&&!!d.recent?.[k]);$('bar-'+k).style.width=clip(v)*100+'%';$('bar-'+k).style.background=v<.2?'#ff7975':color;$(k).className=good(v)&&v<.2?'bad':'';
  }
  $('track').firstElementChild.style.height=clip(d.boost)*100+'%';$('boost').lastElementChild.textContent=pct(d.boost);
  switches.forEach(([,k])=>{let v=d[k];put(k,typeof v==='boolean'?onOff(v):['—','收起','展开中','展开','收起中'][v]||'—');$(k).parentElement.classList.toggle('on',v===true||v===3)});
  $('mode').firstElementChild.textContent=['—','NAV','SCM','隐身'][d.mode]||'—';
  $('mode').lastElementChild.textContent=d.spooled===false?'切换中':'主模式';
- alarms.forEach(([,k],i)=>{$('alert-'+k).className=levels[d.systems?.[7+i]]||''});
+ const hit=hitLight(d);
+ alarms.forEach(([,k],i)=>{$('alert-'+k).className=levels[i===0?hit:d.systems?.[7+i]]||''});
+ $('craft').classList.toggle('struck',hit>=3&&hit<=6);
  put('alt',fix(d.alt,0,' m'));put('radar',fix(d.radar,0,' m'));put('place',d.place||'—');put('law',d.law||'—');
  put('rate',fix(d.hz,1,' Hz'));put('server',fix(d.server,1,' FPS'));put('ping',fix(d.ping,0,' ms'));
  instruments(d,msg);

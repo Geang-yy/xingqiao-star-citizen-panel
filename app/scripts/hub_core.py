@@ -155,6 +155,7 @@ class TelemetryHub:
         self.latest = None
         self.last_frame = 0.0
         self.last_progress = 0.0
+        self._recent = {}
         self.actions = set()
         self.holdable = set()
         self.generation = 0
@@ -163,14 +164,44 @@ class TelemetryHub:
         self.action_stub = None
         self._started = False
 
+    def _track_impacts(self, frame, now):
+        # Read every stream frame. A short HIT light can fall between two HTTP polls.
+        # Health or shield loss alone never establishes the cause.
+        v = frame.vehicle.state
+        old = self.latest
+        prev = old.vehicle.state if old is not None else None
+        if (prev is None or now - self.last_progress > STALE_FRAME_SECONDS
+                or frame.header.sequence <= old.header.sequence
+                or not (v.class_name or v.name)
+                or (v.class_name, v.name) != (prev.class_name, prev.name)):
+            self._recent.clear()
+            prev = None
+        if frame.HasField('game') and frame.game.state in (1, 2):
+            self._recent.clear()
+            return
+        hit = v.annunciators.hit
+        if 3 <= hit <= 6:
+            self._recent['hit'] = (now, hit)
+        for field, key in (('health', 'hp'), ('shields', 'shield')):
+            if not v.HasField(field):
+                self._recent.pop(key, None)
+            elif prev is not None and prev.HasField(field):
+                before, after = ((prev.health, v.health) if key == 'hp'
+                                 else (prev.shields.level, v.shields.level))
+                if 0 <= after < before <= 1 and before - after >= .0001:
+                    self._recent[key] = (now, True)
+
     def _set(self, *, status=None, latest=None, clear_actions=False):
         with self._lock:
             if status is not None and status != self.status:
                 self.status = status
                 self.generation += 1
+                self._recent.clear()
             if latest is not None:
                 if self.latest is None or latest.header.sequence!=self.latest.header.sequence:
-                    self.last_progress = time.monotonic()
+                    now = time.monotonic()
+                    self._track_impacts(latest, now)
+                    self.last_progress = now
                 self.latest = latest
                 self.last_frame = time.monotonic()
             if clear_actions:
@@ -182,11 +213,13 @@ class TelemetryHub:
 
     def snapshot(self):
         with self._lock:
+            now = time.monotonic()
             fresh = (self.status == 'CONNECTED' and self.latest is not None
-                     and (time.monotonic() - self.last_frame) <= STALE_FRAME_SECONDS)
+                     and (now - self.last_frame) <= STALE_FRAME_SECONDS)
             return {'status': self.status, 'latest': self.latest,
                     'last_frame': self.last_frame, 'actions': set(self.actions),
                     'last_progress': self.last_progress,
+                    'recent': {k:v for k,(t,v) in self._recent.items() if fresh and now-t < 3.0},
                     'holdable': self.holdable.intersection(self.actions),
                     'generation': self.generation, 'fresh': fresh,
                     'stream_connections': self.stream_connections,
@@ -209,6 +242,7 @@ class TelemetryHub:
             self.status='CONNECTING'
             self.actions.clear()
             self.latest=None
+            self._recent.clear()
             self.last_frame=0.0
             channel=self.action_channel
             self.action_stub=None

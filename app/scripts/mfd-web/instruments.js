@@ -75,6 +75,8 @@ function diagnostics(d){
   const name=i<7?systems[i]:alarms[i-7]?.[0];
   if(name)issues.set(name,v>=5?2:1)
  }
+ const hit=hitLight(d);
+ if(hit>=3&&hit<=6)issues.set('受击',hit>=5?2:1);
  if(d.critical)issues.set('加力储备过低',1);
  return issues
 }
@@ -91,11 +93,11 @@ function logWarnings(d,context){
  if(d.ship)for(const name of currentWarnings.keys())if(!issues.has(name))add(name,0);
  currentWarnings=issues;events.splice(48);
  const hot=[...issues].sort((a,b)=>b[1]-a[1]);
- const list=hot.map(([name,level])=>name+(alarms.some(a=>a[0]===name)?'警报':name.includes('储备')?'':level===2?' · 严重':' · 轻微'));
+ const list=hot.filter(([name])=>name!=='受击').map(([name,level])=>name+(alarms.some(a=>a[0]===name)?'警报':name.includes('储备')?'':level===2?' · 严重':' · 轻微'));
  const state=hot.length?(hot[0][1]===2?'bad':'warn'):'';
  let badge=document.querySelector('[data-pane="log"]');badge.className=state;
  badge.textContent='告警'+(hot.length?' '+hot.length:'');
- return {list:list.join('　'),state};
+ return {list,state,hit:issues.has('受击')};
 }
 function instruments(d,msg){
  frameView=d;
@@ -112,9 +114,13 @@ function instruments(d,msg){
  else if(foot)put('live',d.crew.movement===2?'舱外活动':'步行中');
  put('localFPS',fix(d.fps,1,' FPS'));
  const alertsNow=logWarnings(d,context);
- const note=alertsNow.list||(d.ship?(d.systems?.some(x=>x>0)?'当前无系统警报':'未提供故障通告'):foot?'人员遥测在线':msg);
+ const impact=[];
+ if(alertsNow.hit)impact.push(d.systems?.[7]>=3&&d.systems[7]<=6?'受击警报':'刚刚受击');
+ if(d.recent?.hp)impact.push('船体下降');
+ if(d.recent?.shield)impact.push('护盾下降');
+ const note=[...impact,...alertsNow.list].join('　')||(d.ship?(d.systems?.some(x=>x>0)?'当前无系统警报':'未提供故障通告'):foot?'人员遥测在线':msg);
  put('ann',(demo?'演示 · ':'')+note+(d.safe?'　·　停火区':''));
- $('ann').className=alertsNow.state;
+ $('ann').className=alertsNow.state||(impact.length?'warn':'');
  const id=(demo?'demo'+scenario:'live')+'|'+(d.model||d.ship||'');
  if(seriesEpoch!==id||!good(d.speed)){series.length=0;seriesEpoch=id;sampled=0}
  let now=performance.now();

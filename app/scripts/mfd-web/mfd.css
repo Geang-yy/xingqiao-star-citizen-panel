@@ -105,6 +105,17 @@ body.dim{filter:brightness(.54)}
 .evt time{font:.78rem var(--num);color:#96c3cc}.evt b{margin-left:auto;color:var(--ac);font-size:.84rem}.quiet{padding:2rem 0;text-align:center;color:var(--soft)}
 @media(max-aspect-ratio:3/2){.value{padding:.45rem .3rem}}
 .line>span>span{overflow:hidden;text-overflow:ellipsis}
+#craft.struck{box-shadow:inset 0 0 1.8rem #ff58494a;border-color:#ff897e}
+#alerts #alert-hit:is(.warn,.bad){color:#fff!important;background:#982f35;box-shadow:inset 0 0 0 .09rem #ff9790}
+.meter.falling .row span:after{content:"↓ 下降";font-size:.78rem;color:var(--warm);font-weight:bold}
+.meter.falling:has(#hp) .row span:after{color:var(--danger)}
+.line .warningMark{display:flex;flex:none;font-size:1.04em}
+.line .warningMark .ico{stroke-width:2.2}
+@media(max-aspect-ratio:11/10){
+ .line:has(.warningMark){gap:.08rem;padding-inline:.22rem}
+ .line:has(.warningMark) [data-logo]{gap:.17rem}
+ .line:has(.warningMark) strong{font-size:.8rem;padding-inline:.22rem}
+}
 #rows.many{overflow-y:auto;grid-auto-rows:minmax(2.3rem,1fr)}
 #rows.many .line{font-size:.84rem}#rows.many strong{font-size:.72rem}
 .duo .row{overflow:hidden}.duo b{min-width:0;overflow:hidden;text-overflow:ellipsis}
