@@ -40,7 +40,13 @@ body.dim{filter:none}body.dim main{filter:brightness(.54)}
  header button,#views button{height:max(38px,2.5rem);font-size:.95rem;padding:0 .56rem;min-width:0}
  #live{font-size:.88rem;margin:0}
  #views{order:10;flex:1 0 100%;height:auto;gap:.32rem}
- #views button{flex:1;font-size:1.07rem}
+ #views button{flex:1 1 auto;font-size:1rem;white-space:nowrap;padding-inline:.13rem}
+ .taskView #mission{padding:.65rem;gap:.2rem}
+ .taskView #mission .cap{gap:.4rem;min-height:36px}
+ .taskView #mission #taskBack{min-height:36px;font-size:1rem}
+ .taskView #mission article{padding:.8rem;margin:.22rem 0}
+ .taskView #mission h2{font-size:1.33rem;margin:.3rem 0}
+ .taskView.walking #outside{grid-column:1/-1}
  #upper{grid-template-columns:minmax(0,1.27fr) minmax(0,1fr);grid-template-rows:max(64vw,19.5rem) 24rem}
  #craft{grid-template-rows:minmax(0,1fr) 13%}
  .orbit{width:100%;height:auto;aspect-ratio:1}
@@ -79,6 +85,11 @@ body.dim{filter:none}body.dim main{filter:brightness(.54)}
 @media(min-aspect-ratio:11/10) and (max-height:550px) and (orientation:landscape){
  main{width:100vw;height:100vh;height:100dvh;grid-template-rows:10% 64.6% 17% 7%}
  header button,#views button{height:96%;font-size:1.18rem;min-width:5rem}
+ #views button{min-width:3.8rem;padding-inline:.42rem}
+ .taskView #mission{padding:.54rem .72rem;gap:.1rem}
+ .taskView #mission .cap{min-height:30px}
+ .taskView #mission article{margin:.27rem 0;padding:.56rem .78rem}
+ .taskView #mission h2{margin:.2rem 0 .4rem}
  #live,.line,.stat b,#ann{font-size:1.03rem}
  #mid{grid-template-rows:14% 81% 5%}.slide button{font-size:1.27rem}.arrow{width:25%}
 }

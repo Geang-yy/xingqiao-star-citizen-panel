@@ -3,6 +3,7 @@
 let pane='hull',scenario=0,baseDemo,previousContext,recordKey='',currentWarnings=new Map();
 const events=[],series=[];
 let liveArchive=[];
+let taskReturn='hull',taskFromDeck=false;
 let sampled=0,seriesEpoch='',lastGraphic='',frameView={},shownArt='',lastDemo=false;
 function shipImage(path){
  const src=/^(fighter\.svg|f8c\.svg|ships\/[a-f0-9]{64}\.png)$/.test(path)?path:'';
@@ -46,28 +47,41 @@ function initInstruments(){
   }
  },true);
  baseDemo={...sample,art:'fighter.svg',game:3,fps:76.2,loss:0,frameMs:13.1,gpu:10.2,peak:5.4,thrust:.63,density:.87,engaged:false,critical:false,door:2,lock:2,landed:false,lights:true,assists:[true,true,true,false,true,true],spooled:true,
-  crew:{vitals:[.97,.98,.72,.65],temp:36.7,heart:78,pressure:1.01,gravity:1,outside:21.2,air:true,radiation:0,movement:3,role:1}};
+  crew:{task:{title:'补给运输',description:'把剩余两箱补给送到空间站货运中心。',done:2,total:4},vitals:[.97,.98,.72,.65],temp:36.7,heart:78,pressure:1.01,gravity:1,outside:21.2,air:true,radiation:0,movement:3,role:1}};
  setScene(0);
  document.querySelectorAll('[data-pane]').forEach(el=>el.onclick=()=>choose(el.dataset.pane));
  $('ann').onclick=()=>choose(pane==='log'?(frameView.ship?'hull':frameView.crew?'crew':'hull'):'log');
- const panes=['hull','flight','crew','log'];
- for(const node of [$('mid'),$('craft')]){
+ $('mission').addEventListener('click',e=>{
+  if(e.target.closest('#taskBack')&&pane==='task'){
+   const deck=taskFromDeck;
+   choose(taskReturn);
+   if(deck)$('takeDeck').click()
+  }
+ });
+ const panes=['hull','flight','crew','task','log'];
+ for(const node of [$('mid'),$('craft'),$('mission')]){
   let start;
-  node.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;start=[e.clientX,e.clientY]});
+  node.addEventListener('pointerdown',e=>{if(e.target.closest('button')||(node.id==='mission'&&pane!=='task'))return;start=[e.clientX,e.clientY]});
   node.addEventListener('pointercancel',()=>start=null);
   node.addEventListener('pointerup',e=>{
     if(!start)return;
     const dx=e.clientX-start[0],dy=e.clientY-start[1];start=null;
     if(Math.abs(dx)<48||Math.abs(dx)<1.5*Math.abs(dy))return;
     const n=dx>0?-1:1;
-    if(node.id==='mid')change(n);else choose(panes[(panes.indexOf(pane)+n+4)%4]);
+    if(node.id==='mid')change(n);else choose(panes[(panes.indexOf(pane)+n+panes.length)%panes.length]);
   })
  }
  $('alternate').addEventListener('click',e=>{
    if(e.target.closest('#clearLog')){events.length=0;drawAlternate(frameView)}
  });
 }
-function choose(next){pane=next;drawAlternate(frameView)}
+function choose(next){
+ if(next==='task'&&pane!=='task'){
+  taskReturn=pane;
+  taskFromDeck=!$('cockpit').hidden
+ }
+ pane=next;drawAlternate(frameView)
+}
 function diagnostics(d){
  const issues=new Map();
  for(let [i,v] of (d.systems||[]).entries()){
@@ -104,7 +118,10 @@ function instruments(d,msg){
  const foot=!d.ship&&d.game===3&&[1,2].includes(d.crew?.movement);
  const context=foot?'foot':d.ship?'ship':'wait';
  if(previousContext!==context){
-  if(foot)pane='crew';
+  if(pane==='task'){
+   if(foot)taskReturn='crew';
+   else if(previousContext==='foot'||context==='wait')taskReturn='hull'
+  }else if(foot)pane='crew';
   else if(context==='ship'&&previousContext==='foot')pane='hull';
   else if(context==='wait'&&pane!=='log')pane='hull';
   previousContext=context;
@@ -165,30 +182,40 @@ function report(d){
  const lines=events.map(e=>'<div class="evt"><time>'+e.stamp+'</time><span>'+esc(e.label)+'</span><b class="'+['','warn','bad'][e.severity]+'">'+['解除','提示','严重'][e.severity]+'</b></div>').join('');
  return '<div class="cap"><strong>告警记录</strong><span>UTC · 本次窗口</span><button id="clearLog">清空</button></div><div class="history">'+(lines||'<div class="quiet">暂无记录</div>')+'</div><div class="kv report">'+cell('帧耗时',fix(d.frameMs,1,' ms'))+cell('显卡耗时',fix(d.gpu,1,' ms'))+cell('丢包率',fix(d.loss,1,'%'))+'</div>'
 }
+function missionCard(d,expanded){
+ const t=d.crew?.task,waiting=d.status!=='CONNECTED'||!d.crew;
+ const progress=t?.total?t.done+'/'+t.total:'—';
+ const title=waiting?'等待任务遥测':!t?'暂无追踪任务':t.pending?'正在同步任务':t.title||'已追踪任务';
+ const objective=waiting?'等待游戏传回角色信息。':!t?'在游戏内选择追踪任务后，这里会显示任务目标和进度。':
+  t.pending?'等待游戏发送当前任务详情。':t.description||'等待下一步目标';
+ const dest=taskFromDeck?'操控台':({hull:'舰况',crew:'人员',flight:'飞行',log:'告警'}[taskReturn]||'仪表');
+ const back=expanded?'<button id="taskBack">‹ 返回'+dest+'</button>':'';
+ return '<div class="cap"><strong>追踪任务</strong><span>'+esc(progress)+'</span>'+back+'</div>'+
+  '<article><small>当前目标</small><h2>'+esc(title)+'</h2><p>'+esc(objective)+'</p></article>'+
+  asGauge('完成进度',t?.total?t.done/t.total:null,'#60ebc5')
+}
 function walkPanel(d){
- const walk=!d.ship&&d.game===3&&[1,2].includes(d.crew?.movement)&&['crew','log'].includes(pane);
+ const expanded=pane==='task';
+ const walk=!d.ship&&d.game===3&&[1,2].includes(d.crew?.movement)&&(expanded||['crew','log'].includes(pane));
  document.body.classList.toggle('walking',walk);
- for(const id of ['outside','mission','portable'])$(id).hidden=!walk;
- if(!walk)return;
- const v=d.crew,t=v.task;
+ document.body.classList.toggle('taskView',expanded);
+ for(const id of ['outside','portable'])$(id).hidden=!walk;
  const set=(el,html)=>{if(el._value!==html){el.innerHTML=html;el._value=html}};
+ $('mission').hidden=!walk&&!expanded;
+ if(walk||expanded)set($('mission'),missionCard(d,expanded));
+ else if($('mission')._value)set($('mission'),'');
+ if(!walk)return;
+ const v=d.crew;
  const val=v.air==null?'未报告':v.air?'可呼吸':'不可呼吸';
  set($('outside'),caption('环境读数',v.movement===2?'EVA':'步行')+
   '<div class="envBlock '+(v.air===false?'bad':'')+'">'+ico('noise')+'<strong>'+val+'</strong><small>环境空气</small></div>'+
   [['环境温度',fix(v.outside,1,' °C')],['重力',fix(v.gravity,2,' G')],['气压',fix(v.pressure,2,' atm')],['辐射速率',fix(v.radiation,3)],['停火区',d.safe==null?'—':d.safe?'是':'否']].map(([label,value])=>'<div class="row"><span>'+label+'</span><b>'+esc(value)+'</b></div>').join(''));
- const progress=t?.total?t.done+'/'+t.total:'—';
- const title=!t?'暂无追踪任务':t.pending?'正在同步任务':t.title||'已追踪任务';
- const objective=!t?'在游戏内选择追踪任务后，这里会显示任务目标和进度。':
-  t.pending?'等待游戏发送当前任务详情。':t.description||'等待下一步目标';
- set($('mission'),caption('追踪任务',progress)+
-  '<article><small>当前目标</small><h2>'+esc(title)+'</h2><p>'+esc(objective)+'</p></article>'+
-  asGauge('完成进度',t?.total?t.done/t.total:null,'#60ebc5'));
  set($('portable'),cell('本机帧耗时',fix(d.frameMs,1,' ms'))+cell('显卡耗时',fix(d.gpu,1,' ms'))+cell('丢包率',fix(d.loss,1,'%'))+cell('区域状态',d.safe==null?'—':d.safe?'停火区':'非停火区'));
 }
 function drawAlternate(d){
  walkPanel(d);
  document.querySelectorAll('[data-pane]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.pane===pane)));
- const el=$('alternate');el.hidden=pane==='hull';
+ const el=$('alternate');el.hidden=pane==='hull'||pane==='task';
  if(el.hidden){lastGraphic='';return}
  const html=pane==='log'?report(d):pane==='flight'?flight(d):person(d);
  if(html===lastGraphic)return;

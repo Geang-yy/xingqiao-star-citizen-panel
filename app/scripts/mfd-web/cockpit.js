@@ -79,6 +79,7 @@ const cockpitUI=(()=>{
   }
  }
  function open(){
+  if(pane==='task')choose(taskReturn);
   previousDemo=demo;ui.hidden=false;$('console').classList.add('inDeck');openBtn.setAttribute('aria-pressed','true');
   resetView();draw();update()
  }

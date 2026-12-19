@@ -213,7 +213,7 @@ try{if(localStorage.getItem('dim')==='1')$('dim').click()}catch(_){}
 $('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>put('ann','请在浏览器菜单里选择全屏'))};
 if(!document.documentElement.requestFullscreen||!document.fullscreenEnabled)$('full').hidden=true;
 document.onfullscreenchange=()=>put('full',document.fullscreenElement?'退出全屏':'全屏');
-document.onkeydown=e=>{if($('sharing').open||!$('gate').hidden)return;if(e.key==='ArrowLeft')change(-1);if(e.key==='ArrowRight')change(1)};
+document.onkeydown=e=>{if($('sharing').open||!$('gate').hidden||pane==='task')return;if(e.key==='ArrowLeft')change(-1);if(e.key==='ArrowRight')change(1)};
 async function poll(){
  if(lanMode&&!key)return;
  const activeKey=key;
