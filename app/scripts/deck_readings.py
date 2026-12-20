@@ -113,7 +113,7 @@ def reading(cell,status,frame,fresh,actions):
     if isinstance(x,bool):return make('已开' if x else '已关','短按' if action_for(cell,frame,actions)[1] else '只读',M.MINT if x else M.DIM)
     if field in ('hunger','thirst'):
         pct=M._gauge_pct(x)
-        return make('无数据') if pct is None else make(f'{pct:.0f}%','',M.CYAN,pct)
+        return make('无数据') if pct is None else make(f'{pct:.0f}%','',M.reserve_color(pct),pct)
     if field=='crew_role':return make({1:'飞行员',2:'炮手',3:'船员'}.get(x,'无数据'),'',M.CYAN)
     if field=='body_temp':
         x=x.current

@@ -1,0 +1,38 @@
+#course{color:#dff7fa;background:#0a1922;border:1px solid #406475;border-radius:12px;width:min(46em,96vw);max-width:96vw;max-height:94dvh;padding:1.15em;margin:auto;font:clamp(14px,1.12vw,26px)/1.45 "Microsoft YaHei",sans-serif;overflow:auto;box-sizing:border-box}
+#course::backdrop{background:#010c12cd}
+#course .cqHead,#course .cqActions,#course .cqAudio{display:flex;align-items:center;gap:.6em;flex-wrap:wrap}
+#course .cqHead{justify-content:space-between}
+#course strong{font-size:1.48em;color:#65f9d6}
+#course button,#course input,#course select,#way .cqOpen,#wayQt .cqOpen{background:#102936;color:#ccf6ff;border:1px solid #356477;border-radius:.32em;font:inherit;min-height:2.7em;padding:.4em .8em;box-sizing:border-box}
+#course button:disabled{opacity:.5}
+#course button:focus-visible,#course select:focus-visible,#course input:focus-visible{outline:2px solid #72f9cc}
+#course .cqForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7em;margin:1em 0}
+#course label{display:grid;gap:.3em;color:#a9d5df;min-width:0}
+#course select,#course input{width:100%;min-width:0}
+#course section{display:block;border:1px solid #285263;border-left:4px solid #5af4d5;padding:1em;margin-bottom:.7em;background:linear-gradient(105deg,#113741,#0c202b);overflow-wrap:anywhere}
+#course h2{font-size:1.5em;color:#f2fbff;margin:.25em 0}
+#course small,#cqLive{color:#9fc4d0;font-size:.92em}
+#course ol{padding-left:1.5em;margin:.6em 0}
+#course li{padding:.46em 0;border-top:1px solid #274d57}
+#course li span{float:right;color:#a3e6ff;margin-left:1em}
+#cqNote,#course li::marker,#course #cqTest{color:#6ffcd9}
+#cqNote.warn,#course #cqStop{color:#ffc073}
+#course .cqAudio{margin:1em 0;align-items:end}
+#course .cqAudio small{flex:1 0 9em;align-self:center}
+#course #cqStart{background:#60efd1;color:#06212a;font-weight:bold;flex:1}
+#waySpace footer,#wayPlanet footer{display:flex;align-items:center;gap:.55em;flex-wrap:nowrap;min-width:0}
+#waySpace footer>span,#wayPlanet footer>span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+#waySpace footer .cqOpen,#wayPlanet footer .cqOpen{width:auto;min-height:0;line-height:1.55;font-size:1em;padding:.05em .65em;max-width:100%;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#16443f;color:#6fffdc;border:1px solid #3b9789;border-radius:.3em}
+#way #cqMap,#wayQt .cqOpen{color:#72f3d7;font-size:1em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#wayQt .cqOpen{order:0;max-width:45%}
+#way #cqMap{width:100%;margin-bottom:.4em}
+#way #cqMap.going{white-space:normal;text-wrap:balance;color:#79ffdb;background:#113c40;border-color:#439d93;line-height:1.45;padding:.55em}
+#course #cqTransit{color:#7cf5d8}
+#waySpace footer .cqOpen.going,#wayPlanet footer .cqOpen.going{color:#041d23;background:#68f4d7}
+@media(max-width:560px){
+ #course{padding:.85em}
+ #course .cqForm{grid-template-columns:minmax(0,1fr)}
+ #course li span{float:none;display:block;margin-left:0}
+ #wayQt .cqOpen{padding:.3em}
+ #waySpace footer .cqOpen,#wayPlanet footer .cqOpen{font-size:13px;line-height:1.55}
+}

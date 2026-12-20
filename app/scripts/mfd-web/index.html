@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>星桥 · 舰载多功能显示器</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="mfd.css"><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="cockpit.css"></head>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="mfd.css"><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="cockpit.css"><link rel="stylesheet" href="book.css"><link rel="stylesheet" href="tactics.css"><link rel="stylesheet" href="kit.css"><link rel="stylesheet" href="mounts.css"><link rel="stylesheet" href="navigator.css"><link rel="stylesheet" href="planets.css"><link rel="stylesheet" href="space.css"><link rel="stylesheet" href="metro.css"><link rel="stylesheet" href="course.css"></head>
 <body>
 <main id="console">
-<header><div class="mark"><svg viewBox="0 0 60 48" fill="none" stroke="currentColor" stroke-width="3"><path d="M30 3 48 42 30 31 12 42Z M30 14V31 M4 24 15 30M56 24 45 30"/></svg>星桥</div><nav id="views"><button data-pane="hull">舰况</button><button data-pane="flight">飞行</button><button data-pane="crew">人员</button><button data-pane="task" aria-controls="mission">任务</button><button data-pane="log">告警</button></nav><div class="spacer"></div><span id="live">连接中</span><button id="scene" hidden>换场景</button><button id="demo">演示模式</button><button id="dim" title="切换仪表亮度">亮度</button><button id="full">全屏</button></header>
+<header><div class="mark"><svg viewBox="0 0 60 48" fill="none" stroke="currentColor" stroke-width="3"><path d="M30 3 48 42 30 31 12 42Z M30 14V31 M4 24 15 30M56 24 45 30"/></svg>星桥</div><nav id="views"><button data-pane="hull">舰况</button><button data-pane="flight">飞行</button><button id="navOpen" aria-haspopup="dialog">导航</button><button data-pane="crew">人员</button><button data-pane="task" aria-controls="mission">任务</button><button id="replayOpen" aria-haspopup="dialog" hidden>复盘</button><button id="bookOpen" aria-haspopup="dialog">档案</button><button data-pane="log">告警</button></nav><div class="spacer"></div><span id="live">连接中</span><button id="scene" hidden>换场景</button><button id="demo">演示模式</button><button id="dim" title="切换仪表亮度">亮度</button><button id="full">全屏</button></header>
 <section id="cockpit" hidden aria-label="中文虚拟驾驶舱">
  <nav id="banks" aria-label="操作分组"></nav>
  <div id="deckBody">
@@ -14,6 +14,7 @@
   <div id="deckBar"><span id="receipt" role="status"></span><span id="deckInfo"></span></div>
  </div>
 </section>
+<section id="ops" hidden aria-label="战术与导航"></section>
 <div id="upper">
 <section id="craft" class="field">
 <div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
@@ -34,6 +35,7 @@
 </svg>
 <img id="ship" alt="舰船俯视图" hidden><span id="sketch" hidden>轮廓示意</span>
 <div id="unmapped"><span id="noIcon"></span><strong id="reason">等待遥测</strong><small id="hint">启动游戏并进入驾驶席</small></div>
+<div id="mountBox"><div id="mountMap" hidden></div></div><div id="mountJump" hidden></div>
 <div class="total" hidden>总护盾 <b id="shieldTotal">—</b></div>
 </div>
 <div class="identity"><span id="maker">舰船识别</span><strong id="title">等待连接</strong></div>
@@ -48,7 +50,7 @@
 <div class="row"><span id="speed">—</span><span class="unit">m/s</span><div class="spacer"></div><span class="mini">垂直速度 <b id="vertical">—</b></span></div>
 <div id="ruler"><div id="pin"></div></div><div class="scale"><span>0</span><span id="half">500</span><span id="max">1 000</span></div></div>
 <div class="split"><div class="row"><span data-logo="flare">诱饵</span><b id="decoy">—</b></div><div class="row"><span data-logo="noise">噪声</span><b id="noise">—</b></div></div>
-<div class="row ready"><span data-logo="gun">武器就绪</span><b id="ready">—</b></div>
+<div class="row ready"><span data-logo="gun"><span id="readyLabel">武器就绪</span></span><b id="ready">—</b></div>
 <div id="meters"></div>
 <div id="boost"><span>加力</span><div id="track"><i></i></div><strong>—</strong></div>
 </section>
@@ -65,6 +67,19 @@
 </div>
 <footer><button id="ann">正在连接星桥</button><div class="stat">遥测频率 <b id="rate">—</b></div><div class="stat">本机 <b id="localFPS">—</b></div><div class="stat">服务器 <b id="server">—</b></div><div class="stat">延迟 <b id="ping">—</b></div><div class="stat">UTC <b id="clock">—</b></div></footer>
 </main>
+<dialog id="replay" aria-label="战斗记录仪">
+<div class="rpHead"><strong>战斗记录仪</strong><span id="rpStatus" role="status"></span><button id="rpClose">返回仪表</button></div>
+<div id="rpBody"><aside><div id="rpTools"><button id="rpPause">暂停记录</button><button id="rpSplit">分段</button></div><div id="rpList"></div><button id="rpClear">清空复盘</button></aside><article id="rpMain"></article></div>
+</dialog>
+<dialog id="book" aria-labelledby="bookTitle">
+<div class="bookHead"><strong id="bookTitle">飞船档案</strong><span id="bookNote" role="status"></span><button class="kitLang" data-kit="lang" title="切换装备名称语言">中文</button><button id="bookClose">返回仪表</button></div>
+<div id="bookBody"><aside id="bookSide"><h3>我的飞船</h3><div id="bookCards"></div><div class="fitTools"><button id="bookNew">新建档案</button><button id="bookImport">导入近期日志</button></div></aside>
+<div id="bookMain"><div id="bookCheck"></div><div id="bookArchive"></div>
+<div id="bookForm" hidden><label>档案名称<input id="bookName" maxlength="32" autocomplete="off"></label>
+<label>预期武器清单<textarea id="bookItems" rows="5" placeholder="每行一个遥测名称，如 4 × MXOX_NeutronRepeater_S3" spellcheck="false"></textarea></label>
+<p>请填游戏遥测中的完整武器名称。清空后保存可取消核验。仅在本机保存，不修改游戏。</p>
+<div class="fitTools"><button id="bookCapture">填入当前实装</button><button id="bookLast">填入上次记录</button><button id="bookCancel">取消</button><button id="bookSave" class="fitPrimary">保存预期</button></div></div>
+<div id="bookHistory"></div></div></div></dialog>
 <dialog id="sharing" aria-label="手机与平板">
  <div class="pairTitle"><strong>连接手机或平板</strong><button id="dismiss" aria-label="收起">×</button></div>
  <div id="setup">
@@ -93,4 +108,128 @@
  <button id="connect" class="primary">连接仪表</button></form>
  <div id="feedback" role="status"></div><small>只在可信内网使用。请勿输入游戏连接代码或密码。</small>
 </div></section>
-<script src="instruments.js"></script><script src="lan.js"></script><script src="mfd.js"></script><script src="cockpit.js"></script></body></html>
+<dialog id="mountDialog" aria-label="武器挂点关联"></dialog>
+<dialog id="kitDialog" aria-label="装备详情"></dialog>
+<dialog id="wayBind" aria-label="游戏窗口随动">
+ <header><strong>游戏窗口随动</strong><button id="wayDismiss">返回</button></header>
+ <p id="wayExplain"></p>
+ <section id="wayPrivacy">
+  <strong>随动会持续读取所选游戏窗口的屏幕内容</strong>
+  <p>只选 Star Citizen 窗口。右上角调试信息用于识别坐标和朝向，请打开 r_displayinfo 3。备用视觉随动使用整个窗口的缩略画面估计移动，奥里森还会读取中央区域的路牌。</p>
+  <p>画面仅在本机处理，不保存、不上传，不采集声音。开启局域网共享后，已配对设备可查看位置等导航数据。</p>
+  <p>切换应用后仍会读取。点「停止随动」或关闭仪表即可停止。不想启用可直接返回。</p>
+ </section>
+ <button id="wayStart">同意并选择游戏窗口</button>
+ <button id="wayConfirm" hidden>确认选中 Star Citizen，开始识别</button>
+</dialog>
+<dialog id="wayQt" aria-label="量子导航"><header><strong>量子导航</strong><button id="wayQtBack">返回地图</button></header><div id="wayQtContent" class="quantum"></div></dialog>
+<dialog id="way" aria-label="舱内与空港导航">
+ <dialog id="rail" aria-label="主城交通导航">
+  <header><b>主城交通</b><select id="railCity" aria-label="主城"></select><button id="railLive">跟随定位</button><button id="railBack">返回</button></header>
+  <div class="railMain">
+   <div class="railMap"><div id="railStatus" role="status"></div><svg id="railSvg" aria-label="线路示意，选择站点设为目的地"></svg>
+    <small>线路示意 · 点站名选终点 · 虚线为步行或活动线路</small></div>
+   <div class="railPlan">
+    <div class="railFields"><label>从<select id="railFrom" aria-label="出发站"></select></label><button id="railSwap" aria-label="交换起终点">⇄</button><label>到<select id="railTo" aria-label="目的站"></select></label></div>
+    <div class="railNext"><small id="railLine"></small><strong id="railNext"></strong><span id="railCount"></span></div>
+    <div id="railPath"></div><div id="railBoard"></div>
+    <div class="railActions"><button id="railFloor">查看上车点</button><button id="railStep">已到下一站</button></div>
+    <div class="railActions"><button id="railVoice" aria-pressed="false">语音提醒 · 关</button><button id="railStart">随动设置</button></div>
+    <small id="railNote"></small>
+   </div>
+  </div>
+ </dialog>
+
+ <dialog id="waySpace" aria-label="太空导航">
+  <header>
+   <strong>星图</strong>
+   <select id="spSystem" aria-label="星系"><option value="stanton">斯坦顿</option><option value="pyro">派罗</option><option value="nyx">尼克斯</option></select>
+   <div class="spModes"><button id="spFlat">二维</button><button id="spTilt">三维</button><button id="spBrowse">选星</button></div>
+   <button class="navQt">量子</button><button id="spStart">随动设置</button><button id="spAuto">自动切图</button><button id="spBack">返回</button>
+  </header>
+  <div class="spBody">
+   <section id="spMap">
+    <canvas id="spCanvas" aria-label="太空星图，双击聚焦，拖动平移或旋转，双指或滚轮缩放"></canvas>
+    <div class="spLegend"><b id="spScope"></b><span id="spStatus" role="status"></span></div>
+    <div class="spActions"><button id="spPan">旋转</button><button id="spHome">全图</button><button id="spMine">定位</button><button id="spOut" aria-label="缩小">−</button><button id="spIn" aria-label="放大">＋</button></div>
+    <div id="spXYZ"></div>
+   </section>
+   <aside>
+    <div class="spCard">
+     <label>我的位置<select id="spFrom"></select></label>
+     <label>目标位置<select id="spTo"></select></label>
+     <span id="spDetail"></span>
+     <div><button id="spRoute" disabled>规划航线</button><button id="spFocus">聚焦</button><button id="spEnter">进入地图</button><button id="spSave">标记位置</button></div>
+    </div>
+    <div class="spFilter"><select id="spClass" aria-label="筛选地点"><option value="">全部</option><option value="body">天体</option><option value="station">空间站</option><option value="om">轨道标记</option><option value="jump">跳点</option><option value="lagrange">拉格朗日</option><option value="area">区域</option><option value="mark">收藏</option><option value="surface">地表</option></select>
+     <input id="spQuery" type="search" aria-label="搜索目标位置" maxlength="64" placeholder="搜索目标名称或编号"></div>
+    <div id="spList"></div>
+   </aside>
+  </div>
+  <footer><span id="spHint"></span><span id="spTrip"></span></footer>
+ </dialog>
+ <dialog id="wayPlanet" aria-label="星球缩略地图">
+  <header><b>星图</b><button class="navQt">量子</button><button id="pgSky">退回轨道</button><span id="pgStatus" role="status"></span><button id="pgLocate">跟随我</button><button id="pgBack">返回</button></header>
+  <div class="pgView">
+   <section id="pgMap">
+    <canvas id="pgCanvas" aria-label="拖动旋转星球，点选地标，双击聚焦，滚轮或双指缩放"></canvas>
+    <div class="pgName"><strong id="pgName"></strong><span id="pgInfo"></span></div>
+    <output id="pgCoords"></output>
+    <div class="pgZoom"><button id="pgLess" aria-label="缩小">−</button><button id="pgHome">全图</button><button id="pgMore" aria-label="放大">＋</button></div>
+   </section>
+   <aside>
+  <div class="pgFilters">
+   <label>星系<select id="pgSystem"></select></label>
+   <label>主星系<select id="pgGroup"></select></label>
+   <label>行星<select id="pgBody"></select></label>
+   <label>地点<select id="pgSite"></select></label>
+  </div>
+    <div class="pgDetail"><small id="pgRegion"></small><strong id="pgTitle"></strong><span id="pgTarget"></span><button id="pgEnter">打开分区图　›</button></div>
+    <input id="pgSearch" type="search" maxlength="64" placeholder="搜索本星球地点或编号" aria-label="搜索本星球地点">
+    <div id="pgRows"></div>
+   </aside>
+  </div>
+  <footer>双击聚焦 · 滚轮或双指缩放 · 缩小返回轨道</footer>
+ </dialog>
+ <dialog id="wayAtlas" aria-label="地图索引">
+  <header><strong>地图索引</strong><button id="wayByPlanet">星球筛选</button><button id="wayBack">返回</button></header>
+  <input id="wayQuery" type="search" placeholder="中文、英文或站点编号" aria-label="搜索地点" maxlength="96" autocomplete="off">
+  <nav id="wayTabs"><button>全部地图</button><button>尼克斯星系</button><button>德拉玛</button><button>尼克斯 I</button></nav>
+  <div id="wayPlot" hidden><canvas id="waySky" aria-label="区域位置投影"></canvas><output id="wayScaleInfo"></output></div>
+  <div id="wayMatches"></div>
+ </dialog>
+ <div class="wayBar"><button id="wayFind" aria-label="搜索地图和尼克斯总览">搜地图</button><button id="waySpaceOpen">星图</button><button hidden id="wayPlanetOpen">星球图</button>
+  <button id="railOpen">交通</button><select id="wayArea" aria-label="场景"></select>
+  <select id="wayDeck" aria-label="区域"></select>
+  <button id="wayAuto" aria-pressed="true" title="切换自动识别和手动选图">自动切图</button>
+  <button id="wayClose">返回仪表</button>
+ </div>
+ <div class="wayBody">
+  <div class="wayMap">
+   <canvas id="wayCanvas" aria-label="单击校准当前位置，双击放大查看，拖向前方可同时设定朝向"></canvas>
+   <div id="waySurvey" hidden><button id="wayThree" aria-pressed="false">三维</button><button id="wayCut" hidden>剖切</button><button id="wayNorth" hidden>回正</button></div>
+   <div id="waySteps" hidden role="status"></div>
+   <div class="wayScale"><button id="wayMode" aria-pressed="false" title="切换地图或镜头朝上">地图朝上</button><button id="wayMinus" aria-label="缩小">−</button><button id="wayFit">全图</button><button id="wayPlus" aria-label="放大">＋</button></div>
+   <output id="wayXYZ"></output><span id="waySource">等待定位</span>
+  </div>
+  <div class="wayPanel">
+   <button id="wayManage" hidden>随动设置</button>
+   <button id="wayFlight" class="navQt"><b>量子导航</b><strong id="wayTarget"></strong><small id="wayTravel"></small></button>
+   <div id="wayData" hidden><details><summary>调试面板读数</summary><div id="wayValues"></div></details></div>
+   <div id="wayMsg" role="status"></div>
+
+   <button id="wayHint" hidden></button>
+   <div class="waySection"><b>当前位置</b><button id="wayReset">清除</button></div>
+   <div id="wayPlaces"></div>
+   <div class="waySection" id="wayHeading"><button id="wayLeft">↶ 15°</button><span id="wayAngle">图上方</span><button id="wayRight">15° ↷</button></div>
+   <label id="wayFaceBox">正看向<select id="wayFace"></select></label>
+   <label>目的地<select id="wayGoal"></select></label>
+   <div id="wayLeg"></div>
+   <div id="wayMapNote" hidden></div><div id="wayDist"></div>
+   <label id="wayShopBox" hidden><input type="checkbox" id="wayShop" checked>用近处 Whammers 招牌辅助定位</label>
+   <label id="wayFovBox">水平视角<select id="wayFov"><option>75</option><option>80</option><option selected>90</option><option>95</option><option>100</option><option>105</option><option>110</option><option>120</option></select>°</label>
+   <div id="wayTip">在控制中心启动随动，打开 r_displayinfo 3 后自动识别机库、天体或星系坐标。选图可锁定分区，点击「手动选图」可恢复自动。使用视觉估计时，从站位朝面前拖动，或先点当前位置，再选「正看向」。右下角可切换镜头朝上。圆圈表示漂移趋势，换层后请重新标定。仅本机识别，不保存画面。</div>
+  </div>
+ </div>
+</dialog>
+<script src="mount_data.js"></script><script src="ordnance.js"></script><script src="mounts.js"></script><script src="kit.js"></script><script src="tactics.js"></script><script src="instruments.js"></script><script src="lan.js"></script><script src="mfd.js"></script><script src="cockpit.js"></script><script src="book.js"></script><script src="nav_plans.js"></script><script src="stations.js"></script><script src="station_core.js"></script><script src="planets.js"></script><script src="relief.js"></script><script src="planet_ui.js"></script><script src="nav_hud.js"></script><script src="space_data.js"></script><script src="space_core.js"></script><script src="nav_voice.js"></script><script src="course.js"></script><script src="space_ui.js"></script><script src="metro.js"></script><script src="walk.js"></script><script src="station3d.js"></script><script src="navigator.js"></script></body></html>

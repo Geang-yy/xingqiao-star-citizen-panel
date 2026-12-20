@@ -1,0 +1,15 @@
+离线识别组件
+自用版与分享版均采用本机 CPU 推理，无联网下载器。成品把以下公共资源放在 app/speech-v1，文件名和 SHA-256 见 app/speech-v1.sha256。程序逐项校验后加载。仓库不保存大模型，发布构建从校验通过的公共语音资源目录按清单复制，不打包用户数据目录。
+
+SenseVoice Small（SenseVoiceSmall）及 Paraformer 和 CAM++ 的模型版权归 Alibaba Group 及相应作者。原作者为 FunAudioLLM / FunASR 团队。适用随附 FunASR Model Open Source License Agreement 1.1。使用现有 ONNX 版本，未重新训练。
+https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+SenseVoice Small INT8 中文模式，sherpa-onnx 转换版
+https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07
+Paraformer zh 2023-09-14 INT8 及 CAM++ 192 维说话人识别模型
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models
+sherpa-onnx 2.0.3，k2-fsa 及其贡献者，Apache-2.0
+https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3
+ONNX Runtime 1.28.2，Microsoft Corporation，MIT，附第三方声明
+https://github.com/microsoft/onnxruntime/tree/v1.28.2

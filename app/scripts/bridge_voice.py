@@ -14,21 +14,38 @@ from bridge_audio import Audio
 from bridge_commands import Alerts, ALERTS, Pilot, vocabulary, DANGER
 from connection_code import USER_DIR
 import pilot_models as pm
+import pilot_sound
+from pilot_input import Microphone
 
 PREFS=Path(USER_DIR)/'pilot-voice.json'
 MODES=('关闭','语音演练','实飞指令')
 TRIGGERS=('唤醒词','按住右 Ctrl','连续识别')
-DEFAULT=dict(mode=0,trigger=0,wake='星桥',voice='',volume=80,rate=1,
-             alerts=False,enabled=list(ALERTS),aliases={},threshold=88,enhanced=True,auth=False)
+DEFAULT=dict(mode=0,trigger=0,wake='星桥',voice=(pilot_sound.voices() or [''])[0],volume=80,rate=1,
+             alerts=False,enabled=list(ALERTS),aliases={},threshold=88,enhanced=True,auth=False,engine="sensevoice")
 
 def checked(settings):
     c={k:settings.get(k,v) for k,v in DEFAULT.items()}
     for k,a,b in [('mode',0,2),('trigger',0,2),('volume',1,100),('rate',-4,5),('threshold',55,98)]:
         if type(c[k])!=int or not a<=c[k]<=b:raise ValueError('设置数值超出范围')
+    if c['engine'] not in pm.ENGINES:raise ValueError('识别模型无效')
     if not re.fullmatch('[一-龥]{2,8}',c['wake']):raise ValueError('唤醒词请用二至八个汉字')
     if type(c['enhanced'])!=bool or type(c['auth'])!=bool:raise ValueError('认证设置不正确')
     if not isinstance(c['voice'],str) or len(c['voice'])>120 or type(c['alerts'])!=bool:raise ValueError('语音设置不正确')
     if not isinstance(c['enabled'],list) or not set(c['enabled'])<=ALERTS.keys():raise ValueError('提醒设置无效')
+    if settings.get('logOptions')!=1 and 'enabled' in settings:
+        from flight_log import LABELS
+        c['enabled']=list(dict.fromkeys([*c['enabled'],*LABELS]))
+    if settings.get('fitOptions')!=1 and 'weaponCheck' not in c['enabled']:
+        c['enabled']=[*c['enabled'],'weaponCheck']
+    if settings.get('fieldOptions')!=1:
+        from tactics import OPTIONS
+        c['enabled']=list(dict.fromkeys([*c['enabled'],*OPTIONS]))
+    if settings.get('insuranceOptions')!=1 and 'loadoutCover' not in c['enabled']:
+        c['enabled']=[*c['enabled'],'loadoutCover']
+    c['insuranceOptions']=1
+    c['fieldOptions']=1
+    c['fitOptions']=1
+    c['logOptions']=1
     if not isinstance(c['aliases'],dict):raise ValueError('别名列表无效')
     vocabulary(c['aliases'])
     return c
@@ -59,42 +76,44 @@ def accepted(event,words,threshold):
     if event.get('score',0)*100<limit:return None
     return text,intent
 
-def verify(model,profile,event,cfg,words,hit):
-    if not model:return ''
-    try:
-        data=pm.waveform(event.get('wav',''))
-        if profile is not None:
-            if len(data)<8000:return '口令太短，请说完整句'
-            score=pm.similarity(profile,model.embed(data))
-            if score<.51:return '声纹不匹配'
-        if model.asr:
-            heard=re.sub('[^一-龥]','',model.transcribe(data))
-            if not heard:return '未听清'
-            requested,intent=hit
-            skip=len(cfg['wake']) if cfg['trigger']==0 else 0
-            key=requested[skip:]
-            # The closed grammar supplies the wake word. Reject contradicting speech
-            # from the same recording, especially negations outside that grammar.
-            body=heard[skip:] if len(heard)>skip else heard
-            if heard.endswith(key):body=key
-            if (len(heard)>len(requested) or
-                (intent.kind=='action' and len(body)>len(key) and body.startswith(key)) or
-                (any(n in heard for n in ('不要','不用','先别','别再','别开','别关','不许','不能','不想','别动','不要再'))
-                 and intent.kind!='cancel' and not any(n in key for n in ('不要','不用','别动')))):
-                return '听到否定或多余内容'
-            if body.startswith(('取消','算了')) and intent.kind!='cancel' and not key.startswith('取消'):
-                return '已取消'
-            if any(body.startswith(a) and key.startswith(b) for a,b in
-                   [('打开','关闭'),('关闭','打开'),('开','关'),('关','开'),('收','放'),('放','收'),('解锁','锁'),('锁','解锁')]):
-                return '动作方向不一致'
-            alt=words.get(requested[:skip]+body)
-            if alt and alt!=intent:return '口令核对不一致'
-            if intent.key in DANGER:
-                def standard(s):
-                    return s.replace('易报','易爆').replace('弹设','弹射').replace('自会','自毁')
-                if not standard(heard).endswith(key):return '应急口令核对不一致'
-    except (ValueError,KeyError,OSError,EOFError,TypeError):return '音频核对失败'
+def phrase(text,cfg,words):
+    # Whole phrases only. Keep unknown letters, numbers and negatives out of commands.
+    text=re.sub(r'[\s，。！？、,.!?]','',text)
+    if cfg['trigger']==0 and cfg['wake']=='星桥' and text.startswith('新桥'):
+        text='星桥'+text[2:]
+    intent=words.get(text)
+    return (text,intent) if intent else None
+
+def verify_speaker(model,profile,data):
+    if profile is None:return ''
+    if len(data)<8000:return '口令太短，请说完整句'
+    if pm.similarity(profile,model.embed(data))<.51:return '声纹不匹配'
     return ''
+
+class DecodeFailure(Exception):
+    pass
+
+def recognize(model,profile,event,cfg,words,audio):
+    if not model or not model.asr:
+        hit=accepted(event,words,cfg['threshold'])
+        if hit and profile is not None:
+            return hit,verify_speaker(model,profile,pm.waveform(event.get('wav','')))
+        return hit,''
+    sample=event.get('wav')
+    if not sample:return None,'音频缺失'
+    try:data=pm.waveform(sample)
+    except (ValueError,EOFError):return None,''
+    try:text=model.transcribe(data)
+    except (ValueError,OSError,RuntimeError) as exc:raise DecodeFailure() from exc
+    hit=phrase(text,cfg,words)
+    if not hit:return None,''
+    reason=verify_speaker(model,profile,data)
+    if reason:return None,reason
+    if hit[1].key in DANGER or hit[1].kind=='confirm':
+        # Independent constrained-grammar check on the same audio before either step.
+        secondary=accepted(audio.review(sample),words,cfg['threshold'])
+        if secondary!=hit:return None,'应急口令未通过 Windows 复核'
+    return hit,''
 
 class Voice:
     def __init__(self,hub):
@@ -105,6 +124,7 @@ class Voice:
         self.stop=None
         self.preview=None
         self.window=None
+        self.worker_lock=threading.Lock()
         self.apply(read_settings())
     def note(self,msg):
         self.history=([time.strftime('%H:%M:%S')+'   '+msg]+self.history)[:10]
@@ -129,6 +149,10 @@ class Voice:
         else:
             self.apply(dict(cfg,mode=0,alerts=False),txt)
     def work(self,stop,cfg,test):
+        with self.worker_lock:
+            if not stop.is_set():self.session(stop,cfg,test)
+
+    def session(self,stop,cfg,test):
         words=dictionary(cfg)
         pilot=Pilot(self.hub)
         alerts=Alerts()
@@ -142,17 +166,26 @@ class Voice:
         stable_since=0
         cooldown=0
         started=time.monotonic()
-        model=profile=None
+        model=profile=mic=None
         try:
             if words and cfg['auth']:
                 try:profile=pm.read_signature()
                 except Exception:
                     if not stop.is_set():self.status='未启动 · 请重新录入声纹'
                     return
-            if words and (cfg['auth'] or (cfg['enhanced'] and pm.available())):
-                model=pm.Models(cfg['enhanced'],cfg['auth'])
+            if words and (cfg['auth'] or cfg['enhanced']):
+                model=pm.Models(cfg['enhanced'],cfg['auth'],cfg['engine'])
+            offline=bool(model and model.asr)
+            def update_status():
+                self.status=(MODES[cfg['mode']] if words else '仅提醒') if not test else '试听中'
+                if profile is not None:self.status+=' · 声纹验证中'
+                if offline:
+                    self.status+=' · '+pm.ENGINES[model.engine]+' / CPU'
+                    if model.fallback:self.status+='（备用）'
+                elif words:self.status+=' · Windows'
+
             if stop.is_set():return
-            audio=Audio(dict(words=list(words),listen=listening,voice=cfg['voice'],volume=cfg['volume'],rate=cfg['rate'],audio=bool(model)))
+            audio=Audio(dict(words=list(words),offline=offline,listen=listening and not offline,voice=cfg['voice'],volume=cfg['volume'],rate=cfg['rate'],audio=bool(model)))
             if stop.is_set():return
             self.audio=audio
             while not stop.wait(.045):
@@ -162,7 +195,7 @@ class Voice:
                     pressed=bool(ctypes.windll.user32.GetAsyncKeyState(0xA3)&0x8000)
                     if listening!=pressed:
                         listening=pressed
-                        audio.send(listen=pressed)
+                        if not offline:audio.send(listen=pressed)
                 line=''
                 try:stamp,event=audio.events.get_nowait()
                 except queue.Empty:event={}
@@ -172,9 +205,7 @@ class Voice:
                     return
                 if 'ready' in event:
                     ready=True
-                    self.status=(MODES[cfg['mode']] if words else '仅提醒') if not test else '试听中'
-                    if profile is not None:self.status+=' · 声纹验证中'
-                    if model and model.asr:self.status+=' · 中文增强'
+                    update_status()
                     self.note(self.status+' · '+event['ready'])
                     if test:line=test
                 if not ready:continue
@@ -194,15 +225,40 @@ class Voice:
                 if ship!=prev:
                     alerts.reset()
                     prev=ship
-                if 'heard' in event and not speaking and now-stamp<.9 and not stop.is_set():
-                    hit=accepted(event,words,cfg['threshold'])
+                if offline and not speaking and not line:
+                    if listening and mic is None:
+                        try:mic=Microphone()
+                        except OSError:
+                            self.status='请检查默认麦克风和录音权限'
+                            self.note(self.status)
+                            return
+                    sample=mic.poll() if mic else None
+                    if not listening and mic:
+                        sample=sample or mic.endpoint.finish()
+                        mic.close()
+                        mic=None
+                    if sample:
+                        stamp=time.monotonic()
+                        event={'wav':sample}
+                    sample=None
+                received='wav' in event if offline else 'heard' in event
+                if received and not speaking and now-stamp<.9 and not stop.is_set():
+                    try:
+                        hit,reason=recognize(model,profile,event,cfg,words,audio)
+                    except DecodeFailure:
+                        pilot.pending=None
+                        if not offline or model.engine!='sensevoice':raise
+                        if mic:mic.close();mic=None
+                        model.use_backup()
+                        update_status()
+                        self.note('SenseVoice 异常，已切换至 Paraformer，请重说')
+                        continue
+                    finally:event.clear()
+                    if reason or time.monotonic()-stamp>1.8:
+                        pilot.pending=None
+                        self.note((reason or '口令已过期')+'，未执行')
+                        continue
                     if hit:
-                        reason=verify(model,profile,event,cfg,words,hit)
-                        event.clear()
-                        if reason or time.monotonic()-stamp>1.8:
-                            pilot.pending=None
-                            self.note((reason or '口令已过期')+'，未执行')
-                            continue
                         text,intent=hit
                         if stop.is_set():return
                         if scene and cfg['mode']==2 and intent.kind in ('action','confirm') and stamp-stable_since<.4:
@@ -213,27 +269,37 @@ class Voice:
                         self.note(text+' → '+line)
                     else:
                         pilot.pending=None
-                        self.note('识别把握不足，未执行')
+                        if not offline or cfg['trigger']!=0:self.note('没有匹配完整口令，未执行')
                 if not speaking and not line and self.preview and not pilot.pending:
                     (line,preview),self.preview=self.preview,None
+                    if mic:mic.close();mic=None
                     speaking=True
                     audio.send(say=line,preview={k:preview[k] for k in ('volume','voice','rate')})
                     continue
-                if cfg['alerts'] and scene:
-                    notice=alerts.tick(mfd.encode(snap,0),cfg['enabled'],now,
+                if cfg['alerts'] and scene and not (mic and mic.endpoint.active):
+                    flags=cfg['enabled']
+                    if hasattr(getattr(self.hub,'log_reader',None),'rec'):
+                        flags=[k for k in flags if k!='qt']
+                    notice=alerts.tick(mfd.encode(snap,0),flags,now,
                               not line and not speaking and not pilot.pending and now>=cooldown)
+                    if not (notice or line or speaking or pilot.pending) and now>=cooldown:
+                        reader=getattr(self.hub,'log_reader',None)
+                        if reader is not None and snap['latest'].game.state==3:
+                            notice=reader.next_voice(cfg['enabled'],now,started)
                     if notice:
                         line=notice
                         self.note('提醒 · '+line)
                 if line and not stop.is_set():
+                    if mic:mic.close();mic=None
                     speaking=True
                     cooldown=now+1.2
                     audio.send(say=line)
         except Exception as exc:
             if not stop.is_set():
-                self.status='语音暂停 · '+type(exc).__name__
+                self.status='语音暂停 · '+('检查本地语音资源' if isinstance(exc,(OSError,ValueError)) else type(exc).__name__)
                 self.note(self.status)
         finally:
+            if mic:mic.close()
             if model:model.close()
             if audio:
                 if self.audio is audio:self.audio=None

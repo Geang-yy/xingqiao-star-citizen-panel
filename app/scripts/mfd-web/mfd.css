@@ -139,15 +139,48 @@ body.dim{filter:brightness(.54)}
 #alerts #alert-hit:is(.warn,.bad){color:#fff!important;background:#982f35;box-shadow:inset 0 0 0 .09rem #ff9790}
 .meter.falling .row span:after{content:"↓ 下降";font-size:.78rem;color:var(--warm);font-weight:bold}
 .meter.falling:has(#hp) .row span:after{color:var(--danger)}
-.line .warningMark{display:flex;flex:none;font-size:1.04em}
-.line .warningMark .ico{stroke-width:2.2}
+.line.allocation>strong{background:#163845;color:var(--cy)}
+.line .rowMark.allocation{color:var(--cy)}
+.line .rowMark{display:flex;flex:none;font-size:1.04em}
+.line .rowMark .ico{color:inherit;stroke-width:2.2}
 @media(max-aspect-ratio:11/10){
- .line:has(.warningMark){gap:.08rem;padding-inline:.22rem}
- .line:has(.warningMark) [data-logo]{gap:.17rem}
- .line:has(.warningMark) strong{font-size:.8rem;padding-inline:.22rem}
+ .line:has(.rowMark){gap:.08rem;padding-inline:.22rem}
+ .line:has(.rowMark) [data-logo]{gap:.17rem}
+ .line:has(.rowMark) strong{font-size:.8rem;padding-inline:.22rem}
 }
 #rows.many{overflow-y:auto;grid-auto-rows:minmax(2.3rem,1fr)}
 #rows.many .line{font-size:.84rem}#rows.many strong{font-size:.72rem}
 .duo .row{overflow:hidden}.duo b{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .identity #maker{flex-shrink:0}
 @media(min-aspect-ratio:205/100){main{width:205vh}}@media(max-aspect-ratio:3/2){main{height:62vw}}
+
+/* Session history uses the same local/paired task panel, no extra top bar. */
+#mission .journalNav,#mission .sortie{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.32rem}
+#mission .journalNav button{height:2.2rem;min-height:32px;min-width:0;padding:0 .12rem;white-space:nowrap;font-size:.88rem}
+#mission .journalNav [aria-pressed=true]{color:#05252a;background:var(--ac);border-color:var(--ac)}
+#mission .sortie>div{padding:.43rem .55rem;background:#142e39;color:#a1cad5;font-size:.77rem;display:flex;flex-wrap:wrap;gap:.15rem;justify-content:space-between;align-items:center}
+#mission .sortie b{color:#f0ffff;font:600 1.28rem var(--num)}
+#mission .sortie>div:first-child b{color:var(--ac)}
+#mission article.logRows{min-height:0;padding:.1rem .62rem;background:#0a1c25;border:1px solid #29454f;overscroll-behavior:contain}
+#mission .logRows p{padding:.8rem .4rem;color:#a5c5cd;font-size:.9rem}
+.logRow{display:grid;grid-template-columns:5.1em 5em 1fr;gap:.6em;align-items:center;padding:.51em .18em;border-bottom:1px solid #24424b;font-size:.92rem;line-height:1.45}
+.logRow time{color:#96bbc6;font:.9em var(--num)}
+.logRow b{color:var(--cy);text-align:center;background:#14373f;padding:.18em .1em;font-size:.88em}
+.logRow span{min-width:0;overflow-wrap:anywhere}
+.logRow.success b{color:var(--ac);background:#123d35}
+.logRow.caution b{color:#ffc277;background:#392d24}
+.logTip{color:#98bac5;font-size:.74rem;padding:.6rem .2rem}
+.logGoal{border-top:1px solid #366463;padding-top:.6rem;margin-top:.6rem;color:var(--ac);font-weight:600;font-size:1rem}
+#mission{container-type:inline-size}
+@container(max-width:440px){
+ #mission .cap span{font-size:.75rem}
+ #mission .cap{gap:.24rem}
+ #mission .sortie>div{flex-direction:column;padding:.25rem;white-space:nowrap}
+ #mission .journalNav button{font-size:.79rem}
+ #mission .logRow{font-size:.86rem;gap:.36em}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #mission .journalNav button{height:29px;min-height:29px}
+ #mission .sortie>div{flex-direction:row;padding:.16rem .4rem}
+ #mission .sortie b{font-size:1rem}
+}

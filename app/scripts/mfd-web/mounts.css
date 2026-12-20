@@ -1,0 +1,65 @@
+#mountBox{position:absolute;left:20.5%;top:22.7%;width:59%;height:59%;display:grid;place-items:center;container-type:size;pointer-events:none}
+#ship[hidden]~:is(#mountBox,#mountJump){display:none}
+#mountMap{width:min(100cqw,100cqh);height:min(100cqw,100cqh);position:relative}
+#mountMap svg{width:100%;height:100%;overflow:visible;position:absolute;inset:0;filter:drop-shadow(0 1px 1px #001418)}
+#mountMap path{fill:none;stroke:currentColor;stroke-width:.52}
+#mountMap circle{stroke:#061b21;stroke-width:.55;fill:currentColor}
+.mp-ready{color:#62ffcd}.mp-off{color:#b0c6d4}.mp-wait{color:#ffcd6c}.mp-mixed{color:#ffb771}.mp-none{color:#8ee5ff}
+#mountMap button{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:11%;height:12%;min-width:0;min-height:0;padding:0;display:grid;place-items:center;background:#05191ff5;border:1px solid currentColor;border-radius:20%;font:700 clamp(10px,6.9cqmin,27px)/1 var(--num);box-shadow:0 0 0 1px #061924}
+#mountMap button:hover,#mountMap button:focus-visible{color:white;background:#146467}
+#mountJump{position:absolute;inset:auto 2% 1.5%;display:flex;gap:3px;align-items:center;white-space:nowrap;pointer-events:none}
+#mountJump button{height:auto;min-height:1.6rem;min-width:1.7rem;padding:.24rem .58rem;font-size:.76rem;color:var(--ac);background:#092027;border:1px solid #3e757e}
+#mountJump button[aria-pressed=true]{background:#123c40}
+#mountDialog{padding:16px 18px;width:min(93vw,490px);max-height:91dvh;color:#d9f7ff;background:#091c25;border:1px solid #38757c;border-radius:9px;font:15px/1.44 "Microsoft YaHei UI",sans-serif;overflow:auto}
+#mountDialog::backdrop{background:#000b10cc}
+#mountDialog .mpHead,#mountDialog .mpActions{display:flex;align-items:center;justify-content:space-between;gap:9px}
+#mountDialog strong{font-size:19px;color:var(--ac)}
+#mountDialog button{font:600 15px/1.36 "Microsoft YaHei UI",sans-serif;height:auto;min-height:38px;padding:7px 13px}
+#mpInfo{border-top:1px solid #2a4f5b;margin:10px 0 0;padding-top:11px;font-size:16px;overflow-wrap:anywhere}
+#mountDialog p{font-size:14px;color:#99c0ca;margin:8px 0 12px}
+#mountDialog section{display:grid;gap:5px;max-height:45dvh;overflow:auto;scrollbar-color:#367479 #0a1e26}
+#mountDialog section button{display:flex;min-height:43px;gap:12px;align-items:center;padding-inline:10px;text-align:left;color:#ddf7fc}
+#mountDialog section button[aria-pressed=true]{background:#0f3b39;border-color:var(--ac);box-shadow:inset 4px 0 var(--ac)}
+#mountDialog b{color:#79d1ef;min-width:34px}
+#mountDialog span{overflow-wrap:anywhere;white-space:normal}
+#mountDialog small{font-size:14px;white-space:nowrap;margin-left:auto}
+#mountDialog .mpActions{margin-top:14px}
+#mountDialog [data-mp=save]{background:var(--ac);color:#061e24;flex:1}
+@media(max-height:530px){#mountJump button{font-size:11px;min-height:19px}#mountDialog section{max-height:36dvh}#mountDialog{padding:8px 14px}#mountDialog p{margin:4px 0;font-size:12px}}
+@media(max-aspect-ratio:11/10){#mountJump button{min-height:26px;min-width:30px;font-size:13px}}
+
+#mountDialog section button:hover{background:#1b424c}
+#mpRoster{flex:none;display:grid;gap:.09rem}
+#mpRoster>div,#mpRoster button{display:flex;gap:.36rem;align-items:center;min-width:0;font:600 .83rem/1.25 "Microsoft YaHei UI",sans-serif}
+#mpRoster>div{padding:.35rem .1rem;color:var(--cy)}
+#mpRoster small{margin-left:auto;font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48%}
+#mpRoster button{padding:.14em .32em;height:auto;min-height:1.56rem;border-width:0 0 1px;border-color:#20424e;background:#0e242d;white-space:nowrap}
+#mpRoster button:is(:hover,:focus-visible){background:#1b404b}
+#mpRoster b{width:2.1em;flex:none;font:700 1.12em var(--num)}
+#mpRoster span{color:#def7ff;overflow:hidden;text-overflow:ellipsis}
+#mpRoster>div small{color:#a1cbd7;font-weight:400}
+@media(max-aspect-ratio:11/10){#mpRoster button{min-height:36px;font-size:.93rem}#mpRoster small{font-size:.82rem}}
+
+@media(max-width:460px),(max-height:410px){
+ #mountJump button{min-height:20px;min-width:23px;font-size:11px;padding:2px 5px}
+ #mountJump{gap:2px}
+}
+
+#mountJump button{pointer-events:auto}
+#mountJump [data-mp=switch]{margin-right:auto}
+#mountJump small{font:600 .72rem var(--num);color:var(--cy)}
+#mountMap .mpGun{position:absolute;pointer-events:auto;cursor:pointer;display:flex;height:15%;max-width:22%;transform:translate(-50%,-50%);align-items:center;justify-content:center}
+.mpGun canvas{height:100%;width:auto;min-width:0;filter:drop-shadow(1px 0 #001117) drop-shadow(-1px 0 #001117) drop-shadow(0 1px 2px #001117)}
+.mpGun.mpStock canvas{opacity:.67;filter:grayscale(1) drop-shadow(1px 0 #001117) drop-shadow(-1px 0 #001117)}
+.mpGun:hover canvas{filter:brightness(1.5) drop-shadow(0 0 3px var(--ac))}
+#mpPreview{margin-top:8px;padding:5px;background-color:#06151c;background-image:linear-gradient(#1b454f50 1px,transparent 1px),linear-gradient(90deg,#1b454f50 1px,transparent 1px);background-size:22px 22px;border:1px solid #224a57;text-align:center;color:#9cd0db}
+#mpPreview>div{display:flex;justify-content:center}
+#mpPreview canvas{display:block;max-width:100%;min-width:0;max-height:18dvh;object-fit:contain;touch-action:none;cursor:grab}
+#mpPreview canvas:active{cursor:grabbing}
+#mpPreview small{font-size:12px}
+#mountDialog:has(#mpPreview:not([hidden])) section{max-height:29dvh}
+@media(max-width:460px),(max-height:410px){#mountJump small{font-size:10px}#mountJump button{padding:1px 3px;font-size:10px;min-height:18px;min-width:18px}}
+
+.mp-power{color:#91e7ff}
+.mp-record{color:#ccacff}
+.mpGun.mpLogged canvas{filter:hue-rotate(88deg) drop-shadow(1px 0 #140e24) drop-shadow(-1px 0 #140e24)}

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import cockpit
 import mfd
+from flight_log import LABELS
 
 DANGER = cockpit.M.DANGEROUS_ACTIONS
 @dataclass(frozen=True)
@@ -65,7 +66,7 @@ def plain(canonical, variants):
 for name,words in {
     '打开外灯':'开灯 打开灯 把灯打开 开外灯 把大灯打开 开大灯 帮我开灯',
     '关闭外灯':'关灯 关掉灯 把灯关了 关外灯 把大灯关掉 关大灯 帮我关灯',
-    '收起起落架':'收轮子 收起轮子 收起落架 把起落架收起来 收轮',
+    '收起起落架':'收轮子 收起轮子 收起落架 把起落架收起来 收轮 把轮子收起来 我们起飞了把轮子收起来 我们起飞了把起落架收起来',
     '放下起落架':'放轮子 放下轮子 放起落架 把起落架放下来 放轮',
     '申请降落':'我要降落 申请着陆 请求降落 我要停船 叫塔台 联系塔台',
     '申请起飞':'我要起飞 请求起飞 申请出港',
@@ -218,6 +219,10 @@ class Pilot:
 ALERTS={'missile':'导弹来袭','hit':'船体受击','near':'接近警报','gear':'着陆前检查起落架',
         'hp':'船体受损','shield':'护盾过低','h2':'氢燃料不足','qf':'量子燃料不足',
         'decoy':'诱饵不足','noise':'噪声弹不足','qt':'量子航行结束','land':'已着陆'}
+ALERTS.update(LABELS)
+from tactics import OPTIONS
+ALERTS.update(OPTIONS)
+ALERTS['loadoutCover']='改装与装备保险'
 class Alerts:
     def __init__(self):
         self.reset()
@@ -226,10 +231,16 @@ class Alerts:
         self.cool={}
         self.prev={}
         self.waiting={}
+        self.fuel_since={}
+        self.fuel_sample=None
     def tick(self,d,enabled,now,deliver=True):
         if not d.get('ship'):
             self.reset()
             return None
+        if self.fuel_sample is None or now-self.fuel_sample>1.5:
+            self.fuel_since.clear()
+        self.fuel_sample=now
+        ready=mfd.fuel_ready(d)
         flags=d.get('systems') or []
         checks={key:len(flags)>i and flags[i] in (3,4,5,6)
                 for key,i in [('missile',8),('hit',7),('near',9)]}
@@ -239,6 +250,14 @@ class Alerts:
         for key,low,clear in [('hp',.4,.5),('shield',.2,.3),('h2',.15,.2),('qf',.15,.2),
                               ('decoy',3,5),('noise',1,3)]:
             v=d.get(key)
+            if key in ('h2','qf'):
+                if not ready or v is None or not 0<=v<=1:
+                    self.fuel_since.pop(key,None)
+                    if key in self.waiting:self.active.discard(key)
+                    continue
+                if v>low:self.fuel_since.pop(key,None)
+                elif now-self.fuel_since.setdefault(key,now)<3 and key not in self.active:
+                    continue
             if v is None:continue
             if key=='shield' and (d.get('mode')==1 or any(x is False for x in (d.get('power') or [])[7:])):
                 checks[key]=False

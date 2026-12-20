@@ -35,3 +35,25 @@ tmp/
 .env*
 app/scripts/mfd-web/ships/
 app/scripts/mfd-web/ships.json
+
+# Internal map generation and release-only resources
+/app/navigation.xq
+/app/speech-v1/
+/app/mapbuilder/
+/app/scripts/mfd-web/stations/
+/app/scripts/mfd-web/course.js
+/app/scripts/mfd-web/metro.js
+/app/scripts/mfd-web/nav_hud.js
+/app/scripts/mfd-web/nav_plans.js
+/app/scripts/mfd-web/nav_voice.js
+/app/scripts/mfd-web/navigator.js
+/app/scripts/mfd-web/planet_ui.js
+/app/scripts/mfd-web/planets.js
+/app/scripts/mfd-web/relief.js
+/app/scripts/mfd-web/space_core.js
+/app/scripts/mfd-web/space_data.js
+/app/scripts/mfd-web/space_ui.js
+/app/scripts/mfd-web/station3d.js
+/app/scripts/mfd-web/station_core.js
+/app/scripts/mfd-web/stations.js
+/app/scripts/mfd-web/walk.js

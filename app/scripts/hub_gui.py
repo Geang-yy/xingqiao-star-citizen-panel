@@ -20,6 +20,7 @@ from connection_dialog import CodeDialog
 from connection_code import PORTABLE
 import hub_startup
 import hub_tray
+import hub_public
 
 STATUS_CN = {
     'CONNECTED': '已连接', 'CONNECTING': '连接中', 'NO_GAME': '未连接',
@@ -42,8 +43,9 @@ class HubApp:
         self._tray_misses = 0
         root.title('星桥 · 多屏中文控制中心    |    适用于《星际公民》 · 非官方工具')
         self.previews={}
-        root.geometry(f"{min(980,root.winfo_screenwidth()-40)}x{min(785,root.winfo_screenheight()-96)}")
-        root.minsize(min(810,root.winfo_screenwidth()-40),370)
+        scale=max(1,float(root.tk.call('tk','scaling'))*.75)
+        root.geometry(f"{min(round(980*scale),root.winfo_screenwidth()-40)}x{min(round(785*scale),root.winfo_screenheight()-96)}")
+        root.minsize(min(round(810*scale),root.winfo_screenwidth()-40),370)
         root.option_add('*TCombobox*Listbox.font', ('Microsoft YaHei UI',10))
         root.option_add('*TCombobox*Listbox.background','#f0f7ff')
         root.option_add('*TCombobox*Listbox.foreground','#0a2238')
@@ -93,10 +95,17 @@ class HubApp:
         ttk.Button(bar,text='舰载仪表 MFD',style='Preview.TButton',command=self.open_mfd).pack(side='right',padx=5)
         self.hint.pack(side='left', padx=10)
         self.sync_startup()
+        nav=ttk.Frame(root)
+        nav.pack(fill='x',padx=14,pady=(4,2))
+        self.nav_button=ttk.Button(nav,text='启动随动',style='Preview.TButton',command=self.follow)
+        self.nav_button.pack(side='left')
+        self.nav_hint=tk.StringVar(value='启用后会读取所选游戏窗口的屏幕内容，仅在本机处理')
+        ttk.Label(nav,textvariable=self.nav_hint,foreground='#90cfd9').pack(side='left',padx=12)
         ttk.Label(root, textvariable=self.unsup_var, foreground='#ffbf4a',
                   background='#0b1622', font=('Microsoft YaHei UI', 9)).pack(fill='x', padx=14)
         ttk.Label(root, text='每台设备可单独设置。更改自动保存。勾选「跟随场景」后，只有这一台会随游戏状态切换页面。',
                   background='#0b1622', foreground='#90a7bd', font=('Microsoft YaHei UI', 9)).pack(fill='x', padx=14, pady=(2, 4))
+        self.public=hub_public.Footer(root)
         wrap = ttk.Frame(root)
         wrap.pack(fill='both', expand=True, padx=12, pady=(0, 10))
         self.canvas = tk.Canvas(wrap, bg='#0b1622', highlightthickness=0)
@@ -174,12 +183,41 @@ class HubApp:
         w.deiconify()
         w.lift()
 
+    def show_existing_mfd(self):
+        if not self.mfd_host or time.monotonic()-self.mfd_host.nav_seen>4:return False
+        import ctypes
+        from ctypes import wintypes
+        user=ctypes.WinDLL('user32')
+        user.FindWindowW.restype=wintypes.HWND
+        user.FindWindowW.argtypes=[wintypes.LPCWSTR,wintypes.LPCWSTR]
+        hwnd=user.FindWindowW('Chrome_WidgetWin_1','星桥 · 舰载多功能显示器')
+        if not hwnd:return False
+        window=wintypes.HWND(hwnd)
+        if user.IsIconic(window):user.ShowWindow(window,9)
+        user.SetForegroundWindow(window)
+        return True
+
+    def follow(self):
+        host=self.mfd_host
+        now=time.monotonic()
+        if host is None or now-host.nav_seen>4:
+            self.open_mfd()
+            host=self.mfd_host
+        if not host:return
+        with host.nav_lock:
+            active=host.nav_active and now-host.nav_seen<4
+            host.nav_command=(now+(2 if active else 28),'stop' if active else 'bind')
+        self.nav_hint.set('正在停止…' if active else '请在仪表阅读屏幕读取说明，只选 Star Citizen 游戏窗口')
+        self.nav_requested=now
+        if not active:self.show_existing_mfd()
+
     def open_mfd(self):
         try:
             import mfd
             if self.mfd_host is None:
                 self.mfd_host = mfd.Display(self.center.telemetry)
-            self.mfd_host.open()
+                self.mfd_host.voice = self.pilot_voice
+            if not self.show_existing_mfd():self.mfd_host.open()
         except Exception as exc:
             self.show()
             messagebox.showerror('舰载仪表','无法打开仪表，请检查星桥文件和浏览器。'+type(exc).__name__,parent=self.root)
@@ -238,6 +276,14 @@ class HubApp:
             self.service_tray()
             if self._closed:
                 return
+            host=self.mfd_host
+            if host:
+                now=time.monotonic()
+                active=host.nav_active and now-host.nav_seen<4
+                self.nav_button.configure(text='停止随动' if active else '启动随动')
+                if active:self.nav_hint.set('● 随动已连接 · 可切换页面，关闭仪表窗口会断开')
+                elif now-getattr(self,'nav_requested',-100)>28 or host.nav_command[1]=='stop':
+                    self.nav_hint.set('未连接 · 启用后会持续读取所选游戏窗口，仅在本机处理')
             snap = self.center.snapshot()
             self._update(snap)
         except Exception as e:
@@ -399,8 +445,12 @@ def main(argv=None):
     center = app = None
     try:
         root = tk.Tk()
-        if args.background:
-            root.withdraw()
+        root.withdraw()
+        hub_public.fit_desktop(root)
+        if not hub_public.confirm(root):
+            root.destroy()
+            return 0
+        if not args.background:root.deiconify()
         center = ControlCenter(config_path=args.config)
         center.start()
         app = HubApp(root, center, background=args.background)

@@ -1,6 +1,7 @@
 """中文 5×3 面板。键号沿用 293V2 桥接程序，所有绘制均在本地完成。"""
 from functools import lru_cache
 from math import isfinite
+from mk2_pages import reserve_color
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -44,7 +45,7 @@ def readouts(resp):
         if not isfinite(fraction):
             return
         n = min(100, max(0, round(fraction * 100)))
-        tint = RED if n < 15 else GOLD if n < 35 else ACCENT[k]
+        tint = reserve_color(n)
         put(k, f'{n}%', '', tint, n)
 
     if inst is not None:
@@ -209,7 +210,7 @@ def render_key(path, k, value, unit, color, level):
             text(d,(62,17),title,21,WHITE,65,22)
         digits = all(c in '0123456789.-%' for c in value)
         text(d,(50,55),value,38 if digits else 31,
-             color if color in (RED,GOLD,DIM) or waiting_msg else WHITE,91,36,digits)
+             color if level is not None or color in (RED,GOLD,DIM) or waiting_msg else WHITE,91,36,digits)
         if k in LEVELS:
             for i in range(10):
                 x = 6+9*i

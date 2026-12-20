@@ -30,7 +30,12 @@ def run():
         print('OK: Python',sys.version.split()[0],'Tk',tk.TkVersion,'profiles',len(P.ALL_PROFILES),'models',len(D.SPECS))
         return 0
     if sys.argv[1:]==['--direction']:
-        import deck_check
+        import deck_check, hub_public, tkinter as tk
+        root=tk.Tk();root.withdraw()
+        hub_public.fit_desktop(root)
+        try:
+            if not hub_public.confirm(root):return 0
+        finally:root.destroy()
         return deck_check.main([])
     if sys.argv[1:]==['--mfd']:
         return hub_gui.main(['--mfd'])

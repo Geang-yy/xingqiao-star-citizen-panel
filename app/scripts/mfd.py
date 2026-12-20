@@ -1,8 +1,11 @@
 """Read-only multi-function display, hosted by the existing StarBridge process."""
-import json, math, time, os, threading, secrets, subprocess, http.server, ctypes, re
+import hashlib, json, math, time, os, threading, secrets, subprocess, http.server, ctypes, re
 from pathlib import Path
 from ctypes import wintypes as W
 from mfd_lan import Share
+import nav_store
+from ship_book import weapon_name
+import outfit
 ROOT=Path(__file__).resolve().parent
 ASSETS=ROOT/'mfd-web' if (ROOT/'mfd-web').is_dir() else ROOT/'web'
 
@@ -55,12 +58,72 @@ def is_f8c(key,name):
                      re.sub(r'^\d+\s*[-–—]\s*','',line.strip().casefold()))
         for line in name.splitlines())
 
+def load_atlas():
+    """Index only approved drawings. Unmapped models stay blank."""
+    root=ASSETS/'atlas'
+    index=root/'index.tsv'
+    model_map={}
+    files={}
+    if not index.is_file() or root.is_symlink() or index.is_symlink() or index.stat().st_size>524288:
+        return {},{}
+    for row in index.read_text('ascii').splitlines():
+        name,_,digest=row.partition('\t')
+        if not model_key(name) or not re.fullmatch('[a-f0-9]{64}',digest):continue
+        if digest not in files:
+            path=root/(digest+'.png')
+            if path.is_symlink() or not path.is_file():continue
+            files[digest]=path
+        model_map[model_key(name)]=digest
+    return model_map,files
+
+def simple_name(text):
+    return re.sub(r'[ _.-]+','',text.casefold())
+
+def name_map(atlas):
+    # A short name is usable only if every matching class shares a hull.
+    names={}
+    for key,digest in atlas.items():
+        for label in (key,key.partition('_')[2]):
+            norm=simple_name(label)
+            if len(norm)<3:continue
+            if names.setdefault(norm,digest)!=digest:names[norm]=None
+    return names
+
+def hull_digest(atlas,names,key,label):
+    if key in atlas:return atlas[key]
+    # Entity instances may append a numerical identifier to their class.
+    base=re.sub(r'_\d{8,}$','',key)
+    if base in atlas:return atlas[base]
+    if key and simple_name(base) in names:return names[simple_name(base)]
+    # Display-name fallback is deliberately strict and never a substring match.
+    if is_f8c(key,label):return atlas.get('anvl_lightning_f8c')
+    if key and key not in ('unknown','vehicle','spaceship'):return None
+    for line in label.splitlines():
+        text=re.sub(r'^\d+\s*[-–—]\s*','',line.strip()).casefold()
+        text=re.sub(r'^(?:origin(?: jumpworks)?|起源(?:跃动)?|anvil(?: aerospace)?|铁砧(?:航天)?|aegis(?: dynamics)?|圣盾(?:动力)?)\s*','',text)
+        value=names.get(simple_name(text))
+        if value:return value
+    return None
+
 def fleet():
     index=ASSETS/'ships.json'
     if not index.exists():return {}
     if index.stat().st_size>262144:raise ValueError('fleet index too large')
     records=json.loads(index.read_bytes())
-    return {model_key(k):v for k,v in records.items() if model_key(k) and isinstance(v,str) and re.fullmatch('[a-f0-9]{64}',v)}
+    if not isinstance(records,dict):return {}
+    folder=ASSETS/'ships'
+    if folder.is_symlink() or not folder.is_dir():return {}
+    available={p.stem for p in folder.glob('*.png') if not p.is_symlink() and p.is_file()}
+    return {model_key(k):v for k,v in records.items() if model_key(k) and isinstance(v,str)
+            and re.fullmatch('[a-f0-9]{64}',v) and v in available}
+def fuel_ready(d):
+    # Engine power is independent of the quantum drive and of throttle position.
+    switches=d.get('power') or []
+    lamps=d.get('systems') or []
+    engine=switches[1] if len(switches)>1 else None
+    thr=lamps[2] if len(lamps)>2 else None
+    return bool(d.get('ship')) and thr!=2 and (engine is True or (engine is None and thr==1))
+
 def encode(s,hz):
     ready=s['fresh'] and s['status']=='CONNECTED'
     result=dict(status='STALE' if s['status']=='CONNECTED' and not ready else s['status'],hz=hz if ready else None)
@@ -68,6 +131,13 @@ def encode(s,hz):
     r=s['latest']
     game=field(r,'game');debug=field(game,'debug')
     location=field(field(field(r,'actor'),'state'),'location')
+    # Forward a system enum, never the player's full hierarchy.
+    systems=set()
+    for n in (location.hierarchy if location else []):
+        for name,zh in [('stanton','斯坦顿'),('pyro','派罗'),('nyx','尼克斯')]:
+            if any(re.search(r'(?<![a-z])'+name+r'(?![a-z])',v.lower()) or zh in v for v in (str(n.id or ''),n.display_name or '')):
+                systems.add(name)
+    result['solar']=next(iter(systems)) if len(systems)==1 else ''
     result.update(game=f(game,'state'),fps=f(debug,'fps'),server=f(field(debug,'server'),'fps'),ping=f(field(debug,'network'),'ping_ms'),
                   place=' · '.join((n.display_name or n.id) for n in location.hierarchy[-2:]) if location else '',
                   law=f(field(location,'jurisdiction'),'display_name'),safe=f(location,'armistice_zone'))
@@ -93,9 +163,14 @@ def encode(s,hz):
         h2=f(inst,'hydrogen_fuel'),qf=f(inst,'quantum_fuel'),decoy=cm.get(1),noise=cm.get(2),
         systems=[f(ann,k) for k in ('pwr','wpn','thr','shld','cool','qdrv','radr','hit','misl','prox')],
         power=[f(power,k) for k in ('powerplants','engines','weapons','coolers','life_support','gravity_generators','sensors','shield_generators','shield_emitters')],
-        weapons=[dict(name=w.name,on=w.is_powered,ready=w.ready_to_fire) for w in arms.weapons] if arms else None,
+        weapons=[dict(name=weapon_name(w.name),on=w.is_powered,ready=w.ready_to_fire) for w in arms.weapons] if arms else None,
         quantum=f(qt,'state'),target=f(field(qt,'destination'),'display_name'),spool=f(qt,'spool_ratio'),cal=f(qt,'calibration_ratio'),
         dist=f(qt,'remaining_distance_m'),eta=f(qt,'eta_seconds'))
+    result['fuelReady']=fuel_ready(result)
+    # A missing non-optional instrument decodes as zero with engines off.
+    if not result['fuelReady']:
+        for key in ('h2','qf'):
+            if result[key]==0:result[key]=None
     return result
 
 class Host(http.server.ThreadingHTTPServer):
@@ -118,8 +193,82 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.remote:return self.server.share.valid(self.server,self.client_address[0],value,leave)
         return secrets.compare_digest(value.encode(),self.server.app.key.encode())
     def do_POST(self):
+        if self.path=='/navigation/sign':
+            if (self.remote or not self.safe(True) or not self.allowed() or self.headers.get('Transfer-Encoding')
+                or self.headers.get_all('Content-Length')!=['1179648'] or self.headers.get('Content-Type')!='application/octet-stream'):
+                self.close_connection=True
+                return self.send_error(403)
+            mark=self.server.app.nav_reader.scan(self.rfile.read(1179648))
+            return self.reply('application/json',json.dumps(mark).encode())
         if not self.safe(True) or self.headers.get('Transfer-Encoding') or self.headers.get('Content-Length','0')!='0':
             self.close_connection=True;return self.send_error(403)
+        if self.path=='/navigation/status':
+            if self.remote or not self.allowed():return self.send_error(403)
+            state=self.headers.get('X-Nav-State','')
+            if state not in ('choosing','confirm','starting','playing','calibrate','following','low_detail','coords','coords_view',
+                             'stalled','drift','denied','inactive','unreadable','missing','constraints','picker_error',
+                             'hidden','ended','timeout','play_error','frame_error','not_window','unknown_surface',
+                             'wrong_title','expired','stopped'):return self.send_error(400)
+            self.server.app.nav_status=(time.monotonic(),state)
+            return self.reply('application/json',b'{}')
+        if self.path=='/navigation/space':
+            if self.remote or not self.allowed():return self.send_error(403)
+            raw=self.headers.get('X-Position','')
+            if raw:
+                if not re.fullmatch(r'[012],[01](?:,-?(?:0|[1-9][0-9]{0,11})){3}',raw):return self.send_error(400)
+                if any(abs(int(v))>300000000000 for v in raw.split(',')[2:]):return self.send_error(400)
+            self.server.app.space_fix=(time.monotonic(),('['+raw+']').encode())
+            return self.reply('application/json',b'{}')
+        if self.path=='/navigation/planet':
+            if self.remote or not self.allowed():return self.send_error(403)
+            raw=self.headers.get('X-Position','')
+            if raw:
+                if not re.fullmatch(r'\d{1,2}(?:,-?(?:0|[1-9]\d{0,8})){2}',raw,re.ASCII):return self.send_error(400)
+                i,lon,lat=map(int,raw.split(','))
+                if i>=32 or abs(lon)>180000000 or abs(lat)>90000000:return self.send_error(400)
+                raw=f'{i},{lon},{lat}'
+            self.server.app.planet_fix=(time.monotonic(),('['+raw+']').encode())
+            return self.reply('application/json',b'{}')
+        if self.path=='/navigation/fix':
+            if self.remote or not self.allowed():return self.send_error(403)
+            raw=self.headers.get('X-Position','')
+            if raw and not re.fullmatch(r'(?:0|[1-9][0-9]{0,3})(?:,-?(?:0|[1-9][0-9]{0,6})){2}(?:,-?(?:0|[1-9][0-9]{0,3})){3}',raw):return self.send_error(400)
+            self.server.app.nav_fix=(time.monotonic(),('['+raw+']').encode())
+            if not raw:self.server.app.nav_reader.close()
+            return self.reply('application/json',b'{}')
+        if self.path=='/inventory':
+            if not self.allowed():return self.send_error(403)
+            rec=getattr(getattr(self.server.app.hub,'log_reader',None),'rec',None)
+            if rec is None:return self.send_error(503)
+            return self.reply('application/json',rec.pack_view())
+        if self.path=='/sorties':
+            if self.remote or not self.allowed():return self.send_error(403)
+            rec=getattr(getattr(self.server.app.hub,'log_reader',None),'rec',None)
+            if rec is None:return self.send_error(503)
+            try:data=rec.panel(self.headers.get('X-Record','view'))
+            except ValueError:return self.send_error(400)
+            return self.reply('application/json',data)
+        if self.path=='/book':
+            if not self.allowed():return self.send_error(403)
+            reader=getattr(self.server.app.hub,'log_reader',None)
+            book=getattr(reader,'book',None)
+            if book is None:return self.reply('application/json',b'{}',503)
+            raw=self.headers.get('X-Fit','')
+            if len(raw)>20000:return self.send_error(400)
+            try:
+                from urllib.parse import unquote
+                req=json.loads(unquote(raw)) if raw else {}
+                if not isinstance(req,dict):return self.send_error(400)
+                if self.remote:
+                    if req.get('op','view')!='view':return self.send_error(403)
+                    result=book.view(remote=True)
+                else:
+                    result=book.action(req,reader.path)
+            except (ValueError,TypeError,KeyError,RecursionError,OSError) as exc:
+                message=str(exc)[:80] if type(exc) is ValueError else '档案请求无效'
+                return self.reply('application/json',json.dumps(dict(error=message)).encode(),409)
+            outfit.book_labels(result)
+            return self.reply('application/json',json.dumps(result).encode())
         if self.path in ('/deck/state','/deck/tap','/deck/cancel','/deck/layout'):
             if not self.allowed():return self.send_error(403)
             if self.remote and self.path=='/deck/layout':return self.send_error(403)
@@ -147,20 +296,106 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply('application/json',b'{}',409)
     def do_GET(self):
         if not self.safe():return self.send_error(403)
+        if self.remote and self.path=='/navigation/scripts':
+            if not self.allowed():return self.send_error(403)
+            app=self.server.app
+            # A short-lived, read-only script path. Never put a control token in a URL.
+            ticket=secrets.token_urlsafe(24)
+            with app.lock:
+                now=time.monotonic()
+                app.nav_grants={k:v for k,v in app.nav_grants.items() if v[0]>now}
+                if len(app.nav_grants)>=24:return self.send_error(429)
+                app.nav_grants[ticket]=(now+30,self.headers['X-Bridge'])
+            return self.reply('application/json',json.dumps({'ticket':ticket}).encode())
+        if self.remote and self.path.startswith('/navfiles/'):
+            parts=self.path.split('/')
+            if len(parts)!=4 or not nav_store.protected(parts[3]):return self.send_error(404)
+            app=self.server.app
+            with app.lock:expiry,token=app.nav_grants.get(parts[2],(0,''))
+            if time.monotonic()>expiry or not self.server.share.valid(self.server,self.client_address[0],token):
+                return self.send_error(403)
+            return self.reply(*app.files['/'+parts[3]])
+        if self.path.startswith('/navigation/audio/'):
+            if not self.allowed():return self.send_error(403)
+            from nav_voice import prompt
+            cue=self.path.removeprefix('/navigation/audio/')
+            # Avoid speaking over desktop fuel and quantum-exit alerts.
+            voice=getattr(self.server.app,'voice',None)
+            alert={'fuel':'qf','drop':'qt'}.get(cue.partition('/')[2])
+            if (not self.remote and alert and voice and voice.audio and voice.cfg['alerts']
+                    and alert in voice.cfg['enabled']):
+                return self.reply('audio/wav',b'',202)
+            sound=prompt(cue)
+            return self.reply('audio/wav',sound or b'',200 if sound else 204)
         app=self.server.app
+        if self.path=='/navigation/control':
+            if self.remote or not self.allowed():return self.send_error(403)
+            now=time.monotonic()
+            active=self.headers.get('X-Follow')
+            if active not in ('on','off'):return self.send_error(400)
+            with app.nav_lock:
+                expiry,action=app.nav_command
+                if now>expiry:action=''
+                if active=='on' or now-app.nav_seen>4 or not app.nav_active:
+                    app.nav_seen=now
+                    app.nav_active=active=='on'
+                    if action=='bind':app.nav_command=(0.,'')
+                elif action=='bind':action=''
+            return self.reply('application/json',json.dumps(action).encode())
+        if self.path=='/navigation/status':
+            if self.remote or not self.allowed():return self.send_error(403)
+            stamp,state=app.nav_status
+            return self.reply('application/json',json.dumps(dict(state=state,age=round(time.monotonic()-stamp,1))).encode())
+        if self.path=='/navigation/fix':
+            if not self.allowed():return self.send_error(403)
+            stamp,data=app.nav_fix
+            return self.reply('application/json',data if time.monotonic()-stamp<3 else b'[]')
+        if self.path=='/navigation/space':
+            if not self.allowed():return self.send_error(403)
+            stamp,data=app.space_fix
+            return self.reply('application/json',data if time.monotonic()-stamp<1.65 else b'[]')
+        if self.path=='/navigation/planet':
+            if not self.allowed():return self.send_error(403)
+            stamp,data=app.planet_fix
+            return self.reply('application/json',data if time.monotonic()-stamp<1.6 else b'[]')
         if self.path=='/frame':
             if not self.allowed():return self.send_error(403)
             data=app.frame();typ='application/json'
+        elif re.fullmatch(r'/ordnance/[a-z0-9_]{3,96}\.bin',self.path):
+            if not self.allowed():return self.send_error(403)
+            folder=ASSETS/'ordnance'
+            asset=folder/self.path.split('/')[-1]
+            if folder.is_symlink() or not asset.is_file() or asset.is_symlink() or asset.stat().st_size>65536:return self.send_error(404)
+            data=asset.read_bytes();typ='application/octet-stream'
+        elif re.fullmatch(r'/gear/(?:[a-z0-9]{2,16})-[fb]\.png',self.path):
+            if not self.allowed():return self.send_error(403)
+            asset=outfit.INDEX/self.path.split('/')[-1]
+            if not asset.is_file() or asset.is_symlink() or asset.stat().st_size>1000000:return self.send_error(404)
+            data=asset.read_bytes();typ='image/png'
+        elif re.fullmatch(r'/stations/[0-9a-f]{64}\.png',self.path):
+            if not self.allowed():return self.send_error(403)
+            try:data=app.navigation.read(self.path[1:])
+            except (OSError,ValueError):return self.send_error(404)
+            if len(data)>1000000 or hashlib.sha256(data).hexdigest()!=self.path[10:-4]:return self.send_error(404)
+            typ='image/png'
         elif self.path in app.files:
             typ,data=app.files[self.path]
             if self.remote and typ.startswith('image/') and not self.allowed():return self.send_error(403)
-            if self.remote and self.path=='/':data=data.replace(b'<html ',b'<html data-lan="true" ',1)
+            if self.remote and nav_store.protected(self.path[1:]):return self.send_error(403)
+            if self.remote and self.path=='/':
+                data=data.replace(b'<html ',b'<html data-lan="true" ',1)
+                for script in nav_store.SCRIPTS:
+                    data=data.replace(('src="'+script+'.js"').encode(),('data-nav="'+script+'.js"').encode())
         elif re.fullmatch(r'/ships/[0-9a-f]{64}\.png',self.path):
             if self.remote and not self.allowed():return self.send_error(403)
-            if self.path[7:-4] not in app.fleet.values():return self.send_error(404)
-            img=ASSETS/self.path[1:]
+            digest=self.path[7:-4]
+            img=app.atlas_files.get(digest)
+            if img is None:
+                if digest not in app.fleet.values():return self.send_error(404)
+                img=ASSETS/self.path[1:]
             if not img.is_file() or img.is_symlink() or img.stat().st_size>4194304:return self.send_error(404)
             data=img.read_bytes();typ='image/png'
+            if hashlib.sha256(data).hexdigest()!=digest:return self.send_error(404)
         else:return self.send_error(404)
         self.reply(typ,data)
     def reply(self,typ,data,status=200):
@@ -168,7 +403,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         self.send_header('Content-Type',typ)
         self.send_header('Content-Length',str(len(data)))
-        self.send_header('Content-Security-Policy',"default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy',"default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Cross-Origin-Resource-Policy','same-origin')
         self.send_header('Referrer-Policy','no-referrer')
@@ -189,15 +424,38 @@ class Display:
     def __init__(self,hub):
         self.hub=hub
         self.cockpit=None
+        self.navigation=nav_store.Assets(ASSETS)
+        self.nav_grants={}
         self.key=secrets.token_hex(24)
+        from nav_ocr import Reader
+        self.nav_reader=Reader()
+        self.nav_lock=threading.Lock()
+        self.nav_seen=-100.
+        self.nav_active=False
+        self.nav_command=(0.,'')
+        self.nav_status=(time.monotonic(),'idle')
+        self.space_fix=(0,b'[]')
+        self.planet_fix=(0,b'[]')
+        self.nav_fix=(0,b'{}')
         self.files={}
         for name,t in [('index.html','text/html; charset=utf-8'),('mfd.css','text/css'),('mfd.js','text/javascript'),('fighter.svg','image/svg+xml'),('f8c.svg','image/svg+xml'),('instruments.js','text/javascript'),('lan.js','text/javascript'),('mobile.css','text/css')]:
             self.files['/' if name=='index.html' else '/'+name]=(t,(ASSETS/name).read_bytes())
+        for name,t in [('nav_voice.js','text/javascript'),('course.js','text/javascript'),('course.css','text/css'),('station3d.js','text/javascript'),('walk.js','text/javascript'),('metro.js','text/javascript'),('metro.css','text/css'),('space_data.js','text/javascript'),('space_core.js','text/javascript'),('space_ui.js','text/javascript'),('space.css','text/css'),('planets.js','text/javascript'),('relief.js','text/javascript'),('planet_ui.js','text/javascript'),('planets.css','text/css'),('stations.js','text/javascript'),('station_core.js','text/javascript'),('nav_hud.js','text/javascript'),('navigator.js','text/javascript'),('nav_plans.js','text/javascript'),('navigator.css','text/css'),('ordnance.js','text/javascript'),('mount_data.js','text/javascript'),('mounts.js','text/javascript'),('mounts.css','text/css'),('kit.js','text/javascript'),('kit.css','text/css'),('tactics.js','text/javascript'),('tactics.css','text/css'),('book.js','text/javascript'),('book.css','text/css')]:
+            self.files['/'+name]=(t,self.navigation.read(name))
         self.files['/cockpit.js']=('text/javascript',(ASSETS/'cockpit.js').read_bytes())
         self.files['/cockpit.css']=('text/css',(ASSETS/'cockpit.css').read_bytes())
         self.rate=self.sample=self.sequence=None
         self.progress=self.next_check=0
         self.fleet={}
+        try:self.atlas,self.atlas_files=load_atlas()
+        except (OSError,ValueError):self.atlas,self.atlas_files={},{}
+        self.names=name_map(self.atlas)
+        kind,html=self.files['/']
+        for tag,model in [('gladius','aegs_gladius'),('lightning','anvl_lightning_f8c')]:
+            if model in self.atlas:
+                attr='data-'+tag+'="ships/'+self.atlas[model]+'.png"'
+                html=html.replace(b'<html ',b'<html '+attr.encode()+b' ',1)
+        self.files['/']=kind,html
         self.lock=threading.Lock()
         self.share=Share(self,Handler)
         self.server=Host(('127.0.0.1',0),Handler)
@@ -227,10 +485,25 @@ class Display:
                     self.sample=seq,now
             else:self.sample=self.rate=self.sequence=None
             d=encode(snap,self.rate)
+            for w in d.get('weapons') or []:
+                w['title']=outfit.describe(w['name'])
+            reader=getattr(self.hub,'log_reader',None)
+            if reader is not None and d.get('game')==3:
+                d['journal']=reader.view
+                if hasattr(reader,'rec'):d['field']=reader.rec.public
+                book=getattr(reader,'book',None)
+                if book and d.get('ship') and book.model==d.get('model'):
+                    d['fit']=book.summary
+                    note=book.mount_note(book.model) if hasattr(book,'mount_note') else None
+                    if note:
+                        labels={c for guns in note['direct'].values() for c in guns}
+                        labels.update(b for _,b,_ in note['swaps'])
+                        d['refit']=dict(note,titles={c:outfit.describe(c) for c in labels})
             if d.get('ship') and snap.get('recent'):
                 d['recent']=snap['recent']
             k=model_key(d.get('model',''))
-            if k and k in self.fleet:d['art']='ships/'+self.fleet[k]+'.png'
+            digest=self.fleet.get(k) or hull_digest(self.atlas,self.names,k,d.get('ship',''))
+            if digest:d['art']='ships/'+digest+'.png'
             elif k=='aegs_gladius':d['art']='fighter.svg'
             elif is_f8c(k,d.get('ship','')):
                 d['art']='f8c.svg'
@@ -245,4 +518,6 @@ class Display:
         os.startfile(self.url)
     def close(self):
         self.share.stop()
+        self.nav_reader.close()
+        self.navigation.close()
         self.server.shutdown();self.server.server_close()

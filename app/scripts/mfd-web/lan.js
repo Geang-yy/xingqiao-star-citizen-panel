@@ -18,6 +18,9 @@ function store(value){
  try{if(key)sessionStorage.setItem('mfd',key);else sessionStorage.removeItem('mfd')}catch(_){}
 }
 function lockView(text,retry=false){
+ kit.clear();
+ if($('book').open)$('book').close();
+ $('ops').replaceChildren();$('ops')._html='';
  if(typeof cockpitUI!=='undefined')cockpitUI.close();
  clearTimeout(pollTimer);misses=0;
  if(!retry)store('');
@@ -29,7 +32,28 @@ function lockView(text,retry=false){
  $('digitsInput').value='';$('gate').hidden=false;$('console').hidden=true;
  $('feedback').textContent=text;$('retry').hidden=!retry
 }
-function enter(token){
+let navLoading;
+async function loadNavigation(token){
+ const r=await fetch('/navigation/scripts',{headers:{'X-Bridge':token},signal:AbortSignal.timeout(6000)});
+ if(!r.ok)throw Error('pair');
+ const {ticket}=await r.json();
+ if(!/^[a-zA-Z0-9_-]{32}$/.test(ticket))throw Error('ticket');
+ // Download in parallel, preserving the script order from index.html.
+ await Promise.all(Array.from(document.querySelectorAll('script[data-nav]'),el=>new Promise((ok,fail)=>{
+  const script=document.createElement('script');script.async=false;
+  script.src='/navfiles/'+ticket+'/'+el.dataset.nav;
+  script.onload=ok;script.onerror=fail;document.body.append(script)
+ })))
+}
+async function enter(token){
+ if(lanMode){
+  try{await (navLoading??=loadNavigation(token))}
+  catch(e){
+   if(e.message==='pair'){navLoading=null;lockView('请重新配对。')}
+   else lockView('导航资源未加载完成，请刷新页面再连接。');
+   return
+  }
+ }
  store(token);$('digitsInput').value='';$('console').hidden=false;$('gate').hidden=true;
  $('feedback').textContent='';misses=0;clearTimeout(pollTimer);poll()
 }

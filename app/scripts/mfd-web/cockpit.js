@@ -155,7 +155,15 @@ const cockpitUI=(()=>{
   put('deckMode',mode);$('deckMode').className=demo?'warn':available?'enabled':'';
   if(Date.now()>=receiptUntil)put('receipt',arm?'再次点选「'+catalog.labels[arm.key]+'」确认':demo?'演示中，触摸不会操作游戏':!state?'正在同步…':!state.access?'只读 · 请在电脑的「手机 / 平板」允许操作':state.status==='游戏未开放动作'?'请在游戏设置开启 Game Telemetry Actions':!available?'等待游戏遥测':active==='应急'?'同一键再次确认，4 秒后取消':'点按操作 · 长按键在松开后发送');
   const data=demo?sample:last;
-  put('deckInfo',data?.ship?(shipCaption(data.ship,data.maker)+'　'+fix(data.speed,0,' m/s')+'　护盾 '+pct(data.shield)):'');
+  const info=$('deckInfo'),prefix=data?.ship?shipCaption(data.ship,data.maker)+'　'+fix(data.speed,0,' m/s')+'　护盾 ':'';
+  if(!prefix){if(info.firstChild)info.replaceChildren()}
+  else{
+   if(!info.lastElementChild)info.replaceChildren(document.createTextNode(''),document.createElement('span'));
+   if(info.firstChild.nodeValue!==prefix)info.firstChild.nodeValue=prefix;
+   const reading=info.lastElementChild;
+   if(reading.textContent!==pct(data.shield))reading.textContent=pct(data.shield);
+   reading.style.color=vitalColor(data.shield)
+  }
   for(const b of grid.children){
    const k=b.dataset.key,[can,v,hold]=state?.keys?.[k]||[];
    const isArmed=k===arm?.key;

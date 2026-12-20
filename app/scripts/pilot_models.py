@@ -24,8 +24,26 @@ PINS={
 'tokens.txt':'59aba8873a2ed1e122c25fee421e25f283b63290efbde85c1f01a853d83cb6e6',
 }
 ENROLL=('星桥准备出发请检查飞船状态','今天由我驾驶飞船返回空间站','请帮我检查护盾和剩余燃料','正在接近停机坪准备放下起落架','星桥导航正常我们准备返航')
+BUNDLE=Path(__file__).resolve().parents[1]/'speech-v1'
+PINS.update({
+    'sensevoice/model.int8.onnx':'c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51',
+    'sensevoice/tokens.txt':'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc'
+})
+ENGINES={'sensevoice':'SenseVoice Small','paraformer':'Paraformer'}
+def assets():
+    return BUNDLE if BUNDLE.is_dir() else ROOT
+
 def available():
-    return all((ROOT/k).is_file() for k in PINS)
+    return all((assets()/k).is_file() for k in ('onnxruntime.dll','sherpa-onnx-c-api.dll','speaker.onnx'))
+
+def validated(folder,name):
+    path=folder/name
+    if path.is_symlink() or not path.is_file() or path.stat().st_size>256*1024**2:
+        raise ValueError('本地语音资源缺失')
+    with path.open('rb') as f:
+        if hashlib.file_digest(f,'sha256').hexdigest()!=PINS[name]:
+            raise ValueError('本地语音资源校验失败')
+    return str(path).encode('utf8')
 
 def unit(vec):
     norm=math.sqrt(sum(x*x for x in vec))
@@ -70,13 +88,16 @@ def waveform(wav):
     return (C.c_float*len(data))(*data)
 
 class Models:
-    def __init__(self,asr=True,verify=True):
+    def __init__(self,asr=True,verify=True,engine='sensevoice'):
         self.spk=self.asr=None
-        for name,pin in PINS.items():
-            with (ROOT/name).open('rb') as f:
-                if hashlib.file_digest(f,'sha256').hexdigest()!=pin:raise ValueError('本地语音资源校验失败')
-        self.runtime=C.CDLL(str(ROOT/'onnxruntime.dll'))
-        self.lib=C.CDLL(str(ROOT/'sherpa-onnx-c-api.dll'))
+        self.engine=''
+        self.fallback=False
+        if engine not in ENGINES:raise ValueError('识别模型无效')
+        self.folder=folder=assets()
+        for name in ('onnxruntime.dll','sherpa-onnx-c-api.dll'):
+            validated(folder,name)
+        self.runtime=C.CDLL(str(folder/'onnxruntime.dll'))
+        self.lib=C.CDLL(str(folder/'sherpa-onnx-c-api.dll'))
         p=C.c_void_p
         i=C.c_int32
         def bind(name,ret,*args):
@@ -94,7 +115,7 @@ class Models:
             bind('SpeakerEmbeddingExtractorComputeEmbedding',p,p,p)
             bind('SpeakerEmbeddingExtractorDestroyEmbedding',None,p)
             bind('DestroyOnlineStream',None,p)
-            cfg=SpeakerEmbeddingExtractorConfig(str(ROOT/'speaker.onnx').encode(),2,0,b'cpu')
+            cfg=SpeakerEmbeddingExtractorConfig(validated(folder,'speaker.onnx'),2,0,b'cpu')
             self.spk=self.CreateSpeakerEmbeddingExtractor(C.byref(cfg))
             if not self.spk or self.SpeakerEmbeddingExtractorDim(self.spk)!=192:raise ValueError('声纹模型不可用')
         if asr:
@@ -106,15 +127,41 @@ class Models:
             bind('GetOfflineStreamResult',p,p)
             bind('DestroyOfflineRecognizerResult',None,p)
             bind('DestroyOfflineStream',None,p)
-            cfg=OfflineRecognizerConfig()
-            cfg.feat_config.sample_rate=16000;cfg.feat_config.feature_dim=80
-            model=cfg.model_config
-            model.paraformer.model=str(ROOT/'model.int8.onnx').encode()
-            model.tokens=str(ROOT/'tokens.txt').encode()
-            model.num_threads=3;model.provider=b'cpu';model.model_type=b'paraformer'
-            cfg.decoding_method=b'greedy_search'
-            self.asr=self.CreateOfflineRecognizer(C.byref(cfg))
-            if not self.asr:raise ValueError('中文模型不可用')
+            try:self.load_asr(engine)
+            except (ValueError,OSError):
+                if engine!='sensevoice':raise
+                self.use_backup()
+
+    def load_asr(self,engine):
+        cfg=OfflineRecognizerConfig()
+        cfg.feat_config.sample_rate=16000
+        cfg.feat_config.feature_dim=80
+        model=cfg.model_config
+        prefix='sensevoice/' if engine=='sensevoice' else ''
+        path=validated(self.folder,prefix+'model.int8.onnx')
+        model.tokens=validated(self.folder,prefix+'tokens.txt')
+        if engine=='sensevoice':
+            model.sense_voice.model=path
+            model.sense_voice.language=b'zh'
+            model.sense_voice.use_itn=0
+            model.model_type=b'sense_voice'
+        else:
+            model.paraformer.model=path
+            model.model_type=b'paraformer'
+        model.num_threads=3
+        model.provider=b'cpu'
+        cfg.decoding_method=b'greedy_search'
+        self.asr=self.CreateOfflineRecognizer(C.byref(cfg))
+        if not self.asr:raise ValueError('中文模型不可用')
+        self.engine=engine
+
+    def use_backup(self):
+        if self.asr:
+            self.DestroyOfflineRecognizer(self.asr)
+            self.asr=None
+        self.load_asr('paraformer')
+        self.fallback=True
+
     def embed(self,data):
         if not self.spk:raise ValueError('声纹引擎未启动')
         stream=self.SpeakerEmbeddingExtractorCreateStream(self.spk)

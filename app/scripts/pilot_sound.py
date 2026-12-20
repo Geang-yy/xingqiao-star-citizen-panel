@@ -1,10 +1,23 @@
 """Offline companion voices. Each local pack contains only 24 kHz mono PCM phrases."""
+from zipfile import BadZipFile
 import array, base64, io, re, wave, zipfile
-from pilot_models import ROOT
+from pilot_models import ROOT, BUNDLE
 
 PACKS={'黛丝':'daisy.xqv','蓝菲':'blue.xqv'}
+DUO='黛丝 + 蓝菲'
+def pack_file(name):
+    path=ROOT/PACKS[name]
+    return path if path.is_file() else BUNDLE/PACKS[name]
+
 def voices():
-    return [name for name,path in PACKS.items() if (ROOT/path).is_file()]
+    found=[name for name in PACKS if pack_file(name).is_file()]
+    return ([DUO] if len(found)==2 else [])+found
+
+def speaker(name,line):
+    if name!=DUO:return name
+    warning=re.search('不足|过低|过高|告警|受损|不符|失败|摧毁|倒地|中断|请检查|警告|危险|未收到|死亡|碰撞|来袭|锁定',line)
+    return '蓝菲' if warning else '黛丝'
+
 
 def chinese(m):
     n=m[0]
@@ -23,7 +36,7 @@ def chinese(m):
 class Clips:
     def __init__(self,voice):
         self.voice=voice
-        with zipfile.ZipFile(ROOT/PACKS[voice]) as z:
+        with zipfile.ZipFile(pack_file(voice)) as z:
             if len(z.infolist())>350 or sum(f.file_size for f in z.infolist())>32*1024*1024:
                 raise ValueError('无效语音包')
             self.bank={i.filename:z.read(i) for i in z.infolist() if i.filename and 1000<=i.file_size<=300000 and not i.file_size%2}

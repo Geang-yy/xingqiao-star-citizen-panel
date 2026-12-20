@@ -1,5 +1,5 @@
 """Windows desktop speech, isolated stdio only. No downloaded code, no cloud calls."""
-import json, os, queue, subprocess, threading, time
+import base64, json, os, queue, subprocess, threading, time
 from pathlib import Path
 
 # All variable data travels through JSON on stdin, never in the command source.
@@ -33,7 +33,7 @@ try {
     $tts.SelectVoice($name)
     $tts.Volume=[int]$cfg.volume
     $tts.Rate=[int]$cfg.rate
-    if($cfg.words.Count){
+    if($cfg.words.Count -and ($rec -or !$cfg.offline)){
         if(!$rec){Emit @{error='缺少 Windows 简体中文语音识别'};exit}
         $engine=[System.Speech.Recognition.SpeechRecognitionEngine]::new($rec)
         $g=[System.Speech.Recognition.GrammarBuilder]::new()
@@ -74,6 +74,19 @@ try {
             if($cmd.stop){break}
             if($null -ne $cmd.listen){$listen=$cmd.listen}
             if($open){$engine.SetInputToNull();$open=$false}
+            if($cmd.review){
+                $review=@{review=$cmd.review;score=0;heard=''}
+                if($engine -and $cfg.offline){
+                    $sample=[IO.MemoryStream]::new([Convert]::FromBase64String($cmd.sample))
+                    try {
+                        $engine.SetInputToWaveStream($sample)
+                        $match=$engine.Recognize()
+                        if($match){$review.heard=$match.Text;$review.score=$match.Confidence}
+                    } finally {$engine.SetInputToNull();$sample.Dispose()}
+                }
+                Emit $review
+                continue
+            }
             if($cmd.wave){
                 $wav=[IO.MemoryStream]::new([Convert]::FromBase64String($cmd.wave))
                 $player=[System.Media.SoundPlayer]::new($wav)
@@ -127,6 +140,8 @@ class Audio:
         self.config=config
         self.clips=None
         self.events=queue.Queue(maxsize=24)
+        self.reviews=queue.Queue(maxsize=4)
+        self.serial=0
         self.proc=launch()
         self.send(**config)
         threading.Thread(target=self.read,daemon=True).start()
@@ -134,20 +149,41 @@ class Audio:
         try:
             for line in self.proc.stdout:
                 event=json.loads(line)
-                self.events.put_nowait((time.monotonic(),event))
+                if 'review' in event:self.reviews.put_nowait(event)
+                else:self.events.put_nowait((time.monotonic(),event))
         except (ValueError,OSError,queue.Full):pass
         finally:
             try:self.events.put_nowait((time.monotonic(),{'error':'语音服务已停止'}))
             except queue.Full:pass
+    def review(self,wav):
+        self.serial+=1
+        self.send(review=self.serial,sample=base64.b64encode(wav).decode('ascii'))
+        deadline=time.monotonic()+1.15
+        while time.monotonic()<deadline:
+            try:event=self.reviews.get(timeout=max(.001,deadline-time.monotonic()))
+            except queue.Empty:break
+            if event['review']==self.serial:return event
+        return {}
+
     def send(self,**data):
         if 'say' in data:
-            from pilot_sound import Clips,PACKS
+            from pilot_sound import Clips,PACKS,speaker,BadZipFile
             prefs=data.get('preview') or self.config
-            name=prefs.get('voice')
+            name=speaker(prefs.get('voice'),data['say'])
             if name in PACKS:
-                if not self.clips or self.clips.voice!=name:self.clips=Clips(name)
-                audio=self.clips.audio(data['say'],prefs['volume'],prefs['rate'])
-                if audio:data={'wave':audio}
+                try:
+                    if self.clips is None:self.clips={}
+                    if name not in self.clips:self.clips[name]=Clips(name)
+                    bank=self.clips[name]
+                    line=data['say']
+                    audio=bank.audio(line,prefs['volume'],prefs['rate'])
+                    # Log details can be arbitrary names. The complete text stays in the log.
+                    head=line.partition('，')[0]
+                    if not audio and head in ('确认击毁','接取合约','新目标','目标完成','合约完成','合约失败','合约放弃','获得奖励'):
+                        audio=bank.audio(head,prefs['volume'],prefs['rate'])
+                    if audio:data={'wave':audio}
+                except (BadZipFile,OSError,ValueError,RuntimeError):
+                    pass  # Optional voice pack unavailable. Use installed speech.
         self.proc.stdin.write(json.dumps(data)+'\n')
         self.proc.stdin.flush()
     def close(self):

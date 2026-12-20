@@ -227,7 +227,7 @@ def _tile(label,kind,value,sub,accent,armed):
     urgent=accent.lower() in ('#ff6068','#ffbf4a')
     col=GRAY if inactive else TINT.get(label,SKY)
     if danger:col=YELLOW if armed else RED
-    if kind=='annunciator' and not inactive:col=accent
+    if (kind=='annunciator' or label=='心率') and not inactive:col=accent
     data=kind in ('gauge','annunciator') or label in ('飞行员','任务')
     bg=('#49270c' if armed else '#300f1b') if danger else ('#071421' if data else '#0b1f32')
     img=Image.new('RGB',(100*S,100*S),'#050c15')
@@ -256,7 +256,7 @@ def _tile(label,kind,value,sub,accent,armed):
         paste(21,21,21)
         _label(d,65,21,title,54,17)
         numeric=all(ch in '0123456789./' for ch in value)
-        _label(d,50,54,value,86,31,accent if urgent or inactive else PALE,numeric)
+        _label(d,50,54,value,86,31,accent if urgent or inactive or label=='心率' else PALE,numeric)
         _label(d,50,83,sub or ('告警' if kind=='annunciator' else '只读'),84,15,col)
     elif kind=='trigger' and value=='就绪' and sub=='短按':
         paste(50,32,44)

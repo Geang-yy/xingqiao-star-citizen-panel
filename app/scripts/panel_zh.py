@@ -128,7 +128,7 @@ def _render_card(vis):
     is_digits = bool(value) and all(c in '0123456789.%/+-' for c in value)
     size = 33 if is_digits and len(value) <= 5 else (30 if len(value) <= 4 else 24)
     vf = _fit(d, value, 88, 34, size, digits=is_digits, minimum=10)
-    value_color = TEXT
+    value_color = color if vis.get('level') is not None or vis.get('sub') == '次/分' else TEXT
     if kind in ('danger', 'trigger', 'status', 'page', 'menu', 'wait', 'nav') or vis.get('color') in ('#ff6068', '#ffbf4a', '#90a7bd'):
         value_color = color
     if kind in ('wait', 'danger') and vis.get('color') == '#90a7bd':

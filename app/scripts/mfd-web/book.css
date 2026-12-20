@@ -1,0 +1,64 @@
+#book{width:min(96vw,1200px);height:min(92dvh,850px);max-width:100vw;max-height:100dvh;padding:0;color:#ebfffd;background:#09181f;border:1px solid #447880;border-radius:8px;font-size:clamp(14px,1.14vw,18px);overflow:hidden;line-height:1.48}
+#book[open]{display:flex;flex-direction:column}
+#book::backdrop{background:#01080ce0}
+body.dim #book{filter:brightness(.6)}
+#book *{min-width:0;overflow-wrap:anywhere}
+#book button{padding:.52em .85em;height:auto;min-height:40px;font:inherit;font-weight:600;font-size:.92em}
+#book button:disabled{color:#7d939b;background:#13242b}
+#book button.fitPrimary{color:#061f1d;background:var(--ac)}
+#book small,#book p{font-size:.86em;color:#a2bdc7;font-weight:400}
+#book p{margin:.6em 0}
+#book h2,#book h3{margin:0}
+#book h2{font-size:1.25em}
+#book h3{font-size:.98em;color:var(--cy);display:flex;align-items:center;gap:.5em;margin:.3em 0 .6em}
+#book .bookHead,#book .fitTop,#book .fitTools,#book .fitItem{display:flex;align-items:center;gap:.55em;justify-content:space-between;flex-wrap:wrap}
+#book .bookHead{background:#112730;border-bottom:1px solid #32535e;padding:.55em 1.1em;color:var(--ac)}
+#bookTitle{font-size:1.18em}
+#bookNote{font-size:.88em;flex:1;color:var(--cy)}
+#bookBody{flex:1;display:grid;grid-template-columns:24% 1fr;min-height:0}
+#book.fitRemote #bookBody{grid-template-columns:1fr}
+#bookSide,#bookMain{padding:1em;overflow:auto;scrollbar-color:#34606a #0b191f;overscroll-behavior:contain}
+#bookSide{background:#0c1e25;border-right:1px solid #2a4e59}
+#bookCards button{display:block;width:100%;text-align:left;margin-bottom:.5em;background:#0b1920;color:#cce8ec}
+#bookCards button[aria-pressed=true]{border-color:var(--ac);background:#103732;box-shadow:inset 3px 0 var(--ac);color:var(--ac)}
+#bookCards small,#bookHistory small{display:block;margin-top:.2em}
+#book .fitTools{justify-content:flex-start}
+#bookCheck,#bookArchive,#bookForm,#bookHistory{padding:1em;border:1px solid #254551;background:#0c2029;margin-bottom:.8em;border-radius:5px}
+#bookArchive:empty,#bookHistory:empty{display:none}
+#book .fitTop>b{color:var(--cy);border:1px solid currentColor;padding:.25em .65em;font-size:.95em;border-radius:3px}
+#book .fitTop>b.ok,#book .fitIcon,#book .fitItem b{color:var(--ac)}
+#book .fitIcon{display:flex}
+#book .fitCompare{display:grid;grid-template-columns:1fr 1fr;gap:1em;margin-top:1em}
+#book .fitCompare>div{padding:.45em .75em;background:#08171e;border-top:2px solid #397c86}
+#book .fitItem{border-top:1px solid #24404a;padding:.45em 0}
+#book .fitItem span{flex:1}
+#book input,#book textarea{display:block;font:inherit;color:#e6ffff;background:#06161e;border:1px solid #48737c;border-radius:4px;width:100%;padding:.4em;margin:.3em 0 .8em;user-select:text;resize:vertical}
+#book summary{padding:.65em 0;cursor:pointer;color:var(--cy);border-top:1px solid #23424d}
+#book .fitChange{display:grid;grid-template-columns:28fr 32fr auto 32fr;align-items:center;gap:.7em;border-top:1px solid #1d3946;padding:.55em .3em;font-size:.91em}
+.fitChange div{color:#a4bec8}.fitChange strong{color:var(--ac)}
+#book .fitCover{display:inline-block;font-weight:600;font-size:.86em;line-height:1.65;padding:0 .55em;background:#19313b;color:#b8cfd9;border-radius:3px}
+#book .fitCover.due{background:#443320;color:#ffc578}
+#book .fitCover.ok{background:#123c35;color:var(--ac)}
+#bookCards .fitCover{margin-top:.45em}
+#book .fitCurrent{margin-top:.6em;font-size:.92em;color:var(--cy)}
+#book .fitPolicy{margin:.75em 0;padding:.7em .85em;background:#08171e;border-left:3px solid #397c86}
+#book .fitDates{display:flex;gap:.4em 2em;flex-wrap:wrap;margin:.45em 0;color:#a2bdc7;font-size:.9em}
+#book .fitDates b{white-space:nowrap;margin-left:.45em;color:#e4fbff;font-variant-numeric:tabular-nums}
+@media(min-aspect-ratio:11/10){
+ #views button{min-width:3.2rem;padding-inline:.42rem}
+ header{gap:.32rem}
+ header .mark{padding-right:.47rem}
+}
+@media(max-width:760px){
+ #book{width:100vw;height:100dvh;border-radius:0}
+ #bookBody{display:block;overflow:auto}
+ #bookSide,#bookMain{padding:.65em;overflow:visible}
+ #bookCards{display:flex;overflow:auto;gap:.5em}
+ #bookCards button{flex:0 0 11em}
+ #bookCheck,#bookArchive,#bookForm,#bookHistory{padding:.72em}
+ #book .fitCompare{gap:.45em}
+ #book .bookHead{padding:.5em .65em}
+ #book .fitChange{gap:.36em}
+ #book .fitTop{gap:.3em}
+}
+@media(max-width:420px){#views{gap:.12rem}#views button{font-size:.92rem;padding-inline:.06rem}}

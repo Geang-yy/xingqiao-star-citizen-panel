@@ -6,8 +6,8 @@ other official profiles use. Every label for a used field/action contains CJK.
 import mk2_pages as M
 
 EXTRA_FIELD_LABELS = {
-    'ann_radr': ('雷达告警', '雷'), 'ann_shld': ('护盾告警', '盾'),
-    'ann_thr': ('推进告警', '推'), 'ann_wpn': ('武器告警', '武'),
+    'ann_radr': ('雷达告警', '雷'),
+    'ann_thr': ('推进告警', '推'),
     'body_temp': ('体温', '温'), 'ext_temp': ('外部温度', '外'),
     'crew_role': ('乘员席', '席'), 'g_current': ('当前过载', '过'),
     'gravity': ('重力', '重'), 'hunger': ('饥饿', '饿'),

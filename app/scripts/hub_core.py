@@ -172,6 +172,8 @@ class TelemetryHub:
         self.last_frame = 0.0
         self.last_progress = 0.0
         self._recent = {}
+        from flight_log import LogReader
+        self.log_reader = LogReader(self.snapshot)
         self.actions = set()
         self.holdable = set()
         self.generation = 0
@@ -217,6 +219,7 @@ class TelemetryHub:
                 if self.latest is None or latest.header.sequence!=self.latest.header.sequence:
                     now = time.monotonic()
                     self._track_impacts(latest, now)
+                    self.log_reader.rec.event_frame(latest,now)
                     self.last_progress = now
                 self.latest = latest
                 self.last_frame = time.monotonic()
@@ -246,6 +249,8 @@ class TelemetryHub:
         self._started=True
         self._wake=threading.Event()
         self._revision=0
+        if self.target=='127.0.0.1:2942':
+            self.log_reader.start()
         self._thread=threading.Thread(target=self._run,name='hub-telemetry',daemon=True)
         self._thread.start()
 
@@ -358,6 +363,11 @@ class TelemetryHub:
 
     def stop(self):
         self._stop.set()
+        self.log_reader.stop.set()
+        rec=self.log_reader.rec
+        with rec.lock:
+            rec.close('星桥已退出')
+            rec.save()
         if hasattr(self,'_wake'):self._wake.set()
         try:
             if self.action_channel is not None:

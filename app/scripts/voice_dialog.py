@@ -38,7 +38,8 @@ class VoiceDialog:
         self.vol=tk.IntVar(value=cfg['volume'])
         self.rate=tk.IntVar(value=cfg['rate'])
         self.score=tk.IntVar(value=cfg['threshold'])
-        self.enhanced=tk.BooleanVar(value=cfg['enhanced'])
+        self.options={'SenseVoice Small · CPU':'sensevoice','Paraformer · CPU':'paraformer','Windows 中文识别':'windows'}
+        self.engine=tk.StringVar(value=next(t for t,k in self.options.items() if k==(cfg['engine'] if cfg['enhanced'] else 'windows')))
         self.auth=tk.BooleanVar(value=cfg['auth'])
         self.training=None
         self.train_msg=tk.StringVar(value='本机已录入声纹' if pm.TEMPLATE.exists() else '尚未录入，请在安静环境戴耳机，按提示读五句。')
@@ -73,6 +74,8 @@ class VoiceDialog:
             ttk.Label(parent,text=text,foreground=MUTED,font=('Microsoft YaHei UI',9),wraplength=630).pack(anchor='w',pady=4)
         basic=tab('驾驶设置')
         ttk.Label(basic,textvariable=self.device,foreground=AQUA).pack(anchor='w',pady=(1,7))
+        r=row(basic);label(r,'识别引擎');combo(r,self.engine,list(self.options),25)
+        ttk.Label(r,text='SenseVoice 不可用时自动切至 Paraformer',foreground=MUTED,font=('Microsoft YaHei UI',9)).pack(side='left')
         r=row(basic);label(r,'语音指令');combo(r,self.mode,MODES);label(r,'触发方式');combo(r,self.trigger,TRIGGERS,15)
         r=row(basic);label(r,'我的唤醒词');ttk.Entry(r,textvariable=self.wake,width=15,font=('Microsoft YaHei UI',10)).pack(side='left',padx=(0,12))
         ttk.Button(r,text='恢复星桥',command=lambda:self.wake.set('星桥')).pack(side='left')
@@ -80,14 +83,14 @@ class VoiceDialog:
         self.example=tk.StringVar()
         ttk.Label(basic,textvariable=self.example,foreground=AQUA,wraplength=640).pack(anchor='w',pady=5)
         tip(basic,'演练只回读，实飞才执行。使用电脑默认麦克风，建议戴耳机并到「声纹」录入自己的声音。')
-        r=row(basic);label(r,'朗读声音');self.voices=combo(r,self.speaker,['系统中文语音'],29)
+        r=row(basic);label(r,'朗读声音');self.voices=combo(r,self.speaker,['系统中文语音']+pilot_sound.voices(),29)
         ttk.Button(r,text='试听提醒',command=self.listen).pack(side='left')
-        for title,var,start,end in [('朗读音量',self.vol,1,100),('语速',self.rate,-4,5),('识别门槛',self.score,55,98)]:
+        for title,var,start,end in [('朗读音量',self.vol,1,100),('语速',self.rate,-4,5),('系统复核门槛',self.score,55,98)]:
             r=row(basic);label(r,title)
             ttk.Label(r,textvariable=var,width=5,foreground=AQUA).pack(side='right')
             tk.Scale(r,variable=var,from_=start,to=end,orient='horizontal',showvalue=False,highlightthickness=0,
                 bg=BG,troughcolor='#245069',activebackground=AQUA,sliderlength=20,borderwidth=1).pack(side='left',fill='x',expand=True,padx=4)
-        tip(basic,'门槛越高越不容易误触。应急操作需在九秒内说对应确认词，如“确认弹射”。说“取消”可撤销待确认操作。唤醒词模式下记得加上称呼。')
+        tip(basic,'门槛用于 Windows 识别和应急复核。应急操作须在九秒内说对应确认词，如“星桥确认弹射”，可说“星桥取消”。')
         commands=tab('指令与别名')
         r=row(commands);label(r,'查找口令');self.search=tk.StringVar()
         ttk.Entry(r,textvariable=self.search,width=26,font=('Microsoft YaHei UI',10)).pack(side='left')
@@ -113,13 +116,12 @@ class VoiceDialog:
         for i,(key,title) in enumerate(ALERTS.items()):
             grid.columnconfigure(i%2,weight=1)
             title+=dict(hp=' ≤ 40%',shield=' ≤ 20%',h2=' ≤ 15%',qf=' ≤ 15%',decoy=' ≤ 3',noise=' ≤ 1').get(key,'')
-            ttk.Checkbutton(grid,text=title,variable=self.flags[key],padding=(10,8)).grid(row=i//2,column=i%2,sticky='ew',padx=4,pady=4)
-        tip(reminders,'仅使用本舰实时遥测。接近警报可能来自地面或障碍物。低速下降、离地不足 80 米且起落架收起时提示检查。相同警报持续期间不反复播报。')
+            ttk.Checkbutton(grid,text=title,variable=self.flags[key],padding=(7,3)).grid(row=i//2,column=i%2,sticky='ew',padx=4,pady=1)
+        tip(reminders,'飞行警报优先。改装、装备保险、合约和战斗来自本机日志，仅播报新事件。可在「连接代码」里选择或关闭日志。')
         enroll=tab('声纹')
         ttk.Label(enroll,text='驾驶员声纹',font=('Microsoft YaHei UI',12,'bold'),foreground=AQUA).pack(anchor='w',pady=(2,6))
         ttk.Checkbutton(enroll,text='每条口令都验证驾驶员，包括应急确认',variable=self.auth).pack(anchor='w',pady=3)
-        ttk.Checkbutton(enroll,text='使用 Paraformer 中文增强核对（已安装模型时生效）',variable=self.enhanced).pack(anchor='w',pady=4)
-        tip(enroll,('已找到本机 Paraformer 和 CAM++ 资源。' if pm.available() else '本机尚无增强语音资源，请使用 Windows 识别。')+'声纹验证需要本机模型，不通过时不会发送操作。')
+        tip(enroll,('已找到 CAM++ 声纹模型。' if pm.available() else '声纹资源不完整。')+'声纹在本机逐句验证，切换识别引擎无需重新录入。')
         ttk.Label(enroll,textvariable=self.train_msg,foreground=AQUA,wraplength=625,font=('Microsoft YaHei UI',11,'bold')).pack(anchor='w',pady=11)
         r=row(enroll)
         self.train_button=ttk.Button(r,text='开始录入',style='Preview.TButton',command=self.start_enroll)
@@ -148,7 +150,7 @@ class VoiceDialog:
             voices=d.get('voices',[])
             voices=pilot_sound.voices()+voices
             self.voices['values']=['系统中文语音']+voices
-            self.device.set('中文识别'+('就绪' if d.get('asr') else '不可用')+'    ·    中文声音 '+str(len(voices))+' 个    ·    本机离线')
+            self.device.set('Windows 中文识别'+('就绪' if d.get('asr') else '不可用')+'    ·    中文声音 '+str(len(voices))+' 个    ·    本机离线')
         if self.training:
             try:
                 while True:
@@ -226,8 +228,9 @@ class VoiceDialog:
         return checked(dict(mode=MODES.index(self.mode.get()),trigger=TRIGGERS.index(self.trigger.get()),
                wake=self.wake.get().strip(),voice='' if self.speaker.get()=='系统中文语音' else self.speaker.get(),
                volume=self.vol.get(),rate=self.rate.get(),threshold=self.score.get(),alerts=self.alerts.get(),
-               auth=self.auth.get(),enhanced=self.enhanced.get(),
-               enabled=[k for k,v in self.flags.items() if v.get()],aliases=self.aliases.copy()))
+               auth=self.auth.get(),enhanced=self.options[self.engine.get()]!='windows',
+               engine=self.options[self.engine.get()] if self.options[self.engine.get()]!='windows' else self.voice.cfg['engine'],
+               logOptions=1,fitOptions=1,fieldOptions=1,insuranceOptions=1,enabled=[k for k,v in self.flags.items() if v.get()],aliases=self.aliases.copy()))
     def listen(self):
         if self.training:return
         try:

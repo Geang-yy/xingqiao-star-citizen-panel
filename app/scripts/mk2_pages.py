@@ -49,7 +49,9 @@ GAUGE_LABELS = {
     'oxygen': ('氧气', '氧'), 'breathable': ('呼吸', '呼'),
     'ambient_radiation': ('环境辐射', '辐'), 'locomotion': ('移动', '步'),
 }
+ALLOCATION_FIELDS = {'ann_wpn': ('武器状态', '武'), 'ann_shld': ('护盾状态', '盾')}
 ANN_LABELS = {
+    **ALLOCATION_FIELDS,
     'ann_hit': ('受击', '击'), 'ann_prox': ('接近', '近'), 'ann_misl': ('导弹', '弹'),
 }
 TOGGLE_LABELS = {
@@ -378,14 +380,31 @@ def _pct(ratio):
         return None
 
 
-def _low_color(p, warn=50.0, danger=20.0, normal=CYAN):
-    if p is None:
+# Mirror the MFD palette. Round once per displayed percent to limit device refreshes.
+_RESERVES = ((0,255,64,83),(30,255,87,87),(50,255,163,73),
+             (80,255,222,93),(90,100,241,202),(100,100,241,202))
+
+
+def reserve_color(p):
+    if p is None or not isfinite(p):
         return DIM
-    if p < danger:
-        return RED
-    if p < warn:
-        return GOLD
-    return normal
+    p = min(100,max(0,round(p)))
+    for a,b in zip(_RESERVES,_RESERVES[1:]):
+        if p<=b[0]:
+            t=(p-a[0])/(b[0]-a[0])
+            return '#' + ''.join(f'{int(x+(y-x)*t+.5):02x}' for x,y in zip(a[1:],b[1:]))
+    return DIM
+
+
+def heart_color(bpm):
+    if not isfinite(bpm) or not 0<=bpm<=400:
+        return DIM
+    hr=round(bpm)
+    if hr==0 or hr>=160:return '#ff5764'
+    if hr<=60:return '#61baff'
+    if hr<100:return '#64f1ca'
+    if hr<130:return '#ffde5d'
+    return '#ffa349'
 
 
 def _gauge_pct(g):
@@ -416,49 +435,49 @@ def gauge_value(field, frame):
         p = _pct(v.shields.level)
         if p is None:
             return None
-        return f'{p:.0f}%', '', _low_color(p, 50, 20, BLUE), p
+        return f'{p:.0f}%', '', reserve_color(p), p
     if field == 'hull':
         if v is None or not v.HasField('health'):
             return None
         p = _pct(v.health)
         if p is None:
             return None
-        return f'{p:.0f}%', '', _low_color(p, 50, 20, MINT), p
+        return f'{p:.0f}%', '', reserve_color(p), p
     if field == 'h2_fuel':
         if inst is None:
             return None
         p = _pct(inst.hydrogen_fuel)
         if p is None:
             return None
-        return f'{p:.0f}%', '', _low_color(p, 50, 20, MINT), p
+        return f'{p:.0f}%', '', reserve_color(p), p
     if field == 'qt_fuel':
         if inst is None or not inst.HasField('quantum_fuel'):
             return None
         p = _pct(inst.quantum_fuel)
         if p is None:
             return None
-        return f'{p:.0f}%', '', _low_color(p, 50, 20, VIOLET), p
+        return f'{p:.0f}%', '', reserve_color(p), p
     if field == 'health':
         if actor is None or not actor.HasField('vitals') or not actor.vitals.HasField('health'):
             return None
         p = _gauge_pct(actor.vitals.health)
         if p is None:
             return None
-        return f'{p:.0f}%', '', _low_color(p, 50, 25, MINT), p
+        return f'{p:.0f}%', '', reserve_color(p), p
     if field == 'heart_rate':
         if actor is None or not actor.HasField('vitals'):
             return None
         hr = float(actor.vitals.heart_rate)
         if not isfinite(hr):
             return None
-        return f'{hr:.0f}', '次/分', CYAN, None
+        return f'{hr:.0f}', '次/分', heart_color(hr), None
     if field == 'oxygen':
         if actor is None or not actor.HasField('vitals') or not actor.vitals.HasField('oxygen'):
             return None
         p = _gauge_pct(actor.vitals.oxygen)
         if p is None:
             return None
-        return f'{p:.0f}%', '', _low_color(p, 50, 25, CYAN), p
+        return f'{p:.0f}%', '', reserve_color(p), p
     if field == 'breathable':
         if actor is None or not actor.HasField('environment'):
             return None
@@ -491,7 +510,11 @@ def annunciator_value(field, frame):
         val = int(getattr(v.annunciators, attr))
     except Exception:
         return None
-    return ANN_STATE_CN.get(val)
+    if field in ALLOCATION_FIELDS and val in (3, 4):
+        return '查配电', CYAN, '提示'
+    if val not in ANN_STATE_CN:
+        return None
+    return (*ANN_STATE_CN[val], '告警' if val >= 3 else '只读')
 
 
 def toggle_info(field, frame):
@@ -655,7 +678,7 @@ def _special_visual(cell, frame, actions):
         else:
             p = _pct(b.reserves)
             text, sub = (f'{p:.0f}%' if p is not None else '—'), '余量'
-        color = RED if b.critical else _low_color(p, 50, 20, CYAN)
+        color = RED if b.critical else (CYAN if b.engaged else reserve_color(p))
         return make_visual('special', label, text, sub, color, level=p, badge=badge)
     if name == 'master-mode':
         if v is None or not v.HasField('master_mode'):
@@ -770,8 +793,8 @@ def build_cell_visual(cell, frame, actions, danger_armed=False, hold_active=Fals
         got = annunciator_value(cell['field'], frame)
         if got is None:
             return make_visual('annunciator', label, '无数据', '', DIM, badge=badge)
-        text, color = got
-        return make_visual('annunciator', label, text, '告警', color, badge=badge)
+        text, color, sub = got
+        return make_visual('annunciator', label, text, sub, color, badge=badge)
     if kind == 'state-toggle':
         exists, text, color, can_fire, reason = toggle_info(cell['field'], frame)
         act = toggle_action_for(cell['field'], frame, actions)

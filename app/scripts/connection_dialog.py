@@ -7,7 +7,7 @@ class CodeDialog:
     def __init__(self,parent,hub):
         self.hub=hub
         self.win=w=tk.Toplevel(parent)
-        w.title('连接代码')
+        w.title('连接代码和游戏日志')
         w.configure(bg='#0b1622')
         w.transient(parent)
         w.resizable(False,False)
@@ -30,6 +30,23 @@ class CodeDialog:
         self.entry.bind('<Button-3>',lambda e:self.entry.event_generate('<<Paste>>'))
         self.info=tk.StringVar(w,value='原代码不会回显。保存后仅当前 Windows 用户可用。')
         ttk.Label(body,textvariable=self.info,foreground='#adbfda').pack(anchor='w',pady=(4,16))
+        if hasattr(hub,'log_reader'):
+            from tkinter import filedialog
+            self.loginfo=tk.StringVar(w,value='游戏日志 · '+hub.log_reader.view['state']+'（下方操作立即生效）')
+            ttk.Label(body,textvariable=self.loginfo,foreground='#72ead1').pack(anchor='w')
+            options=ttk.Frame(body)
+            options.pack(fill='x',pady=(6,14))
+            def change(choice):
+                try:
+                    if choice=='file':
+                        choice=filedialog.askopenfilename(parent=w,title='选择 LIVE 下的 Game.log',filetypes=[('游戏日志','Game.log')])
+                        if not choice:return
+                    hub.log_reader.select(choice)
+                    self.loginfo.set('游戏日志 · '+('已关闭' if choice=='off' else '自动查找' if not choice else '已选择 Game.log'))
+                except (OSError,ValueError):
+                    self.loginfo.set('请选择本机 LIVE 目录下的 Game.log')
+            for text,choice in [('自动查找',''),('选择 Game.log','file'),('关闭日志','off')]:
+                ttk.Button(options,text=text,command=lambda c=choice:change(c)).pack(side='left',padx=2)
         row=ttk.Frame(body)
         row.pack(fill='x')
         ttk.Button(row,text='清除代码',command=self.clear).pack(side='left')
