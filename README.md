@@ -1,6 +1,6 @@
 # 星桥 · 星际公民遥测组件多平台中文支持版
 
-[历史便携版 v1.2.0 · Windows x64](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v1.2.0/XingQiao-StarCitizen-Panel-v1.2.0.zip)　·　[所有公开版本](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases)
+**[下载 v2.0.0 · Windows x64 便携版](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.0.0/XingQiao-StarCitizen-Panel-v2.0.0.zip)**　·　[历史便携版 v1.2.0 · Windows x64](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v1.2.0/XingQiao-StarCitizen-Panel-v1.2.0.zip)　·　[所有公开版本](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases)
 
 星桥完全免费，没有任何收费项目。首次运行请阅读提示，点「我已完全了解，星桥没有任何付费项目」继续，点「退出」不启动服务。赞助完全自愿，仅用于维持后续开发，是否赞助都不影响任何功能。联系 QQ 344716567。
 
