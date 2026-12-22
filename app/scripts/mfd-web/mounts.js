@@ -107,7 +107,7 @@ const hardpoints=(()=>{
  const title=(w,i)=>kit.title(w.title,w.name?.replaceAll('_',' ')||'武器 '+(i+1));
  function clear(){
   state=null;stamp='';page=0;bindings={};selected='';draft.clear();
-  map.replaceChildren();jump.hidden=true;el('mpRoster')?.remove();
+  map.replaceChildren();map._geometry='';jump.hidden=true;el('mpRoster')?.remove();
   if(dlg.open)dlg.close();
   dlg.replaceChildren()
  }
@@ -172,16 +172,17 @@ const hardpoints=(()=>{
   }
   const ports=state.ports.slice(page*pageSize,(page+1)*pageSize);
   const bySize=ports.some(p=>state.matches[p[0]]?.indices.length),logged=ports.some(p=>info(p).reference==='log');
-  list.innerHTML='<div>挂点位置 <small>'+(logged?'记 · 改装记录':bySize?'≈ 自动推断':'点选关联武器')+'</small></div>'+
+  const html='<div>挂点位置 <small>'+(logged?'记 · 改装记录':bySize?'≈ 自动推断':'点选关联武器')+'</small></div>'+
    ports.map(p=>{
     const id=p[0],v=info(p),ids=bindings[id];
     const short=v.name.split(' ')[0];
-    const hint=v.reference?'原厂参考':v.text==='无对应遥测'?'无遥测':v.text==='未校准'?'关联':'待校准';
+    const hint=v.reference==='log'?'改装记录':v.reference?'原厂参考':v.text==='无对应遥测'?'无遥测':v.text==='未校准'?'关联':'待校准';
     const auto=(v.uniform?short:'状态不一')+(v.count>1?' ×'+v.count:'');
     const name=ids?ids.map(i=>'#'+(i+1)).join(' '):v.reference==='log'?'记 · '+auto:v.name?'≈ '+auto:hint;
     const label=[id,v.tag,v.mode,v.name,v.text].filter(Boolean).join(' · ');
     return '<button data-mp="'+id+'" class="mp-'+v.tone+'" title="'+attr(label)+'"><b>'+id+'</b><span>'+v.tag+'</span><small>'+esc(name)+'</small></button>'
-   }).join('')
+   }).join('');
+  if(list._html!==html){list.innerHTML=html;list._html=html}
  }
  function paint(){
   const visible=tab===2,ports=state.ports,pages=Math.ceil(ports.length/pageSize);
@@ -191,9 +192,27 @@ const hardpoints=(()=>{
   if(next===stamp)return;stamp=next;
   map.hidden=!visible;
   jump.hidden=false;
-  jump.innerHTML='<button data-mp="switch" aria-pressed="'+visible+'">'+(visible?'收起挂点':'武器挂点')+'</button>'+
+  const jumpHtml='<button data-mp="switch" aria-pressed="'+visible+'">'+(visible?'收起挂点':'武器挂点')+'</button>'+
     (visible&&pages>1?'<button data-mp="before" aria-label="上一组挂点">‹</button><small>'+(page+1)+'/'+pages+'</small><button data-mp="after" aria-label="下一组挂点">›</button>':'');
-  if(!visible){map.replaceChildren();return}
+  if(jump._html!==jumpHtml){jump.innerHTML=jumpHtml;jump._html=jumpHtml}
+  if(!visible){map.replaceChildren();map._geometry='';return}
+  // Weapon readiness can fluctuate at telemetry speed. Don't replace the
+  // clickable pins, canvases and keyboard focus when only their status changed.
+  const geometry=JSON.stringify([state.digest,now,out.map(v=>[v.models,v.reference])]);
+  if(map._geometry===geometry){
+   roster();
+   for(const node of map.querySelectorAll('[data-mp],[data-slot],g[data-port]')){
+    const id=node.dataset.mp||node.dataset.slot||node.dataset.port;
+    const v=out[now.findIndex(port=>port[0]===id)];
+    const old=[...node.classList].find(c=>c.startsWith('mp-'));
+    if(old)node.classList.replace(old,'mp-'+v.tone);
+    if(node.dataset.port)continue;
+    node.title=[id,v.tag,v.mode,v.name,v.text].filter(Boolean).join(' · ');
+    if(node.dataset.mp)node.setAttribute('aria-label',node.title)
+   }
+   return
+  }
+  map._geometry=geometry;
   // Route leader lines to vertical rails, preserving top-to-bottom order on each side.
   const sorted=now.map(([id,x,y],i)=>({id,x,y,i})).sort((a,b)=>a.x-b.x||a.y-b.y);
   let left=sorted.filter(p=>p.x<50).length;
@@ -207,7 +226,7 @@ const hardpoints=(()=>{
     const radius=Math.abs(ty-46.3)>23?45:51;
     const edge=50+(side?radius:-radius);
     const label=attr([id,v.tag,v.mode,v.name,v.text].filter(Boolean).join(' · '));
-    lines+='<g class="mp-'+v.tone+'"><path d="M'+x+' '+y+' L'+(side?86:14)+' '+ty+' H'+edge+'"/><circle cx="'+x+'" cy="'+y+'" r="1.28"/></g>';
+    lines+='<g data-port="'+id+'" class="mp-'+v.tone+'"><path d="M'+x+' '+y+' L'+(side?86:14)+' '+ty+' H'+edge+'"/><circle cx="'+x+'" cy="'+y+'" r="1.28"/></g>';
     if(v.models.length&&v.models.length<=4){
      // In plan view a lower turret can coincide with an upper one. Keep
      // the two location markers distinct and show either mesh in detail.
@@ -255,35 +274,72 @@ const hardpoints=(()=>{
   paint();
   if(dlg.open&&selected)live()
  }
+ function preview(v,pending=false){
+  const names=pending?[...draft].map(i=>ordnance.model(state.guns[i]?.name)):v.models;
+  const models=[...new Set(names.filter(ordnance.known))];
+  const key=JSON.stringify([pending,models,v.reference]);
+  let box=el('mpPreview');
+  if(box._key===key)return;
+  // Detaching the old preview keeps a slow mesh load from replacing a newer draft.
+  const next=document.createElement('div');
+  next.id='mpPreview';next.hidden=true;next._key=key;box.replaceWith(next);
+  if(!models.length)return;
+  ordnance.preview(next,models.slice(0,4),pending?false:v.reference).then(()=>{
+   const caption=next.querySelector('small');
+   if(!caption||!next.isConnected)return;
+   if(pending)caption.textContent='待关联模型 · 尚未保存　拖动旋转 · 双击复位';
+   if(models.length>4)caption.textContent+='　仅展示前 4 类'
+  })
+ }
  function live(){
   const port=state.ports.find(a=>a[0]===selected);
+  if(!port)return;
   const v=info(port),top=el('mpInfo');
   const text=[v.mode,v.name,v.text,v.driver?driverNote:''].filter(Boolean).join(' · ');
   if(top.textContent!==text)top.textContent=text;
   top.className='mp-'+v.tone;
+  if(!state.guns.length){preview(v);return}
+  const transfer=new Set();
   dlg.querySelectorAll('[data-idx]').forEach(b=>{
    const i=+b.dataset.idx,w=state.guns[i],s=b.querySelector('small');
-   b.setAttribute('aria-pressed',String(draft.has(i)));
+   const checked=draft.has(i);
+   if(b.getAttribute('aria-pressed')!==String(checked))b.setAttribute('aria-pressed',String(checked));
+   if(checked&&b.dataset.owner)transfer.add(b.dataset.owner);
    if(s.textContent!==status(w))s.textContent=status(w);
    s.className='mp-'+color(w)
-  })
+  });
+  const before=bindings[selected]||[];
+  const same=draft.size===before.length&&before.every(i=>draft.has(i));
+  dlg.querySelector('[data-mp=save]').disabled=!draft.size||same;
+  preview(v,!!draft.size&&!same);
+  const change=el('mpChange');
+  const message=transfer.size?'保存后，所选武器将从挂点 '+[...transfer].join('、')+' 移至 '+selected:
+   !draft.size&&before.length?'清除手动关联请点「恢复自动」':'仅调整仪表标记，游戏内武器不变';
+  change.classList.toggle('mpTransfer',!!transfer.size);
+  if(change.textContent!==message)change.textContent=message;
+  const count='已选 '+draft.size+' / '+state.guns.length;
+  if(el('mpCount').textContent!==count)el('mpCount').textContent=count
  }
  function detail(id){
   const port=state.ports.find(p=>p[0]===id);
-  if(!port)return;
+  if(!port||dlg.open)return;
   selected=id;
   draft=new Set(bindings[id]||[]);
   const options=state.guns.map((w,i)=>{
    const other=Object.keys(bindings).find(k=>k!==id&&bindings[k].includes(i));
-   return '<button data-idx="'+i+'"><b>#'+(i+1)+'</b><span>'+esc(title(w,i))+(other?' · 已配 '+other:'')+'</span><small></small></button>'
+   return '<button data-idx="'+i+'" data-owner="'+attr(other||'')+'"><b>#'+(i+1)+'</b><span>'+esc(title(w,i))+
+    (other?'<em>已配挂点 '+esc(other)+'</em>':'')+'</span><small></small></button>'
   }).join('');
-  dlg.innerHTML='<div class="mpHead"><strong>'+id+'　'+port[3]+'</strong><button data-mp="close">返回</button></div>'+
-   '<div id="mpInfo"></div><div id="mpPreview" hidden></div><p>'+( /^\d+$/.test(id)?'数字来自机体武器槽。':'字母为舰影定位标记。')+
-   ' ≈ 为自动推断，同组状态不代表单炮编号。# 是遥测顺序。'+(options?'选中对应武器后保存，可多选。仅调整仪表标记，已关联序号会移到此处。关联保存在当前浏览器地址下。':'当前没有武器遥测。')+'</p>'+
-   '<section>'+options+'</section>'+(options?'<div class="mpActions"><button data-mp="reset">恢复自动</button><button data-mp="save">'+(demo?'演示关联':'保存关联')+'</button></div>':'');
-  live();dlg.showModal();
-  const v=info(port);
-  ordnance.preview(el('mpPreview'),[...new Set(v.models)].slice(0,4),v.reference)
+  const scope=demo||!state.model?'本次关联仅在当前页面生效。':'关联保存在当前浏览器地址下。';
+  dlg.classList.toggle('mpReadOnly',!options);
+  dlg.setAttribute('aria-labelledby','mpTitle');
+  dlg.innerHTML='<div class="mpHead">'+ico('gun')+'<strong id="mpTitle">挂点 '+esc(id)+'　'+esc(port[3])+'</strong><button data-mp="close">返回</button></div>'+
+   '<div class="mpContent"><div class="mpCurrent"><h3>当前挂载</h3><div id="mpInfo"></div><div id="mpPreview" hidden></div>'+
+   '<p>'+(/^\d+$/.test(id)?'数字来自机体武器槽。':'字母为舰影定位标记。')+'≈ 表示自动推断，同组状态无法确认单炮编号。</p>'+
+   '<p>'+(options?'# 标识遥测顺序。可多选，已关联的序号会移动到此挂点。'+scope:'当前没有武器遥测，暂时无法关联。')+'</p></div>'+
+   (options?'<div class="mpChoices"><h3>关联武器 <span id="mpCount" role="status"></span></h3><section aria-label="可关联的武器">'+options+'</section></div>':'')+'</div>'+
+   (options?'<div class="mpActions"><div id="mpChange" role="status"></div><button data-mp="reset">恢复自动</button><button data-mp="save" disabled>'+(demo?'演示关联':'保存关联')+'</button></div>':'');
+  live();dlg.showModal()
  }
  function handle(e){
   const pin=e.target.closest('[data-slot]');
@@ -305,12 +361,13 @@ const hardpoints=(()=>{
   }
   if(action==='close'){dlg.close();return}
   if(action==='reset'||action==='save'){
+   if(!dlg.open||!selected||!state.guns.length||b.disabled)return;
    if(action==='reset')draft.clear();
    for(const id in bindings){
     bindings[id]=bindings[id].filter(i=>!draft.has(i));
     if(!bindings[id].length||id===selected)delete bindings[id]
    }
-   if(draft.size)bindings[selected]=[...draft];
+   if(draft.size)bindings[selected]=[...draft].sort((a,b)=>a-b);
    save();state.matches=mountMatch(state.fit,state.guns,bindings);dlg.close();paint();return
   }
   detail(action)

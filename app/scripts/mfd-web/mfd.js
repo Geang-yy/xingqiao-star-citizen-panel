@@ -1,6 +1,18 @@
 'use strict';
 const $=id=>document.getElementById(id),put=(id,v)=>{let t=v??'—';if($(id).textContent!==String(t))$(id).textContent=t};
 const iconPaths={
+route:'M12 3 21 21 12 17 3 21 12 3ZM12 9v6',
+pilot:'M5 21v-2a7 5 0 0 1 14 0v2M12 3a4.4 4.4 0 1 1 0 8.8 4.4 4.4 0 1 1 0-8.8',
+journal:'M8 5H5v16h14V5h-3M9 3h6v4H9ZM9 12h6m-6 4h5',
+archive:'M12 7Q8 4 3 5v14q5-1 9 2 4-3 9-2V5q-5-1-9 2v14',
+replay:'M3 5v5h5M3 10a9 9 0 1 1 1.4 7M12 7v6l3 2',
+bell:'M5 10a7 7 0 1 1 14 0v4l2 3H3l2-3ZM10 20q2 2 4 0',
+deck:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
+devices:'M11 17H3V4h18v4M9 17v4m-3 0h5m3-10h7v10h-7Z',
+sun:'M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+door:'M5 21V3h14v18M3 21h18M14 12h1',
+
 speed:'M4 19a10 10 0 1 1 16 0M12 13l5-6M5 12h2m5-7v2m5 5h2M10 15a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
 power:'M14 2 4 14h7l-1 8 10-13h-7Z',gun:'M4 19V7l2-4 2 4v12zm8 0V7l2-4 2 4v12zM3 15h6m2 0h6m3-11v15',
 thr:'M4 13 12 5l8 8M4 20l8-8 8 8',shield:'M12 2 3 5v6q1 7 9 11 8-4 9-11V5ZM12 6v11',
@@ -29,8 +41,8 @@ const switches=[['耦合','coupled','link'],['起落架','gear','gear'],['巡航
 $('toggles').innerHTML=switches.map(([name,k,icon])=>'<div><span data-logo>'+ico(icon)+name+'</span><b id="'+k+'"></b></div>').join('');
 const alarms=[['受击','hit'],['导弹','missile'],['接近','alert']];
 $('alerts').innerHTML=alarms.map(([n,k])=>'<div id="alert-'+k+'">'+ico(k)+n+'</div>').join('');
-let ticks='<circle r="278" fill="none" stroke="#3a5f67"/><circle r="225" fill="none" stroke="#30535e" stroke-dasharray="2 7"/><path fill="none" stroke="#39606b" stroke-width="1" stroke-dasharray="6 8" d="M0 -225V225M-225 0H225"/>';
-for(let i=0;i<120;i++)ticks+='<path stroke="'+(i%5?'#42616d':'#9ad8d2')+'" stroke-width="'+(i%5?1:2)+'" transform="rotate('+i*3+')" d="M0 -274v'+(i%5?6:13)+'"/>';
+let ticks='<circle r="278" fill="none" stroke="#46678b"/><circle r="225" fill="none" stroke="#2c5585" stroke-dasharray="2 7"/><path fill="none" stroke="#38628b" stroke-width="1" stroke-dasharray="6 8" d="M0 -225V225M-225 0H225"/>';
+for(let i=0;i<120;i++)ticks+='<path stroke="'+(i%5?'#477096':'#c7e5ff')+'" stroke-width="'+(i%5?1:2)+'" transform="rotate('+i*3+')" d="M0 -274v'+(i%5?6:13)+'"/>';
 $('ticks').innerHTML=ticks;
 const abbr=['前','后','左','右'],angles=[0,180,270,90];
 function point(angle,r=244){let a=angle*Math.PI/180;return [Math.sin(a)*r,-Math.cos(a)*r].map(x=>x.toFixed(2)).join(' ')}
@@ -42,12 +54,12 @@ function ring(d){
  let html='';
  a.forEach((v,i)=>{
   let center=angles[i],s=center-180/n+1.5,e=center+180/n-1.5,c=vitalColor(v);
-  html+=arc(s,e,'#24434b',19);
-  if(good(v)&&v>0)html+=arc(s,s+(e-s)*clip(v),c,16);
+  html+=arc(s,e,'#203b59',13);
+  if(good(v)&&v>0)html+=arc(s,s+(e-s)*clip(v),c,12);
   if(n>1){
     const tone=c;
     let [x,y]=point(center,246).split(' ');
-    html+='<g transform="translate('+x+' '+y+')"><rect x="-42" y="-15" width="84" height="30" rx="3" fill="#0a2028" stroke="'+tone+'" stroke-width="1.4"/><text text-anchor="middle" y="6" font-size="17" font-weight="700" fill="'+tone+'">'+abbr[i]+' '+pct(v)+'</text></g>';
+    html+='<g transform="translate('+x+' '+y+')"><rect x="-42" y="-15" width="84" height="30" rx="3" fill="#0b192c" stroke="'+tone+'" stroke-width="1.4"/><text text-anchor="middle" y="6" font-size="17" font-weight="700" fill="'+tone+'">'+abbr[i]+' '+pct(v)+'</text></g>';
   }
  });
  $('faces').innerHTML=html
@@ -169,7 +181,7 @@ function panel(d){
  }
  if(tab===2)hardpoints.roster();
  $('rows').scrollTop=oldScroll;
- $('pages').innerHTML=tabs.map((_,i)=>'<i class="'+(i===tab?'sel':'')+'"></i>').join('');
+ for(const n of $('pages').children)n.setAttribute('aria-pressed',String(Number(n.dataset.index)===tab));
 }
 const statusText={CONNECTING:'连接中',NO_GAME:'等待游戏启动',NEED_PASS:'请在控制中心填写连接代码',BAD_PASS:'请在控制中心更新连接代码',COOLDOWN:'遥测限流，正在重连',ERROR:'遥测暂不可用',STALE:'遥测已暂停',OFFLINE:'控制中心已断开'};
 function onOff(v){return v==null?'—':v?'开启':'关闭'}
@@ -178,7 +190,8 @@ function show(d){
  const active=d.status==='CONNECTED';let msg=active?(d.ship?'遥测在线':d.game===1?'游戏菜单':d.game===2?'游戏载入中':'等待进入载具'):(statusText[d.status]||'等待游戏');
  put('live',demo?'演示数据':msg);$('live').className=demo?'warn':active?'ok':'';
  put('demo',demo?'返回实时':'演示模式');
- put('maker',d.maker||'舰船识别');put('title',shipCaption(d.ship,d.maker));
+ $('tryDemo').hidden=!!d.ship||demo||d.status==='CONNECTED'||lanMode||d.status==='OFFLINE';
+ put('maker',d.maker||(d.ship?'载具遥测':'舰船识别'));put('title',shipCaption(d.ship,d.maker));
  if($('title').title!==(d.ship||''))$('title').title=d.ship||'';
  shipImage(d.art);
  if(lanMode)$('demo').hidden=!demo&&(active&&!!d.ship||d.game===3||d.status==='OFFLINE');
@@ -201,7 +214,7 @@ function show(d){
   $('bar-'+k).style.backgroundColor=$(k).style.color=vitalColor(v);
  }
  $('track').firstElementChild.style.backgroundColor=$('boost').lastElementChild.style.color=vitalColor(d.boost);
- $('track').firstElementChild.style.height=clip(d.boost)*100+'%';$('boost').lastElementChild.textContent=pct(d.boost);
+ $('track').firstElementChild.style.width=clip(d.boost)*100+'%';$('boost').lastElementChild.textContent=pct(d.boost);
  switches.forEach(([,k])=>{let v=d[k];put(k,typeof v==='boolean'?onOff(v):['—','收起','展开中','展开','收起中'][v]||'—');$(k).parentElement.classList.toggle('on',v===true||v===3)});
  $('mode').firstElementChild.textContent=['—','NAV','SCM','隐身'][d.mode]||'—';
  $('mode').lastElementChild.textContent=d.spooled===false?'切换中':'主模式';
@@ -214,16 +227,22 @@ function show(d){
  instruments(d,msg);
 }
 const sample={status:'CONNECTED',ship:'Gladius · 短剑',model:'AEGS_Gladius',maker:'AEGIS DYNAMICS',speed:184,vs:3.4,head:216,g:1.2,h2:.82,qf:.94,hp:.96,shield:.86,faces:[.72,.94,.88,.90],boost:.78,gear:1,vtol:null,coupled:true,cruise:false,mode:2,systems:[1,3,1,1,1,2,1,2,2,2],power:[true,true,true,true,true,true,true,true,true],quantum:2,spool:0,cal:0,weapons:['机鼻炮','左翼炮','右翼炮'].map((name,i)=>({name,on:true,ready:i!==1})),decoy:48,noise:5,place:'斯坦顿 · 微科星',law:'微科公司',alt:1360,radar:426,hz:20,ping:48,server:28.7};
+for(const [i,k] of ['radar','power','gun','qt','speed','door'].entries()){
+ const b=document.createElement('button');b.type='button';b.dataset.index=i;
+ b.title=tabs[i];b.setAttribute('aria-label',tabs[i]);b.innerHTML=ico(k);
+ b.onclick=()=>change(i-tab);$('pages').append(b)
+}
+$('tryDemo').onclick=()=>$('demo').click();
 function change(n){tab=(tab+n+tabs.length)%tabs.length;panel(demo?sample:last)}
 $('prev').onclick=()=>change(-1);$('next').onclick=$('tab').onclick=()=>change(1);
-$('demo').onclick=()=>{demo=!demo;setScene(0);show(demo?sample:last)};
+$('demo').onclick=()=>{demo=!demo;cockpitUI.modeChanged();setScene(0);show(demo?sample:last)};
 $('scene').onclick=()=>{setScene((scenario+1)%4);show(sample)};
 $('dim').onclick=()=>{const flag=document.body.classList.toggle('dim');$('dim').setAttribute('aria-pressed',flag);try{localStorage.setItem('dim',flag?'1':'0')}catch(_){}};
 try{if(localStorage.getItem('dim')==='1')$('dim').click()}catch(_){}
 $('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>put('ann','请在浏览器菜单里选择全屏'))};
 if(!document.documentElement.requestFullscreen||!document.fullscreenEnabled)$('full').hidden=true;
-document.onfullscreenchange=()=>put('full',document.fullscreenElement?'退出全屏':'全屏');
-document.onkeydown=e=>{if($('kitDialog').open||$('replay').open||$('book').open||$('sharing').open||!$('gate').hidden||pane==='task')return;if(e.key==='ArrowLeft')change(-1);if(e.key==='ArrowRight')change(1)};
+document.onfullscreenchange=()=>{const t=document.fullscreenElement?'退出全屏':'全屏';put('full',t);$('full').title=t;$('full').setAttribute('aria-label',t)};
+document.onkeydown=e=>{if(e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.target.closest?.('input,select,textarea,[contenteditable]')||document.querySelector('dialog[open]')||!$('gate').hidden||!$('cockpit').hidden||!$('ops').hidden||pane==='task')return;if(e.key==='ArrowLeft')change(-1);if(e.key==='ArrowRight')change(1)};
 async function poll(){
  if(lanMode&&!key)return;
  const activeKey=key;
@@ -234,7 +253,6 @@ async function poll(){
   if(lanMode&&r.status===403)return lockView('此设备已断开，请在电脑上重新配对。');
   if(!r.ok)throw Error();
   const data=await r.json();if(activeKey!==key)return;last=data;
-  if(last.status==='CONNECTED'&&last.ship&&!connected&&$('cockpit').hidden)demo=false;
   connected=last.status==='CONNECTED'&&!!last.ship
  }catch(_){if(activeKey!==key)return;last={status:'OFFLINE'};connected=false}
  finally{clearTimeout(timeout)}
@@ -248,3 +266,41 @@ async function poll(){
 initInstruments();
 function utc(){put('clock',new Date().toISOString().slice(11,19))}
 utc();setInterval(utc,1000);startView();
+
+// Keep button names as text nodes. Telemetry may replace the text at any time.
+function dressBridge(){
+ const deck=$('takeDeck');if(deck){deck.dataset.symbol='deck';$('navOpen').after(deck)}
+ for(const button of document.querySelectorAll('[data-symbol]')){
+  const path=iconPaths[button.dataset.symbol];if(!path)continue;
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path stroke="white" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" d="'+path+'"/></svg>';
+  button.style.setProperty('--symbol','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")')
+ }
+ const draw=()=>{
+  const sky=$('skyfield'),w=innerWidth,h=innerHeight;
+  if(w<=0||h<=0)return;
+  const scale=Math.min(1.65,devicePixelRatio||1,2400/w,1700/h);
+  sky.width=Math.round(w*scale);sky.height=Math.round(h*scale);
+  const g=sky.getContext('2d');if(!g)return;
+  g.scale(scale,scale);
+  let n=71853;const rnd=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
+  const nebula=(x,y,r,c)=>{const p=g.createRadialGradient(x,y,0,x,y,r);p.addColorStop(0,c);p.addColorStop(1,'transparent');g.fillStyle=p;g.fillRect(x-r,y-r,2*r,2*r)};
+  nebula(w*.42,h*.35,w*.53,'rgba(30,81,154,.56)');
+  nebula(w*.90,h*.75,w*.33,'rgba(62,82,145,.28)');
+  for(let i=0;i<Math.min(w*h/570,4100);i++){
+   const x=rnd()*w,y=rnd()*h,s=.28+.95*Math.pow(rnd(),6),alpha=.2+rnd()*.65;
+   if(s>1.16)nebula(x,y,s*6,'rgba(101,176,255,.42)');
+   g.fillStyle='rgba(202,228,255,'+alpha+')';g.beginPath();g.arc(x,y,s,0,Math.PI*2);g.fill()
+  }
+ };
+ // Static stars in the instrument itself keep the chart readable even when
+ // the OS requests opaque surfaces. Nothing outside the app is sampled.
+ const dust=Array.from({length:235},(_,i)=>{
+  const x=(17+239*i+79*i*i)%919,y=(23+353*i+73*i*i)%739;
+  const r=i%17===0?1.62:i%4?.78:1.11;
+  return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" opacity="'+(.3+.7*(i%13)/12).toFixed(2)+'"/>'
+ }).join('');
+ const texture='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 740" fill="#bddfff">'+dust+'</svg>';
+ $('craft').style.setProperty('--bridge-stars','url("data:image/svg+xml,'+encodeURIComponent(texture)+'")');
+ draw();let request=0;window.addEventListener('resize',()=>{clearTimeout(request);request=setTimeout(draw,130)},{passive:true});
+}
+document.addEventListener('DOMContentLoaded',dressBridge,{once:true});

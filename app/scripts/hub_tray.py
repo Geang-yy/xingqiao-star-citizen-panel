@@ -70,12 +70,10 @@ def wake_existing(mfd=False):
 
 
 def make_icon():
+    from hub_style import symbol, PANEL
     im = Image.new('RGBA', (64, 64))
-    pen = ImageDraw.Draw(im)
-    pen.rounded_rectangle((1, 1, 62, 62), 15, '#0a2137', '#53ebcc', 4)
-    pen.polygon([(32, 8), (53, 49), (32, 40), (11, 49)], fill='#68f6d3')
-    pen.polygon([(32, 26), (42, 45), (32, 40), (22, 45)], fill='#0a2137')
-    pen.ellipse((28, 46, 36, 54), fill='white')
+    ImageDraw.Draw(im).rounded_rectangle((1, 1, 62, 62), 15, PANEL)
+    im.alpha_composite(symbol('mark',54), (5,5))
     data = BytesIO()
     im.save(data, format='PNG')
     raw = data.getvalue()

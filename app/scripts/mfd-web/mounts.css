@@ -1,65 +1,146 @@
-#mountBox{position:absolute;left:20.5%;top:22.7%;width:59%;height:59%;display:grid;place-items:center;container-type:size;pointer-events:none}
+/* Keep the 704px hardpoint projection aligned to #ship at every aspect ratio. */
+#mountBox{
+ position:absolute;left:20.5%;top:22.7%;width:59%;height:59%;display:grid;
+ place-items:center;container-type:size;pointer-events:none
+}
 #ship[hidden]~:is(#mountBox,#mountJump){display:none}
 #mountMap{width:min(100cqw,100cqh);height:min(100cqw,100cqh);position:relative}
-#mountMap svg{width:100%;height:100%;overflow:visible;position:absolute;inset:0;filter:drop-shadow(0 1px 1px #001418)}
-#mountMap path{fill:none;stroke:currentColor;stroke-width:.52}
-#mountMap circle{stroke:#061b21;stroke-width:.55;fill:currentColor}
-.mp-ready{color:#62ffcd}.mp-off{color:#b0c6d4}.mp-wait{color:#ffcd6c}.mp-mixed{color:#ffb771}.mp-none{color:#8ee5ff}
-#mountMap button{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:11%;height:12%;min-width:0;min-height:0;padding:0;display:grid;place-items:center;background:#05191ff5;border:1px solid currentColor;border-radius:20%;font:700 clamp(10px,6.9cqmin,27px)/1 var(--num);box-shadow:0 0 0 1px #061924}
-#mountMap button:hover,#mountMap button:focus-visible{color:white;background:#146467}
-#mountJump{position:absolute;inset:auto 2% 1.5%;display:flex;gap:3px;align-items:center;white-space:nowrap;pointer-events:none}
-#mountJump button{height:auto;min-height:1.6rem;min-width:1.7rem;padding:.24rem .58rem;font-size:.76rem;color:var(--ac);background:#092027;border:1px solid #3e757e}
-#mountJump button[aria-pressed=true]{background:#123c40}
-#mountDialog{padding:16px 18px;width:min(93vw,490px);max-height:91dvh;color:#d9f7ff;background:#091c25;border:1px solid #38757c;border-radius:9px;font:15px/1.44 "Microsoft YaHei UI",sans-serif;overflow:auto}
-#mountDialog::backdrop{background:#000b10cc}
-#mountDialog .mpHead,#mountDialog .mpActions{display:flex;align-items:center;justify-content:space-between;gap:9px}
-#mountDialog strong{font-size:19px;color:var(--ac)}
-#mountDialog button{font:600 15px/1.36 "Microsoft YaHei UI",sans-serif;height:auto;min-height:38px;padding:7px 13px}
-#mpInfo{border-top:1px solid #2a4f5b;margin:10px 0 0;padding-top:11px;font-size:16px;overflow-wrap:anywhere}
-#mountDialog p{font-size:14px;color:#99c0ca;margin:8px 0 12px}
-#mountDialog section{display:grid;gap:5px;max-height:45dvh;overflow:auto;scrollbar-color:#367479 #0a1e26}
-#mountDialog section button{display:flex;min-height:43px;gap:12px;align-items:center;padding-inline:10px;text-align:left;color:#ddf7fc}
-#mountDialog section button[aria-pressed=true]{background:#0f3b39;border-color:var(--ac);box-shadow:inset 4px 0 var(--ac)}
-#mountDialog b{color:#79d1ef;min-width:34px}
-#mountDialog span{overflow-wrap:anywhere;white-space:normal}
-#mountDialog small{font-size:14px;white-space:nowrap;margin-left:auto}
-#mountDialog .mpActions{margin-top:14px}
-#mountDialog [data-mp=save]{background:var(--ac);color:#061e24;flex:1}
-@media(max-height:530px){#mountJump button{font-size:11px;min-height:19px}#mountDialog section{max-height:36dvh}#mountDialog{padding:8px 14px}#mountDialog p{margin:4px 0;font-size:12px}}
-@media(max-aspect-ratio:11/10){#mountJump button{min-height:26px;min-width:30px;font-size:13px}}
-
-#mountDialog section button:hover{background:#1b424c}
-#mpRoster{flex:none;display:grid;gap:.09rem}
-#mpRoster>div,#mpRoster button{display:flex;gap:.36rem;align-items:center;min-width:0;font:600 .83rem/1.25 "Microsoft YaHei UI",sans-serif}
-#mpRoster>div{padding:.35rem .1rem;color:var(--cy)}
-#mpRoster small{margin-left:auto;font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48%}
-#mpRoster button{padding:.14em .32em;height:auto;min-height:1.56rem;border-width:0 0 1px;border-color:#20424e;background:#0e242d;white-space:nowrap}
-#mpRoster button:is(:hover,:focus-visible){background:#1b404b}
-#mpRoster b{width:2.1em;flex:none;font:700 1.12em var(--num)}
-#mpRoster span{color:#def7ff;overflow:hidden;text-overflow:ellipsis}
-#mpRoster>div small{color:#a1cbd7;font-weight:400}
-@media(max-aspect-ratio:11/10){#mpRoster button{min-height:36px;font-size:.93rem}#mpRoster small{font-size:.82rem}}
-
-@media(max-width:460px),(max-height:410px){
- #mountJump button{min-height:20px;min-width:23px;font-size:11px;padding:2px 5px}
- #mountJump{gap:2px}
+#mountMap svg{width:100%;height:100%;overflow:visible;position:absolute;inset:0;filter:drop-shadow(0 1px 1px #030a18)}
+#mountMap path{fill:none;stroke:currentColor;stroke-width:.47}
+#mountMap circle{stroke:#0a1b35;stroke-width:.55;fill:currentColor}
+:is(#mountMap,#mpRoster,#mountDialog) .mp-ready{color:#86ceff}
+:is(#mountMap,#mpRoster,#mountDialog) .mp-off{color:#a4b2c7}
+:is(#mountMap,#mpRoster,#mountDialog) :is(.mp-wait,.mp-mixed){color:#ffd78e}
+:is(#mountMap,#mpRoster,#mountDialog) .mp-none{color:#a9bdd8}
+:is(#mountMap,#mpRoster,#mountDialog) .mp-power{color:#b6e6ff}
+:is(#mountMap,#mpRoster,#mountDialog) .mp-record{color:#bec7ff}
+#mountMap button{
+ position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:11%;height:12%;min-width:0;min-height:0;padding:0;
+ display:grid;place-items:center;background:#09162af5;border:1px solid currentColor;border-radius:20%;
+ font:600 clamp(10px,6.45cqmin,27px)/1 var(--xq-digit);
+ letter-spacing:0;box-shadow:0 0 0 1px #071427
 }
-
-#mountJump button{pointer-events:auto}
+#mountMap button:is(:hover,:focus-visible){color:var(--xq-amber);background:#342919}
+#mountMap .mpGun{
+ position:absolute;pointer-events:auto;cursor:pointer;display:flex;height:15%;max-width:22%;
+ transform:translate(-50%,-50%);align-items:center;justify-content:center
+}
+#mountMap .mpGun canvas{height:100%;width:auto;min-width:0;filter:drop-shadow(1px 0 #040b1a) drop-shadow(-1px 0 #040b1a) drop-shadow(0 1px 2px #040b1a)}
+#mountMap .mpGun.mpStock canvas{opacity:.7;filter:grayscale(1) drop-shadow(1px 0 #040b1a) drop-shadow(-1px 0 #040b1a)}
+#mountMap .mpGun.mpLogged canvas{filter:hue-rotate(30deg) drop-shadow(1px 0 #140e24) drop-shadow(-1px 0 #140e24)}
+#mountMap .mpGun:hover canvas{filter:brightness(1.4) drop-shadow(0 0 3px #ffa94c)}
+#mountJump{position:absolute;inset:auto 1.3% .7%;display:flex;gap:4px;align-items:center;white-space:nowrap;pointer-events:none}
+#mountJump button{
+ pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:.45em;
+ height:auto;min-height:clamp(25px,4vh,46px);min-width:2rem;padding:.32rem .5rem;
+ border:1px solid #3b597d;background:#10233d;color:#c8e4ff;font:600 .83rem/1.3 var(--ui)
+}
+#mountJump button:enabled:hover{background:#203f62;color:var(--xq-fg)}
+#mountJump button[aria-pressed=true]{color:var(--xq-amber);background:#30291e;border-color:#997237}
 #mountJump [data-mp=switch]{margin-right:auto}
-#mountJump small{font:600 .72rem var(--num);color:var(--cy)}
-#mountMap .mpGun{position:absolute;pointer-events:auto;cursor:pointer;display:flex;height:15%;max-width:22%;transform:translate(-50%,-50%);align-items:center;justify-content:center}
-.mpGun canvas{height:100%;width:auto;min-width:0;filter:drop-shadow(1px 0 #001117) drop-shadow(-1px 0 #001117) drop-shadow(0 1px 2px #001117)}
-.mpGun.mpStock canvas{opacity:.67;filter:grayscale(1) drop-shadow(1px 0 #001117) drop-shadow(-1px 0 #001117)}
-.mpGun:hover canvas{filter:brightness(1.5) drop-shadow(0 0 3px var(--ac))}
-#mpPreview{margin-top:8px;padding:5px;background-color:#06151c;background-image:linear-gradient(#1b454f50 1px,transparent 1px),linear-gradient(90deg,#1b454f50 1px,transparent 1px);background-size:22px 22px;border:1px solid #224a57;text-align:center;color:#9cd0db}
-#mpPreview>div{display:flex;justify-content:center}
-#mpPreview canvas{display:block;max-width:100%;min-width:0;max-height:18dvh;object-fit:contain;touch-action:none;cursor:grab}
+#mountJump small{font:600 .84rem var(--xq-digit);color:var(--xq-pale)}
+@container (max-width:425px),(max-height:450px){
+ #mountJump button{font-size:12px;min-height:25px;min-width:23px;padding:3px 5px}
+ #mountJump [data-mp=switch] svg{display:none}
+ #mountJump small{font-size:11px}
+}
+@container (max-width:330px),(max-height:380px){
+ #mountJump{gap:2px;inset:auto .3% .15%}
+ #mountJump button{font-size:11px;padding:2px 4px;min-height:21px;min-width:20px}
+ #mountJump small{font-size:10px}
+}
+#mpRoster{flex:none;display:grid;gap:0}
+#mpRoster>div,#mpRoster button{
+ display:flex;align-items:center;gap:.47em;min-width:0;
+ font:600 .87rem/1.25 var(--ui)
+}
+#mpRoster>div{padding:.52em 0;color:var(--xq-fg)}
+#mpRoster small{margin-left:auto;font-size:.89em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:47%}
+#mpRoster button{
+ padding:.31em .49em;min-height:clamp(26px,3.6vh,52px);height:auto;
+ border-width:0 0 1px;border-radius:0;border-color:var(--xq-edge);background:#112542;
+ text-align:left;white-space:nowrap
+}
+#mpRoster button:last-child{border-radius:0 0 5px 5px}
+#mpRoster button:is(:hover,:focus-visible){background:#234469;color:var(--xq-fg)}
+#mpRoster b{width:1.7em;flex:none;font:600 1.15em/1 var(--xq-digit)}
+#mpRoster span{color:#deecff;overflow:hidden;text-overflow:ellipsis}
+#mpRoster>div small{color:var(--xq-sub);font-weight:400}
+@media(min-width:1081px) and (max-height:800px){
+ #rows.weaponList{gap:5px;padding-bottom:2px}
+ #rows .kitWeapon{padding:.45em .72em}
+ #mpRoster>div{padding:.35em 0}
+ #mpRoster button{min-height:25px;padding:.24em .49em}
+}
+@media(max-width:960px),(pointer:coarse) and (max-width:1080px){
+ #mpRoster button{min-height:35px;font-size:.95rem}
+}
+#mountDialog{width:min(94vw,910px);height:min(86vh,720px);height:min(86dvh,720px)}
+#mountDialog .mpContent{display:grid;grid-template-columns:1fr 1fr;flex:1;min-height:0}
+#mountDialog .mpCurrent,#mountDialog .mpChoices{padding:clamp(14px,1.75vw,30px);min-height:0;overflow:auto;overscroll-behavior:contain}
+#mountDialog .mpChoices{display:flex;flex-direction:column;background:#09162cab;border-left:1px solid var(--xq-edge)}
+#mountDialog .mpContent h3{display:flex;gap:.6em;align-items:center;justify-content:space-between;margin:0 0 .8em;font:600 1.04em/1.38 var(--ui)}
+#mountDialog #mpInfo{font-size:1.04em;line-height:1.52;overflow-wrap:anywhere}
+#mountDialog p{font-size:.93em;line-height:1.63;color:var(--xq-sub);margin:.86em 0 0}
+#mpPreview{
+ display:grid;place-items:center;gap:8px;min-height:100px;border-radius:6px;
+ margin-top:14px;padding:14px 8px 10px;background:#08152b;
+ background-image:linear-gradient(#76b0fe17 1px,transparent 1px),linear-gradient(90deg,#76b0fe17 1px,transparent 1px);
+ background-size:24px 24px;border:1px solid var(--xq-edge);text-align:center;color:var(--xq-sub)
+}
+#mpPreview>div{width:100%;display:grid;place-items:center;gap:8px}
+#mpPreview>div:has(canvas:nth-child(3)){grid-template-columns:repeat(2,minmax(0,1fr))}
+#mpPreview canvas{
+ display:block;width:100%;max-width:100%;min-width:0;max-height:20vh;
+ object-fit:contain;touch-action:none;cursor:grab;border-radius:4px
+}
 #mpPreview canvas:active{cursor:grabbing}
-#mpPreview small{font-size:12px}
-#mountDialog:has(#mpPreview:not([hidden])) section{max-height:29dvh}
-@media(max-width:460px),(max-height:410px){#mountJump small{font-size:10px}#mountJump button{padding:1px 3px;font-size:10px;min-height:18px;min-width:18px}}
-
-.mp-power{color:#91e7ff}
-.mp-record{color:#ccacff}
-.mpGun.mpLogged canvas{filter:hue-rotate(88deg) drop-shadow(1px 0 #140e24) drop-shadow(-1px 0 #140e24)}
+#mpPreview canvas:focus-visible{outline:1px solid var(--xq-amber)}
+#mpPreview small,#mountDialog #mpCount{font-size:.86em;color:var(--xq-sub);font-weight:400}
+#mountDialog section{display:flex;flex-direction:column;gap:6px;flex:1;min-height:90px;overflow:auto}
+#mountDialog section button{
+ flex:none;display:grid;grid-template-columns:2.25em 1fr auto;gap:.64em;min-height:46px;
+ align-items:center;text-align:left;white-space:normal;font-weight:500;font-size:1em;
+ background:#1429429e;border-color:#273f5f;padding:8px 12px
+}
+#mountDialog section button:hover{background:#1f3e61}
+#mountDialog section button[aria-pressed=true]{background:#ffca5c11;border-color:#ffca5c66;box-shadow:inset 3px 0 var(--xq-amber)}
+#mountDialog section b{color:var(--xq-pale);font:600 1.16em/1.25 var(--xq-digit)}
+#mountDialog section button[aria-pressed=true] :is(span,b){color:var(--xq-amber)}
+#mountDialog section em{font-size:.88em;display:block;font-style:normal;color:var(--xq-sub);margin-top:3px}
+#mountDialog section small{font-size:.91em;white-space:nowrap}
+#mountDialog .mpActions{
+ display:flex;align-items:center;gap:10px;border-top:1px solid var(--xq-edge);
+ flex:none;padding:14px 21px;background:#0c1b31a8
+}
+#mpChange{flex:1;font-size:.9em;color:var(--xq-sub);max-height:3em;overflow:auto}
+#mpChange.mpTransfer{color:var(--xq-amber)}
+#mountDialog .mpActions button{min-width:7.5em}
+#mountDialog [data-mp=save]:enabled{background:var(--xq-amber);color:#241c0b;border-color:transparent}
+#mountDialog [data-mp=save]:enabled:hover{background:#ffda89}
+#mountDialog.mpReadOnly{width:min(93vw,510px);height:fit-content;max-height:92dvh}
+#mountDialog.mpReadOnly .mpContent{grid-template-columns:minmax(0,1fr)}
+@media(max-width:700px) and (min-height:481px),(max-width:565px){
+ #mountDialog:not(.mpReadOnly){width:100vw;height:100dvh;border-radius:0;border:0}
+ #mountDialog .mpContent{display:block;overflow:auto;overscroll-behavior:contain}
+ #mountDialog .mpCurrent,#mountDialog .mpChoices{padding:14px;overflow:visible}
+ #mountDialog .mpChoices{border:0;border-top:1px solid var(--xq-edge)}
+ #mountDialog .mpContent h3{margin-bottom:8px}
+ #mountDialog p{font-size:.9em;margin-top:.6em}
+ #mpPreview{margin-top:9px;padding:9px 5px 6px;min-height:50px}
+ #mpPreview canvas{max-height:15vh}
+ #mountDialog section{overflow:visible;min-height:auto}
+ #mountDialog .mpActions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 14px}
+ #mpChange{grid-column:1/-1}
+}
+@media(max-height:480px){
+ #mountDialog{height:96dvh;width:min(97vw,910px)}
+ #mountDialog .mpActions{padding:6px 12px}
+ #mountDialog .mpCurrent,#mountDialog .mpChoices{padding:10px}
+ #mountDialog .mpContent h3{margin-bottom:5px}
+ #mountDialog p{margin-top:5px;font-size:.88em}
+ #mpPreview{min-height:0;padding:5px;gap:4px;margin-top:8px}
+ #mpPreview canvas{max-height:30vh}
+ #mpPreview small{font-size:.82em}
+ #mountDialog .mpActions button{min-width:0;min-height:33px}
+}

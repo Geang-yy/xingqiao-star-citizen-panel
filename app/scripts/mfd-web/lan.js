@@ -1,36 +1,45 @@
 'use strict';
 const lanMode=document.documentElement.dataset.lan==='true';
 let key='',pollTimer,misses=0,sharingTimer,requestSeq=0,qrStamp='',currentArt='',lastClients='';
+let linkSerial=0,retryKey='';
 const smallBtn=(id,title,click)=>{const e=document.createElement('button');e.type='button';e.textContent=title;e.id=id;e.onclick=click;return e};
 function clearArt(){if(currentArt){URL.revokeObjectURL(currentArt);currentArt=''}}
 async function loadArt(path,img){
- const session=key;
+ const session=key,serial=linkSerial;
  try{
   const res=await fetch('/'+path,{headers:{'X-Bridge':session},cache:'no-store'});
   if(!res.ok)throw Error();
   const b=await res.blob();
-  if(path!==shownArt||key!==session)return;
+  if(serial!==linkSerial||path!==shownArt||key!==session)return;
   clearArt();currentArt=URL.createObjectURL(b);img.src=currentArt;
- }catch(e){if(path===shownArt&&session===key){img.hidden=true;$('unmapped').hidden=false;shownArt=''}}
+ }catch(e){if(serial===linkSerial&&path===shownArt&&session===key){img.hidden=true;$('unmapped').hidden=false;shownArt=''}}
 }
 function store(value){
  key=value||'';
  try{if(key)sessionStorage.setItem('mfd',key);else sessionStorage.removeItem('mfd')}catch(_){}
 }
 function lockView(text,retry=false){
+ linkSerial++;
+ clearTimeout(pollTimer);misses=0;
+ // Modal layers live outside #console. Close nested dialogs first so a
+ // disconnected device can never cover the pairing gate with the old chart.
+ $('console').hidden=true;
+ for(const dialog of [...document.querySelectorAll('dialog[open]')].reverse())dialog.close();
  kit.clear();
- if($('book').open)$('book').close();
  $('ops').replaceChildren();$('ops')._html='';
  if(typeof cockpitUI!=='undefined')cockpitUI.close();
- clearTimeout(pollTimer);misses=0;
- if(!retry)store('');
+ retryKey=retry?(key||retryKey):'';
+ if(retryKey)key='';else store('');
  demo=false;connected=false;last={status:'OFFLINE'};
+ window.dispatchEvent(new Event('mfd-pairing-locked'));
  events.length=0;liveArchive=[];currentWarnings.clear();series.length=0;pane='hull';tab=0;
  show(last);clearArt();
  for(const id of ['alternate','mission','outside','portable']){$(id).replaceChildren();$(id)._value=null}
  lastGraphic='';previousContext=null;recordKey='';
- $('digitsInput').value='';$('gate').hidden=false;$('console').hidden=true;
- $('feedback').textContent=text;$('retry').hidden=!retry
+ $('digitsInput').value='';$('gate').hidden=false;
+ $('feedback').textContent=text;$('retry').hidden=!retryKey;
+ $('connect').disabled=$('retry').disabled=false;
+ $(retryKey?'retry':'digitsInput').focus()
 }
 let navLoading;
 async function loadNavigation(token){
@@ -45,31 +54,51 @@ async function loadNavigation(token){
   script.onload=ok;script.onerror=fail;document.body.append(script)
  })))
 }
-async function enter(token){
+async function enter(token,serial=++linkSerial){
+ if(serial!==linkSerial||!token)return;
  if(lanMode){
+  $('connect').disabled=$('retry').disabled=true;
+  if(token===retryKey){
+   // Keep the gate in front while checking a saved session after a timeout.
+   try{
+    const r=await fetch('/frame',{headers:{'X-Bridge':token},cache:'no-store',signal:AbortSignal.timeout(3000)});
+    if(serial!==linkSerial)return;
+    if(r.status===403)return lockView('此设备已断开，请在电脑上重新配对。');
+    if(!r.ok)throw Error()
+   }catch{
+    if(serial===linkSerial)lockView('电脑暂不可达，请检查共享与无线网络。',true);
+    return
+   }
+  }
   try{await (navLoading??=loadNavigation(token))}
   catch(e){
+   if(serial!==linkSerial)return;
    if(e.message==='pair'){navLoading=null;lockView('请重新配对。')}
    else lockView('导航资源未加载完成，请刷新页面再连接。');
    return
   }
+  if(serial!==linkSerial)return;
+  $('connect').disabled=$('retry').disabled=false;
+  retryKey='';$('retry').hidden=true
  }
  store(token);$('digitsInput').value='';$('console').hidden=false;$('gate').hidden=true;
  $('feedback').textContent='';misses=0;clearTimeout(pollTimer);poll()
 }
 async function pair(ticket){
  if($('connect').disabled)return;
- $('connect').disabled=true;$('feedback').textContent='正在连接…';
+ const serial=++linkSerial;
+ $('connect').disabled=$('retry').disabled=true;$('feedback').textContent='正在连接…';
  const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),6000);
  try{
   const res=await fetch('/pair',{method:'POST',headers:{'X-Pair':ticket},signal:ctl.signal});
+  if(serial!==linkSerial)return;
   if(!res.ok){
    $('feedback').textContent=({410:'配对码已用过或已过期，请在电脑上生成新码。',429:'尝试次数过多，请在电脑上生成新码。',409:'连接已满，请在电脑端断开一台设备。'})[res.status]||'配对码不正确，请核对后重试。';
    return
   }
-  const data=await res.json();if(!data.token)throw Error();enter(data.token)
- }catch(_){$('feedback').textContent='连接失败。请确认电脑仍在共享、设备在同一局域网。'}
- finally{clearTimeout(timeout);$('connect').disabled=false}
+  const data=await res.json();if(!data.token)throw Error();await enter(data.token,serial)
+ }catch(_){if(serial===linkSerial)$('feedback').textContent='连接失败。请确认电脑仍在共享、设备在同一局域网。'}
+ finally{clearTimeout(timeout);if(serial===linkSerial)$('connect').disabled=$('retry').disabled=false}
 }
 async function leave(){
  const prev=key;lockView('已退出仪表。');
@@ -128,14 +157,14 @@ function startView(){
  const fragment=location.hash.slice(1);
  if(fragment)history.replaceState(null,'','/');
  let saved='';try{saved=sessionStorage.getItem('mfd')||''}catch(_){}
- const header=document.querySelector('header');
+ const header=$('bridgeActions');
  if(!lanMode){
   store(fragment||saved);
   const dlg=$('sharing');
-  header.insertBefore(smallBtn('share','手机 / 平板',()=>{
+  const pairing=smallBtn('share','手机 / 平板',()=>{
    $('setup').hidden=false;$('running').hidden=true;$('enable').disabled=true;
    $('interface').replaceChildren();dlg.showModal();manage('info')
-  }),$('demo'));
+  });pairing.dataset.symbol='devices';pairing.title='手机 / 平板';pairing.setAttribute('aria-label',pairing.title);header.insertBefore(pairing,$('scene'));
   $('dismiss').onclick=()=>dlg.close();
   dlg.onclose=()=>{requestSeq++;clearTimeout(sharingTimer);drawQr([]);put('digits','')};
   $('enable').onclick=()=>manage('open',$('interface').value);
@@ -144,10 +173,10 @@ function startView(){
  }
  $('demo').hidden=true;$('scene').hidden=true;
  header.append(smallBtn('leave','断开',leave));
- const retry=smallBtn('retry','重试连接',()=>enter(key));$('login').append(retry);retry.hidden=true;
+ const retry=smallBtn('retry','重试连接',()=>enter(retryKey));$('login').append(retry);retry.hidden=true;
  $('codeForm').onsubmit=e=>{e.preventDefault();let code=$('digitsInput').value.trim();if(/^\d{6}$/.test(code))pair(code);else put('feedback','请输入六位数字')};
  const invite=/^join=[a-zA-Z0-9_-]{27}$/.test(fragment);
- if(saved&&!invite){enter(saved);return}
  $('console').hidden=true;$('gate').hidden=false;
+ if(saved&&!invite){retryKey=saved;enter(saved);return}
  if(invite)pair(fragment.slice(5))
 }

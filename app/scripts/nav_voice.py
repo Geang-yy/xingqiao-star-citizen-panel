@@ -63,6 +63,89 @@ PHRASES={
     "city_lorville": "前往，洛维尔。"
 }
 
+import hashlib, io, wave, zipfile
+from pathlib import Path
+GROUND_HASH='f473d4d19af3d00b82eed6e65e0c28e5858e07d27e3b39fe7e50a92349df24a6'
+GROUND={
+  "footMode": "现在开启地面步行导航。",
+  "driveMode": "现在开启地面驾驶导航。",
+  "flightMode": "现在开启飞行导航。",
+  "doorOut": "请走出房门，前往住宿电梯。",
+  "habLift": "下一站，住宿电梯。",
+  "useLift": "请乘坐电梯前往大厅。",
+  "exitLobby": "请从大厅出口前往广场。",
+  "toRail": "请前往车站，搭乘前往空港的列车。",
+  "a18Next": "下一站，莱克纪念空港。",
+  "toShuttle": "请前往接驳站，搭乘前往空港的接驳机。",
+  "toPort": "下一站，空港航站楼。",
+  "toHall": "请前往航站大厅。",
+  "security": "前方是安检区。",
+  "passedGate": "已通过安检，请前往飞船呼叫终端。",
+  "callPort": "请在空港呼叫飞船。",
+  "callStation": "请在大厅呼叫飞船。",
+  "hangarLift": "下一站，飞船机库。请前往机库电梯。",
+  "findShip": "请前往停机坪，登船入座。",
+  "toExit": "请前往出口。",
+  "toEntrance": "请前往地下入口。",
+  "toElevator": "请前往电梯。",
+  "toStairs": "前方是楼梯，请留意楼层。",
+  "toBay": "请前往飞船机库。",
+  "routeBack": "您偏离了步行路线，正在重新规划。",
+  "atGoal": "您已到达目的地附近。",
+  "bearingOnly": "当前仅提供目标方向，请留意地形和障碍物。",
+  "leaveCar": "已接近目的地，请选择安全位置停车。",
+  "leftNow": "请在前方左转。",
+  "rightNow": "请在前方右转。",
+  "turnBack": "请在前方掉头。",
+  "goOn": "请沿当前通道直行。",
+  "atPlatform": "前方是站台，请核对乘车方向。",
+  "exitStation": "请前往站台，搭乘前往市区的列车。",
+  "toLobby": "请前往入站大厅。",
+  "driveFar": "前方约一公里。",
+  "driveNear": "前方约两百米。",
+  "keepLeft": "随后左转。",
+  "keepRight": "随后右转。",
+  "left5": "前方约五米左转。",
+  "right5": "前方约五米右转。",
+  "left10": "前方约十米左转。",
+  "right10": "前方约十米右转。",
+  "left15": "前方约十五米左转。",
+  "right15": "前方约十五米右转。",
+  "left20": "前方约二十米左转。",
+  "right20": "前方约二十米右转。",
+  "left30": "前方约三十米左转。",
+  "right30": "前方约三十米右转。",
+  "left50": "前方约五十米左转。",
+  "right50": "前方约五十米右转。",
+  "left100": "前方约一百米左转。",
+  "right100": "前方约一百米右转。",
+  "toPortNB": "下一站，新巴贝奇国际空港。",
+  "toPortLV": "下一站，蒂莎空港。",
+  "toPortOR": "下一站，顿洛空港。",
+  "depart": "请前往空港，准备登船。",
+  "exitBunker": "请前往升降井，返回地面。",
+  "pad": "请前往停机坪。",
+  "goDoor": "请前往入口。",
+  "upstairs": "请沿楼梯上楼。",
+  "downstairs": "请沿楼梯下楼。",
+  "nearGate": "请按现场指引通过安检。",
+  "useTram": "请搭乘列车前往空港。",
+  "driveNext": "前方接近转弯处，请减速。",
+  "modeCarStop": "请先下车，再继续步行导航。",
+  "footNear": "已接近目标，请核对入口位置。"
+}
+PHRASES.update(GROUND)
+
+@lru_cache(maxsize=1)
+def _extra():
+    path=Path(__file__).with_name('ground_prompts.xqv')
+    if path.is_symlink() or path.stat().st_size>26*1024*1024:return {}
+    data=path.read_bytes()
+    if hashlib.sha256(data).hexdigest()!=GROUND_HASH:return {}
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return {i.filename:archive.read(i) for i in archive.infolist()
+                if i.compress_type==zipfile.ZIP_STORED and 1000<i.file_size<=300000 and not i.file_size%2}
+
 @lru_cache(maxsize=2)
 def _bank(name):
     return Clips(name)
@@ -72,6 +155,14 @@ def prompt(key):
     name={'daisy':'黛丝','blue':'蓝菲'}.get(voice)
     if not name or cue not in PHRASES:return None
     try:
+        if cue in GROUND:
+            pcm=_extra().get(key)
+            if not pcm:return None
+            stream=io.BytesIO()
+            with wave.open(stream,'wb') as w:
+                w.setparams((1,2,24000,0,'NONE','not compressed'))
+                w.writeframes(pcm)
+            return stream.getvalue()
         sound=_bank(name).audio(PHRASES[cue],100,1)
         return b64decode(sound) if sound else None
     except (BadZipFile,OSError,ValueError,RuntimeError):

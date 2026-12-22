@@ -8,7 +8,7 @@ const kit=(()=>{
   if(!o?.zh)return fallback;
   return lang===0?o.zh:lang===1?o.en||o.zh:[...new Set([o.zh,o.en].filter(Boolean))].join(' / ')
  }
- function language(){return '<button type="button" class="kitLang" title="切换装备名称语言" data-kit="lang">'+modes[lang]+'</button>'}
+ function language(){return '<button type="button" class="kitLang" title="切换装备名称语言" aria-label="切换装备名称语言，当前'+modes[lang]+'" data-kit="lang">'+modes[lang]+'</button>'}
  function redraw(){
   const d=demo?sample:last;
   if(d)show(d)
@@ -68,7 +68,7 @@ const kit=(()=>{
   const pieces=[...new Set(art.filter(v=>v&&/^[a-z0-9]{2,16}$/.test(v)))];
   const markers=[['helmet',0,240,60,9],['core',0,199,149,41],['legs',0,192,425,73],['arms',1,357,143,12],['pack',1,298,181,44],['suit',1,267,314,69]];
   const line=markers.map(([k,r,x,y,v])=>'<path class="'+(g[k]?'':'mute')+'" data-point="'+[x,y,r,v].join(',')+'"/><circle r=".85"/>').join('');
-  const buttons=markers.map(([k,r,x,y,v])=>'<button data-kit="'+k+'" style="top:'+v+'%;'+(r?'right':'left')+':0" '+(g[k]?'title="'+esc(title(g[k]))+'"':removed[k]?'class="removed" disabled':'disabled')+'>'+slots[k]+(removed[k]?'<small>已卸下</small>':'')+'</button>').join('');
+  const buttons=markers.map(([k,r,x,y,v])=>'<button data-kit="'+k+'" style="top:'+v+'%;'+(r?'right':'left')+':0" '+(g[k]?'aria-haspopup="dialog" title="'+esc(title(g[k])).replaceAll('"','&quot;')+'"':removed[k]?'class="removed" disabled':'disabled')+'>'+slots[k]+(removed[k]&&!g[k]?'<small>已卸下</small>':'')+'</button>').join('');
   return '<div class="kitShape"><div class="kitFrame '+(g.suit?.art?'':'template')+'">'+pieces.map((k,i)=>'<img alt="" data-piece="'+k+'-'+(front?'f':'b')+'.png" class="'+(i===0?'base':'')+'">').join('')+(g.helmet?.art?'':removed.helmet?'<svg class="bare" viewBox="0 0 480 600" aria-hidden="true"><path d="M221 102V86Q210 72 212 49Q213 26 240 26Q267 26 268 49Q270 72 259 86V102Z"/></svg>':'<img alt="" class="outline" data-piece="helm-'+(front?'f':'b')+'.png">')+'</div>'+
    '<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">'+line+'</svg>'+buttons+'</div>'
  }
@@ -79,19 +79,20 @@ const kit=(()=>{
   const layers=['helmet','core','arms','legs','suit','pack'].filter(k=>gear[k]);
   const unmapped=layers.filter(k=>!gear[k].art);
   const belt=['w1','w2','w3','side','tool','tool2'].filter(k=>gear[k]);
-  return '<div class="opBlock kitBody"><h3>'+ico('shield')+'个人装备<div class="kitFlip">'+
-   ['正面','背面'].map((n,i)=>'<button data-kit="view'+i+'" aria-pressed="'+(Number(back)===i)+'">'+n+'</button>').join('')+'</div></h3>'+
+  return '<div class="opBlock kitBody"><h3>'+ico('shield')+'个人装备<span class="kitFlip" role="group" aria-label="装备视图">'+
+   ['正面','背面'].map((n,i)=>'<button data-kit="view'+i+'" aria-pressed="'+(Number(back)===i)+'">'+n+'</button>').join('')+'</span></h3>'+
    (layers.length||Object.keys(removed).length?shape(gear,removed):'<div class="kitEmpty">'+ico('shield')+'等待装备挂载记录</div>')+
    '<div class="kitCaption">'+(demo?'演示搭配':time?'装备更新 · '+wall(time):'仅显示本人日志')+
    (unmapped.length?' · '+unmapped.length+' 件仅文字':time?layers.length&&(!gear.helmet&&!removed.helmet||!gear.suit)?' · 缺失部位用体模':' · 点部位查看':'')+'</div>'+
-   '<div class="kitBelt">'+belt.map(k=>'<button data-kit="'+k+'"><span>'+slots[k]+'</span><b>'+esc(title(gear[k]))+'</b></button>').join('')+'</div></div>'
+   '<div class="kitBelt">'+belt.map(k=>'<button data-kit="'+k+'" aria-haspopup="dialog"><span>'+slots[k]+'</span><b>'+esc(title(gear[k]))+'</b></button>').join('')+'</div></div>'
  }
  function handheld(h){
   const labels=['瞄具','枪口','下挂','模块','弹匣'].filter(n=>n!=='模块'||h?.parts?.[n]);
-  return '<h3>'+ico('gun')+'手持装备'+language()+'</h3><small>'+(h?'最近挂载　'+wall(h.time):'等待切换装备')+'</small>'+
-   '<button class="heldTitle" data-kit="held" '+(h?'':'disabled')+'>'+esc(title(h?.item,h?.name||'暂无手持记录'))+'</button>'+
+  return '<h3>'+ico('gun')+'手持装备'+language()+'</h3>'+
+   '<button class="heldTitle" data-kit="held" aria-haspopup="dialog" '+(h?.item?'':'disabled')+'>'+esc(title(h?.item,h?.name||'暂无手持记录'))+'</button>'+
+   (h&&good(h.time)?'<small>最近挂载　'+wall(h.time)+'</small>':'')+
    labels.map(n=>'<button class="opLine kitPart" data-kit="'+n+'" '+(h?.addons?.[n]?'':'disabled')+'><span>'+n+'</span><b>'+esc(title(h?.addons?.[n],h?.parts?.[n]||'—'))+'</b></button>').join('')+
-   '<small>弹匣标注为额定容量，未提供余弹。</small>'
+   (h?'<small>弹匣显示额定容量，余弹请查看游戏。</small>':'')
  }
  function groups(d){
   const byName=new Map();
@@ -118,7 +119,7 @@ const kit=(()=>{
  const bagIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true"><path d="M9 5V3h6v2M4 20V10a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v10q0 1-1 1H5q-1 0-1-1Z"/><path d="M8 21v-8h8v8M9 9h6M1 12v6h3m16 0h3v-6"/></svg>';
  function packCard(f){
   const p=f.pack||{},e=p.latest;
-  if(!f.pack||demo)return '<small>'+(demo?'演示模式不读取个人存取记录':'等待个人存取记录')+'</small>';
+  if(!f.pack||demo)return '<div class="kitPending">'+bagIcon+'<span>'+(demo?'演示模式不读取个人存取记录':'等待个人存取记录')+'</span></div>';
   return '<div class="packBar"><button data-kit="contents">'+bagIcon+'背包'+(p.linked&&p.count?' · '+p.count+' 件':'')+'</button>'+
    '<button data-kit="history">存取历史 ›</button></div>'+
    (e?'<button class="packRecent" data-kit="history"><span>'+wall(e.time)+'　'+esc(e.action)+' · '+esc(e.place)+'</span><b>'+esc(title(e.item))+' × '+e.qty+'</b></button>':
@@ -136,7 +137,8 @@ const kit=(()=>{
   const list=rows.map(e=>'<div class="packEvent"><div><time>'+wall(e.time)+'</time>'+
    (showItems?'':('<strong>'+esc(e.action)+'</strong><span>'+esc(e.place)+'</span>'))+
    '</div><div><b>'+esc(title(e.item))+'</b><em>× '+e.qty+'</em></div></div>').join('');
-  area.innerHTML=list||'<p>'+empty+'</p>'
+  area.innerHTML=list||'<p>'+empty+'</p>';
+  area.setAttribute('aria-label',showItems?'背包物品':'存取历史')
  }
  async function refreshPack(d){
   if(!drawer||!dlg.open)return;
@@ -165,12 +167,14 @@ const kit=(()=>{
   if(demo||!last?.field?.pack)return;
   if(!dlg.open||!drawer){
    resetList();
+   dlg.setAttribute('aria-label','随身物资');
    dlg.innerHTML='<form method="dialog" class="packWindow"><header>'+bagIcon+'<strong>随身物资</strong><button>返回</button></header>'+
     '<div class="packName"></div><div class="packTabs"><button type="button" data-kit="contents">背包物品</button>'+
-    '<button type="button" data-kit="history">存取历史</button></div><section class="packScroll">正在同步…</section><small class="packNote"></small></form>';
+    '<button type="button" data-kit="history">存取历史</button></div><section class="packScroll" tabindex="0">正在同步…</section><small class="packNote"></small></form>';
    if(!dlg.open)dlg.showModal()
   }
   drawer=id;
+  dlg.querySelectorAll('.packTabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kit===drawer)));
   dlg.querySelector('.packScroll').scrollTop=0;
   if(lastData)renderList(lastData);
   refreshPack(last)
@@ -182,12 +186,13 @@ const kit=(()=>{
   const details=group?group.map(w=>'<div class="kitUnit"><span>遥测序号 '+w.index+'</span><b>'+(isDestroyer(w)?gunPower(w):onOff(w.on)+' · '+(w.ready?'就绪':w.on===false?'关闭':'等待'))+'</b></div>').join('')+'<small>'+(group.some(isDestroyer)?driverNote:'序号按遥测顺序排列。点舰影上的挂点可以手动关联。')+'</small>':'';
   const time=o?.time||held?.time;
   const code=group?group[0].name:o?.code;
-  dlg.innerHTML='<form method="dialog"><header><strong>'+esc(group?'武器状态':slots[id]||id)+'</strong><button>返回</button></header>'+
+  dlg.setAttribute('aria-label',group?'武器状态':'装备详情');
+  dlg.innerHTML='<form method="dialog"><header>'+ico(group?'gun':'shield')+'<strong>'+esc(group?'武器状态':slots[id]||id)+'</strong><button>返回</button></header><div class="kitInspect">'+
     '<h2>'+esc(o?.zh||code||'未命名')+'</h2>'+(o?.en&&o.en!==o.zh?'<div>'+esc(o.en)+'</div>':'')+
     (o?.desc?'<p>'+esc(o.desc)+'</p>':'')+details+
     (!group&&demo?'<p>演示搭配</p>':!group?'<p>'+(time?'最近挂载 '+wall(time)+' · ':'')+'按日志记录，未确认当前仍在装备。</p>':'')+
     (id==='pack'&&!demo?'<div class="packTabs"><button type="button" data-kit="contents">查看背包物品</button></div>':'')+
-    (code?'<small>'+esc(code)+'</small>':'')+'</form>';
+    (code?'<small class="kitCode">'+esc(code)+'</small>':'')+'</div></form>';
   if(!dlg.open)dlg.showModal()
  }
  document.addEventListener('click',e=>{

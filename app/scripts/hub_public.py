@@ -11,21 +11,19 @@ from tkinter import messagebox, ttk
 from pathlib import Path
 import webbrowser
 from connection_code import USER_DIR
+import hub_style as ui
 
 REPO='Geang-yy/xingqiao-star-citizen-panel'
 HOME='https://github.com/'+REPO
 LATEST='https://api.github.com/repos/'+REPO+'/releases/latest'
-BASE='v1.2.0'
+BASE='v2.0.0'
 QQ='344716567'
 NOTICE=USER_DIR/'free-notice-v1'
 CHECK=USER_DIR/'release-check-v1'
 QR=Path(__file__).with_name('sponsor.jpg')
 QR_SHA='2ee0088bf24dc796c4a1cb5bb9773f81a4bad5e7bafbae888c3ae78d714abcdd'
-BG='#0b1622'
-AQUA='#67e5cd'
-TEXT='#edf6ff'
-DIM='#adcadc'
-FONT='Microsoft YaHei UI'
+BG=ui.BG
+DIM=ui.DIM
 
 def save(path,text):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -43,38 +41,45 @@ def fit_desktop(root):
     limit=min(root.winfo_screenwidth()/640, root.winfo_screenheight()/455)
     root.tk.call('tk','scaling',min(scale,limit))
 
-def panel(root,title):
-    w=tk.Toplevel(root,bg=BG,padx=24,pady=20)
-    w.withdraw();w.title('星桥  /  '+title)
+def panel(root,title,icon='mark'):
+    ui.install(root)
+    w=tk.Toplevel(root,bg=BG)
+    w.withdraw()
+    w.title('星桥 · '+title)
     if root.winfo_viewable():w.transient(root)
-    w.resizable(False,False)
+    w.area=ui.Scroll(w)
+    w.area.outer.pack(fill='both',expand=True)
+    inner=w.area.body
+    pad=ui.px(w,22)
+    w.body=body=tk.Frame(inner,bg=BG)
+    body.pack(fill='x',padx=pad,pady=pad)
+    brand=tk.Frame(body,bg=BG)
+    brand.pack(fill='x',pady=(0,ui.px(w,18)))
+    ui.label(brand,image=ui.icon(w,icon,28,ui.AMBER)).pack(side='left',padx=(0,10))
+    ui.label(brand,'星桥   /   '+title,size=15,bold=True,color=ui.DIM).pack(side='left')
+    ui.label(brand,BASE,size=13,color=ui.MUTED).pack(side='right')
     return w
 
-def present(w):
-    w.update_idletasks()
-    x=max(0,(w.winfo_screenwidth()-w.winfo_reqwidth())//2)
-    y=max(0,(w.winfo_screenheight()-w.winfo_reqheight())//2-22)
-    w.geometry(f'+{x}+{y}');w.deiconify();w.lift();w.grab_set();w.focus_force()
-
-def line(w,text,color=TEXT,size=11,bold=False):
-    tk.Label(w,text=text,bg=BG,fg=color,anchor='w',justify='left',wraplength=min(475,w.winfo_screenwidth()-96),
-             font=(FONT,size,'bold' if bold else 'normal')).pack(fill='x',pady=(0,9))
-
-def button(w,text,command,main=False):
-    return tk.Button(w,text=text,command=command,relief='flat',borderwidth=0,padx=14,pady=8,cursor='hand2',
-        bg=AQUA if main else '#203951',fg=BG if main else TEXT,activebackground='#a4f2e2',activeforeground=BG,
-        font=(FONT,10,'bold' if main else 'normal'))
+def present(w,width,height):
+    ui.place(w,w.master,width,height,minimum=(510,350))
+    w.deiconify()
+    w.lift()
+    w.grab_set()
+    w.focus_set()
 
 def confirm(root):
     if setting() in ('free-v1:auto','free-v1:manual'):return True
     win=panel(root,'首次使用须知')
-    line(win,'星桥完全免费',AQUA,19,True)
-    line(win,'所有功能均可免费使用，没有任何收费项目。',TEXT,12,True)
-    line(win,'无需购买、激活或付费解锁。如果有人向你售卖星桥，请停止付款，保留交易记录并联系 QQ '+QQ+'。',DIM)
-    line(win,'赞助完全自愿，仅用于维持后续开发。是否赞助都不影响任何功能。')
+    body=win.body
+    ui.label(body,'星桥完全免费',color=ui.AMBER,size=28,bold=True).pack(anchor='w')
+    ui.flow(body,'所有功能均可免费使用，没有任何收费项目。',size=17,bold=True).pack(fill='x',pady=(4,16))
+    box=ui.card(body,16)
+    box.pack(fill='x')
+    ui.flow(box.panel,'无需购买、激活或付费解锁。如果有人向你售卖星桥，请停止付款，保留交易记录并联系 QQ '+QQ+'。').pack(fill='x')
+    ui.rule(box.panel).pack(fill='x',pady=12)
+    ui.flow(box.panel,'赞助完全自愿，仅用于维持后续开发。是否赞助都不影响任何功能。',color=DIM).pack(fill='x')
     auto=tk.BooleanVar(win,True)
-    tk.Checkbutton(win,text='启动后检查 GitHub 新版本（每天最多一次）',variable=auto,
-        font=(FONT,10),fg=DIM,bg=BG,selectcolor=BG,activebackground=BG,activeforeground=TEXT).pack(anchor='w',pady=(0,16))
+    ui.switch(body,auto,None,'启动后检查 GitHub 新版本，每天最多一次').pack(anchor='w',pady=(19,20))
     accepted=False
     def accept():
         nonlocal accepted
@@ -84,11 +89,13 @@ def confirm(root):
             return
         accepted=True
         win.destroy()
-    row=tk.Frame(win,bg=BG);row.pack(fill='x')
-    button(row,'退出',win.destroy).pack(side='left')
-    button(row,'我已完全了解，星桥没有任何付费项目',accept,True).pack(side='right',padx=(12,0))
+    row=tk.Frame(body,bg=BG)
+    row.pack(fill='x')
+    ui.btn(row,'退出',win.destroy).pack(side='left')
+    ui.btn(row,'我已完全了解，星桥没有任何付费项目',accept,'Primary').pack(side='right')
     win.bind('<Escape>',lambda e:win.destroy())
-    present(win);root.wait_window(win)
+    present(win,558,406)
+    root.wait_window(win)
     return accepted
 
 def sponsor(root):
@@ -98,22 +105,21 @@ def sponsor(root):
         data=QR.read_bytes()
         if hashlib.sha256(data).hexdigest()!=QR_SHA:raise ValueError()
         image=Image.open(BytesIO(data))
-        image.thumbnail((360,max(220,min(530,root.winfo_screenheight()-285))),Image.Resampling.LANCZOS)
+        image.thumbnail((ui.px(root,300),max(230,min(ui.px(root,438),root.winfo_screenheight()-ui.px(root,410)))),
+                        Image.Resampling.LANCZOS)
     except (ValueError,OSError):
         messagebox.showerror('星桥','赞助图片缺失或校验失败。请从项目发布页重新获取完整版本。',parent=root)
         return
-    win=panel(root,'自愿赞助')
-    line(win,'支持星桥后续开发',AQUA,16,True)
-    line(win,'星桥完全免费。赞助完全自愿，仅用于维持后续开发。',TEXT,10)
-    line(win,'不赞助也能使用全部功能。请在支付宝中核对收款方。',DIM,10)
-    win.update_idletasks()
-    available=max(160,win.winfo_screenheight()-win.winfo_reqheight()-202)
-    image.thumbnail((360,available),Image.Resampling.LANCZOS)
+    win=panel(root,'自愿赞助','heart')
+    body=win.body
+    ui.label(body,'支持星桥后续开发',size=23,bold=True).pack(anchor='w')
+    ui.flow(body,'星桥完全免费。赞助完全自愿，仅用于维持后续开发。').pack(fill='x',pady=(6,4))
+    ui.flow(body,'不赞助也能使用全部功能。请在支付宝中核对收款方。',color=DIM).pack(fill='x')
     win.photo=ImageTk.PhotoImage(image,master=win)
-    tk.Label(win,image=win.photo,bg=BG,bd=0).pack(pady=(3,12))
-    button(win,'关闭',win.destroy).pack(fill='x')
+    ui.label(body,image=win.photo).pack(pady=(14,16))
+    ui.btn(body,'关闭',win.destroy).pack(fill='x')
     win.bind('<Escape>',lambda e:win.destroy())
-    present(win)
+    present(win,505,round(image.height/root._xq_scale)+306)
 
 def version(tag):
     if not isinstance(tag,str) or not re.fullmatch(r'v?\d{1,5}\.\d{1,5}\.\d{1,5}',tag):raise ValueError('version')
@@ -132,26 +138,39 @@ def latest():
     return tag
 
 class Footer:
-    def __init__(self,root):
+    def __init__(self,root,parent=None):
         self.root=root
         self.pending=False
-        row=ttk.Frame(root);row.pack(side='bottom',fill='x',padx=12,pady=(2,10))
-        self.msg=tk.StringVar(root,'星桥  ·  免费版')
-        style=ttk.Style(root)
-        style.configure('Foot.TButton',font=(FONT,-14),padding=(9,7),width=0)
-        style.configure('Update.Foot.TButton',foreground=BG,background=AQUA)
-        style.map('Update.Foot.TButton',background=[('active','#a4f2e2')])
-        style.configure('Foot.TCheckbutton',font=(FONT,-14))
-        self.copy=ttk.Button(row,style='Foot.TButton',text='联系 QQ  '+QQ+'  ·  复制',command=self.copy_qq)
-        self.copy.pack(side='left')
-        ttk.Button(row,style='Foot.TButton',text='自愿赞助',command=lambda:sponsor(root)).pack(side='right')
-        ttk.Button(row,style='Foot.TButton',text='GitHub 项目',command=lambda:webbrowser.open(HOME)).pack(side='right',padx=6)
-        self.check=ttk.Button(row,style='Foot.TButton',text='检查更新',command=self.manual)
-        self.check.pack(side='right')
+        ui.install(root)
+        self.box=box=tk.Frame(parent or root,bg=BG)
+        box.pack(fill='x',pady=(0,ui.px(root,14)))
+        ui.rule(box).pack(fill='x',pady=(0,ui.px(root,8)))
+        self.left=left=tk.Frame(box,bg=BG)
+        self.right=right=tk.Frame(box,bg=BG)
+        self.msg=tk.StringVar(root,'免费版  '+BASE)
+        ui.label(left,var=self.msg,size=13,color=ui.DIM).pack(side='left',padx=(0,ui.px(root,12)))
+        self.check=ui.btn(left,'检查更新',self.manual,'Plain')
+        self.check.pack(side='left',padx=(0,ui.px(root,12)))
         self.auto=tk.BooleanVar(root,setting()=='free-v1:auto')
-        ttk.Checkbutton(row,style='Foot.TCheckbutton',text='自动检查',variable=self.auto,command=self.toggle).pack(side='right',padx=6)
-        ttk.Label(row,textvariable=self.msg,font=(FONT,-14),foreground=AQUA).pack(side='left',padx=8)
+        ui.switch(left,self.auto,self.toggle,'自动检查').pack(side='left')
+        self.copy=ui.btn(right,'QQ  '+QQ,self.copy_qq,'Plain','copy')
+        self.copy.pack(side='left')
+        ui.btn(right,'GitHub 项目',lambda:webbrowser.open(HOME),'Plain','external').pack(side='left',padx=4)
+        ui.btn(right,'自愿赞助',lambda:sponsor(root),'Plain','heart').pack(side='left')
+        self._mode=None
+        box.bind('<Configure>',self.layout)
         root.after(2400,self.startup)
+
+    def layout(self,event):
+        horizontal=event.width>=ui.px(self.root,925)
+        if horizontal==self._mode:return
+        self._mode=horizontal
+        self.left.pack_forget()
+        self.right.pack_forget()
+        # The top border remains full width when the groups sit side by side.
+        self.left.pack(side='left' if horizontal else 'top',anchor='w')
+        self.right.pack(side='right' if horizontal else 'top',anchor='w')
+
     def toggle(self):
         try:save(NOTICE,'free-v1:auto' if self.auto.get() else 'free-v1:manual')
         except OSError:
@@ -159,9 +178,14 @@ class Footer:
             return
         if self.auto.get():self.startup()
     def copy_qq(self):
-        self.root.clipboard_clear();self.root.clipboard_append(QQ)
-        self.copy.configure(text='已复制 QQ  '+QQ)
-        self.root.after(1800,lambda:self.copy.configure(text='联系 QQ  '+QQ+'  ·  复制'))
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(QQ)
+        except tk.TclError:
+            messagebox.showwarning('星桥','剪贴板暂时不可用，请手动复制 QQ '+QQ+'。',parent=self.root)
+            return
+        self.copy.configure(text='  已复制 QQ')
+        self.root.after(1800,lambda:self.copy.configure(text='  QQ  '+QQ))
     def startup(self):
         if not self.auto.get() or self.pending:return
         try:
@@ -193,10 +217,15 @@ class Footer:
         threading.Thread(target=query,name='release-check',daemon=True).start()
         self.root.after(180,finish)
     def show(self,tag,manual):
-        newer=bool(tag) and version(tag)>version(BASE)
-        self.msg.set('有新版本 '+tag if newer else '公开版 '+tag if tag else '更新检查不可用')
+        try:newer=bool(tag) and version(tag)>version(BASE)
+        except ValueError:
+            tag=''
+            newer=False
+        self.msg.set('有新版本 '+tag if newer else '免费版  '+BASE if tag else '更新检查不可用')
         if newer:
-            self.check.configure(text='查看新版',style='Update.Foot.TButton',command=lambda:webbrowser.open(HOME+'/releases'))
+            self.check.configure(text='查看新版',style='Secondary.TButton',command=lambda:webbrowser.open(HOME+'/releases'))
+        else:
+            self.check.configure(text='检查更新',style='Plain.TButton',command=self.manual)
         if manual:
             note=('发现新版本 '+tag+'。' if newer else '暂未发现更新的正式版。' if tag else '暂时无法连接 GitHub，请稍后重试。')
             if messagebox.askyesno('星桥 · 检查更新',note+'\n当前版本为 '+BASE+'。打开 GitHub 发布页吗？',parent=self.root):

@@ -156,8 +156,6 @@ class Voice:
         words=dictionary(cfg)
         pilot=Pilot(self.hub)
         alerts=Alerts()
-        ctrl=cfg['trigger']==1 and bool(words)
-        listening=bool(words) and not ctrl
         audio=None
         ready=False
         speaking=False
@@ -168,16 +166,34 @@ class Voice:
         started=time.monotonic()
         model=profile=mic=None
         try:
-            if words and cfg['auth']:
-                try:profile=pm.read_signature()
-                except Exception:
-                    if not stop.is_set():self.status='未启动 · 请重新录入声纹'
-                    return
+            # A saved offline/verified setup may outlive the optional package.
+            # Fail closed for commands, including Windows commands with speaker
+            # verification. Preserve both the saved preferences and independent alerts.
+            blocked=''
             if words and (cfg['auth'] or cfg['enhanced']):
-                model=pm.Models(cfg['enhanced'],cfg['auth'],cfg['engine'])
+                if not pm.available():
+                    blocked='请导入语音包'
+                elif cfg['auth']:
+                    try:profile=pm.read_signature()
+                    except Exception:profile=None
+                    if profile is None:blocked='请重新录入声纹'
+                if not blocked:
+                    try:model=pm.Models(cfg['enhanced'],cfg['auth'],cfg['engine'])
+                    except (OSError,ValueError,RuntimeError):blocked='请检查语音包'
+                if blocked:
+                    words={}
+                    profile=None
+                    if not (cfg['alerts'] or test):
+                        if not stop.is_set():
+                            self.status='指令暂停 · '+blocked
+                            self.note(self.status)
+                        return
+            ctrl=cfg['trigger']==1 and bool(words)
+            listening=bool(words) and not ctrl
             offline=bool(model and model.asr)
             def update_status():
                 self.status=(MODES[cfg['mode']] if words else '仅提醒') if not test else '试听中'
+                if blocked:self.status+=' · 指令暂停，'+blocked
                 if profile is not None:self.status+=' · 声纹验证中'
                 if offline:
                     self.status+=' · '+pm.ENGINES[model.engine]+' / CPU'
@@ -242,7 +258,7 @@ class Voice:
                         event={'wav':sample}
                     sample=None
                 received='wav' in event if offline else 'heard' in event
-                if received and not speaking and now-stamp<.9 and not stop.is_set():
+                if words and received and not speaking and now-stamp<.9 and not stop.is_set():
                     try:
                         hit,reason=recognize(model,profile,event,cfg,words,audio)
                     except DecodeFailure:

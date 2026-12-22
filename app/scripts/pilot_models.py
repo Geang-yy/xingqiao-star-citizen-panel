@@ -30,11 +30,79 @@ PINS.update({
     'sensevoice/tokens.txt':'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc'
 })
 ENGINES={'sensevoice':'SenseVoice Small','paraformer':'Paraformer'}
+def _local_folder(p):
+    return p.is_dir() and not p.is_symlink() and not p.is_junction()
+
+def _complete(folder):
+    if not _local_folder(folder) or not _local_folder(folder/'sensevoice'):
+        return False
+    return all((folder/name).is_file() and not (folder/name).is_symlink() for name in PINS)
+
 def assets():
-    return BUNDLE if BUNDLE.is_dir() else ROOT
+    # Prefer the portable copy if complete. Loading still verifies each model and DLL.
+    return BUNDLE if _complete(BUNDLE) else ROOT
 
 def available():
-    return all((assets()/k).is_file() for k in ('onnxruntime.dll','sherpa-onnx-c-api.dll','speaker.onnx'))
+    return _complete(BUNDLE) or _complete(ROOT)
+
+def install_voice_pack(filename):
+    """Install only the seven pinned resources. Never extract archive-supplied paths."""
+    import zipfile, stat
+    src=Path(filename)
+    if not src.is_absolute() or not src.is_file() or src.is_symlink() or src.suffix.lower()!='.zip':
+        raise ValueError('请选择完整的星桥离线语音包 ZIP。')
+    if src.stat().st_size>600*1024**2:
+        raise ValueError('语音包大小异常，请重新选择。')
+    prefix='app/speech-v1/'
+    allowed={prefix+n:n for n in PINS}
+    docs={'许可与来源/离线识别/'+n for n in (
+        '说明.txt','FunASR-MODEL_LICENSE.txt','onnxruntime-LICENSE.txt',
+        'onnxruntime-ThirdPartyNotices.txt','sherpa-onnx-LICENSE.txt')}
+    if available():
+        raise ValueError('已检测到语音包，无需重复安装。')
+    if ROOT.is_symlink() or ROOT.is_junction() or ROOT.exists():
+        raise ValueError('本机语音资源目录已有文件，已保留原目录。请检查资源是否齐全。')
+    try:
+        ROOT.parent.mkdir(parents=True,exist_ok=True)
+        if not _local_folder(ROOT.parent):
+            raise ValueError('本机语音目录不可用。')
+        with zipfile.ZipFile(src,'r') as z, tempfile.TemporaryDirectory(prefix='xq-voice-',dir=ROOT.parent) as work:
+            pending=Path(work)/'verified'
+            (pending/'sensevoice').mkdir(parents=True)
+            seen=set()
+            entries=z.infolist()
+            if len(entries)>len(allowed)+len(docs) or sum(i.file_size for i in entries)>570*1024**2:
+                raise ValueError('语音包内容异常。')
+            for info in entries:
+                p=info.filename
+                if (p in seen or info.orig_filename!=p or p not in allowed and p not in docs or
+                    stat.S_ISLNK(info.external_attr>>16) or info.flag_bits&1 or
+                    info.compress_type not in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED)):
+                    raise ValueError('此文件与星桥语音包清单不一致。')
+                seen.add(p)
+                if p in docs:continue
+                name=allowed[p]
+                if not 0<info.file_size<=256*1024**2:
+                    raise ValueError('模型文件大小异常。')
+                digest=hashlib.sha256()
+                with z.open(info) as part,(pending/name).open('xb') as f:
+                    while chunk:=part.read(1024**2):
+                        digest.update(chunk)
+                        f.write(chunk)
+                if digest.hexdigest()!=PINS[name]:
+                    raise ValueError('语音资源校验失败，请重新获取完整语音包。')
+            if not set(allowed)<=seen or not _complete(pending):
+                raise ValueError('语音包不完整，请重新获取。')
+            # The per-user directory and temporary directory are on the same volume.
+            # On Windows rename refuses an existing target, including a concurrent install.
+            if ROOT.exists() or ROOT.is_symlink() or ROOT.is_junction():
+                raise ValueError('已有语音资源，已保留原目录。')
+            pending.rename(ROOT)
+    except (EOFError,RuntimeError,zipfile.BadZipFile,zipfile.LargeZipFile) as exc:
+        raise ValueError('无法读取语音包，请检查 ZIP 是否完整。') from exc
+    except OSError as exc:
+        raise ValueError('写入失败，请确认本机权限和剩余空间。') from exc
+
 
 def validated(folder,name):
     path=folder/name

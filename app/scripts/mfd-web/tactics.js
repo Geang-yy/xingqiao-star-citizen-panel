@@ -1,5 +1,5 @@
 'use strict';
-let autoReturn='',lastTransit=false,navIdentity='',rpTimer,rpSelection='',rpData=null,clearConfirm=false;
+let autoReturn='',lastTransit=false,navIdentity='',rpTimer,rpSelection='',rpData=null;
 function duration(s){
  if(!Number.isFinite(s)||s<0)return '—';
  s=Math.round(s);return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].slice(s>=3600?0:1).map(x=>String(x).padStart(2,'0')).join(':')
@@ -9,17 +9,17 @@ function day(t){const d=new Date(t*1000);return (d.getMonth()+1)+' 月 '+d.getDa
 function valOr(x,u=''){return good(x)?Math.round(x)+u:'—'}
 function opsMark(name,title){return '<h3>'+ico(name)+esc(title)+'</h3>'}
 function trend(points){
- const p=points||[];
+ const p=Array.isArray(points)?points.filter(pt=>Array.isArray(pt)&&good(pt[0])):[];
  if(!p.length)return '<div class="emptyPlot">暂无生命体征采样</div>';
  const span=p.at(-1)[0]-p[0][0],dx=Math.max(span,1);
  const coord=x=>6+(x-p[0][0])*488/dx;
  const bands=[0,1,60,61,99,100,129,130,159,160,200].map(n=>'<stop offset="'+n/200+'" stop-color="'+heartBand(n).tone+'"/>').join('');
  let graph='<defs><linearGradient id="historyPulse" gradientUnits="userSpaceOnUse" x1="0" y1="112" x2="0" y2="10">'+bands+'</linearGradient></defs>';
- for(const [k,limit,tone] of [[1,100,'#a6ebff'],[2,200,'url(#historyPulse)']]){
+ for(const [k,limit,tone] of [[1,100,'#bfd9fb'],[2,200,'url(#historyPulse)']]){
    let draw=false,prev=0,path='';
    for(const pt of p){
     if(!good(pt[k])){draw=false;continue}
-    const x=coord(pt).toFixed(1),y=(112-clip(pt[k]/limit)*102).toFixed(1);
+    const x=coord(pt[0]).toFixed(1),y=(112-clip(pt[k]/limit)*102).toFixed(1);
     path+=(draw&&pt[0]-prev<Math.max(5,dx/p.length*4)?'L':'M')+x+' '+y+' l0.01 0 ';
     draw=true;prev=pt[0]
    }
@@ -111,54 +111,71 @@ function groundPanel(d){
  const title=t?.title||a?.[0]||(t?.pending?'正在同步':'暂无追踪任务');
  const target=t?.description||(!t||t.title===a?.[0]?a?.[1]:'')||'等待任务目标';
  const {tone,label}=heartBand(c.heart);
- const vital=opsMark('hit','生命体征')+'<div class="gPulse"><b style="color:'+vitalColor(v[0])+'">'+pct(v[0])+'</b><span class="pulseReadout" style="--pulse:'+tone+'"><em>'+label+'</em>心率 <strong>'+valOr(c.heart)+'</strong> 次/分</span></div>'+
+ const vital=opsMark('hit','生命体征')+'<div class="gPulse"><div><small>生命值</small><b style="color:'+vitalColor(v[0])+'">'+pct(v[0])+'</b></div><div class="pulseReadout" style="--pulse:'+tone+'"><small>心率 · 次/分</small><em>'+label+'</em><strong>'+valOr(c.heart)+'</strong></div></div>'+
    '<div class="pulsePlot" role="img" aria-label="按游戏心率绘制的节律示意"></div>'+
    ['氧气','饱食','水分'].map((n,i)=>asGauge(n,v[i+1],vitalColor(v[i+1]),true)).join('')+
-   linePair('体温',fix(c.temp,1,' °C'))+linePair('环境',c.air==null?'—':c.air?'可呼吸':'不可呼吸');
+   '<div class="opMini">'+cell('核心体温',fix(c.temp,1,' °C'))+cell('环境空气',c.air==null?'—':c.air?'可呼吸':'不可呼吸',c.air===false?'bad':'')+'</div>';
+ const action=opsMark('radar','当前行动')+'<div class="opMini">'+cell('记录时长',duration(f.seconds))+cell('倒地次数',valOr(f.downs))+
+   cell('最低生命',valOr(f.low,'%'),'',percentTone(f.low))+cell('任务用时',duration(f.missionSeconds))+'</div>'+
+   '<small class="opRecording'+(f.error?' bad':'')+'">'+(f.error?'写入异常 · 查看复盘':f.active?'● 正在记录':f.enabled===false?'记录已暂停':demo?'演示数据':'等待采样')+'</small>';
  const equipment=kit.handheld(h)+kit.packCard(f);
- const task=opsMark('pin','任务目标')+'<small>'+esc(t?'追踪合约':a?'日志合约':j.state||'等待同步')+'</small><h2>'+esc(compact(title))+'</h2><div class="tObjective">'+esc(compact(target))+'</div>'+
-   asGauge(t?.total?'目标 '+t.done+' / '+t.total:'目标进度',t?.total?t.done/t.total:null,'#79cfee')+
-   opsMark('radar','当前行动')+(good(f.missionSeconds)?linePair('任务用时',duration(f.missionSeconds)):'')+linePair('记录时长',duration(f.seconds))+linePair('最低生命',valOr(f.low,'%'),percentTone(f.low))+linePair('倒地次数',valOr(f.downs))+
-   '<small>'+(f.error?'写入异常 · 查看复盘':f.active?'● 正在记录':f.enabled===false?'记录已暂停':demo?'演示数据':'等待采样')+'</small>';
- return '<div class="opBlock">'+vital+'</div>'+kit.body(f)+'<div class="opBlock">'+equipment+'</div><div class="opBlock">'+task+'</div><div class="opBottom">'+
+ const task='<h3>'+ico('pin')+'任务目标<small>'+esc(t?'追踪合约':a?'日志合约':j.state||'等待同步')+'</small></h3>'+
+   '<h2>'+esc(compact(title))+'</h2><div class="tObjective">'+esc(compact(target))+'</div>'+
+   (t?.total?asGauge('目标 '+t.done+' / '+t.total,t.done/t.total,'var(--xq-amber)'):'');
+ return '<div class="opBlock opVitals">'+vital+'</div>'+kit.body(f)+'<div class="opBlock opHand">'+equipment+'</div>'+
+   '<div class="opBlock opObjective">'+task+'</div><div class="opBlock opAction">'+action+'</div><div class="opBottom">'+
    cell('位置',compact(d.place)||'—')+cell('外部温度',fix(c.outside,1,' °C'))+cell('气压',fix(c.pressure,2,' atm'))+cell('重力',fix(c.gravity,2,' G'))+cell('辐射',fix(c.radiation,3))+cell('停火区',d.safe==null?'—':d.safe?'是':'否')+'</div>'
 }
 function kilometers(m){
  if(!good(m)||m<0)return '—';
  return (m/1000).toLocaleString('zh-CN',{maximumFractionDigits:m<1e6?1:0})+' km'
 }
-function qtPanel(d){
- const f=d.field||{},q=f.navdata||{},transit=d.quantum===4;
- const frac=transit&&q.distance>0&&good(d.dist)&&d.dist>=0?clip(1-d.dist/q.distance):null;
- const theta=good(frac)?frac:0;
- const route=(f.nav||[]).slice(0,3).map(([t,kind,ship])=>linePair(wall(t),kind+(ship&&ship.toLowerCase()!==d.model?.toLowerCase()?' · 其他飞船':''))).join('');
- const readiness=opsMark('qt','量子引擎')+'<h2>'+esc(phase[d.quantum]||'等待飞船')+'</h2>'+asGauge('预热',d.spool,'#66efcd')+asGauge('校准',d.cal,'#86dbee')+
-  linePair('本段观测',duration(q.elapsed))+linePair('速度',fix(d.speed,0,' m/s'))+'<p>跃迁期间可返回地图查看位置，导航卡片会持续更新。</p>';
- const center=opsMark('pin','导航目的地')+'<h2>'+esc(compact(d.target)||'等待导航目标')+'</h2>'+
- '<div class="qtDial"><svg viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="110" fill="none" stroke="#38616b" stroke-width="5" stroke-dasharray="1 4.76"/><circle cx="120" cy="120" r="98" fill="none" stroke="#183942" stroke-width="8"/><circle cx="120" cy="120" r="98" fill="none" transform="rotate(-90 120 120)" pathLength="100" stroke="#64f4cd" stroke-width="8" stroke-dasharray="'+theta*100+' 100"/></svg><div><small>预计剩余</small><b>'+duration(d.eta)+'</b><strong>'+kilometers(d.dist)+'</strong><small>观测进度　'+pct(frac)+'</small></div></div>';
- const supply=opsMark('power','燃料监测')+asGauge('量子燃料',d.qf,vitalColor(d.qf),true)+asGauge('氢燃料',d.h2,vitalColor(d.h2),true)+
- linePair('最近估算',fix(q.fuel,1))+'<p>'+(q.at?esc(q.at)+' · 路线估算原值，单位未确认':'等待当前船只的路线估算')+'</p>'+opsMark('radar','导航记录')+(route||'<p>暂无导航日志</p>');
- return '<div class="opBlock">'+readiness+'</div><div class="opBlock qtCore">'+center+'</div><div class="opBlock">'+supply+'</div><div class="opBottom">'+cell('当前位置',compact(d.place)||'—')+cell('当前状态',q.result||phase[d.quantum]||'—')+cell('剩余距离',kilometers(d.dist))+cell('预计剩余',duration(d.eta))+'</div>'
+// Use the current vehicle's telemetry only. A saved destination alone may be stale.
+const qtDocks=[...document.querySelectorAll('.qtDock')];
+function hasQuantum(d){
+ return !!d.ship&&(!d.vehicleType||d.vehicleType===1)&&
+  (!d.status||d.status==='CONNECTED')&&(!d.game||d.game===3)&&
+  (d.quantum>=2&&d.quantum<=5||d.qf>0||d.cal>0||d.spool>0||d.systems?.[5]>=3)
 }
 function navigateOps(d,foot){
- document.querySelector('[data-pane="crew"]').textContent=foot?'战术':'人员';
- const transit=!!d.ship&&d.quantum===4;
- $('navOpen').textContent=transit?'导航 · 量子中':'导航';
- $('wayTarget').textContent=compact(d.target)||'等待导航目标';
- $('wayTravel').textContent=[phase[d.quantum]||'等待飞船',kilometers(d.dist),duration(d.eta)].join('  ·  ');
- if($('wayQt').open)showQuantum(d)
+ const text=(btn,s)=>{const el=btn.querySelector('[data-label]')||btn;if(el.textContent!==s)el.textContent=s};
+ text(document.querySelector('[data-pane="crew"]'),foot?'战术':'人员');
+ const ready=hasQuantum(d);
+ text($('navOpen'),ready&&d.quantum===4?'导航 · 量子中':document.body.classList.contains('routeLive')?'导航中':'导航');
+ for(const dock of qtDocks){
+  const visible=ready&&dock.closest('dialog').open;
+  dock.hidden=!visible;
+  if(!visible){
+   if(dock.firstChild){dock.replaceChildren();dock._html=''}
+   continue
+  }
+  const target=compact(d.target).trim();
+  dock.classList.toggle('idle',!target&&!(d.quantum>=3&&d.quantum<=5)&&!(d.spool>0||d.cal>0));
+  const f=d.field||{},q=f.navdata||{};
+  const frac=d.quantum===4&&q.distance>0&&good(d.dist)&&d.dist>=0?clip(1-d.dist/q.distance):null;
+  const metric=(label,value)=>'<div><span>'+label+'</span><b>'+esc(value)+'</b></div>';
+  const bar=(label,n)=>'<div class="qtBar"><span>'+label+'</span><i><i style="width:'+clip(n)*100+'%"></i></i><b>'+pct(n)+'</b></div>';
+  const route=(f.nav||[]).slice(0,3).map(([t,kind,ship])=>metric(wall(t),kind+(ship&&ship.toLowerCase()!==d.model?.toLowerCase()?' · 其他飞船':''))).join('');
+  const html='<div class="qtLine"><b>量子导航</b><span>'+esc(phase[d.quantum]||'等待遥测')+'</span></div>'+
+   '<strong>'+esc(target||'等待导航目标')+'</strong>'+
+   '<div class="qtReadings">'+metric('剩余距离',kilometers(d.dist))+metric('预计剩余',duration(d.eta))+'</div>'+
+   (good(frac)?bar('进度',frac):bar('预热',d.spool)+bar('校准',d.cal))+
+   bar('量子燃料',d.qf)+
+   '<details><summary>飞行数据与记录</summary>'+
+   (good(frac)?bar('预热',d.spool)+bar('校准',d.cal):'')+bar('氢燃料',d.h2)+
+   metric('速度',fix(d.speed,0,' m/s'))+metric('本段观测',duration(q.elapsed))+
+   metric('当前状态',q.result||phase[d.quantum]||'—')+metric('所在区域',compact(d.place)||'—')+
+   metric('最近估算',fix(q.fuel,1))+(q.at?'<small>'+esc(q.at)+' · 原始估算，单位未确认</small>':'')+
+   '<p>导航记录</p>'+(route||'<small>暂无记录</small>')+'</details>';
+  if(html===dock._html)continue;
+  // Keep the disclosure button mounted even during rapid telemetry changes.
+  const marker='<details><summary>飞行数据与记录</summary>',split=html.indexOf(marker);
+  if(!dock.firstChild)dock.innerHTML='<div class="qtTop"></div>'+marker+'<div class="qtMore"></div></details>';
+  dock.firstElementChild.innerHTML=html.slice(0,split);
+  dock.querySelector('.qtMore').innerHTML=html.slice(split+marker.length,-10);
+  dock._html=html;
+ }
 }
-function showQuantum(d){
- const el=$('wayQtContent'),html=qtPanel(d);
- if(html===el._html)return;
- const scroll=[...el.querySelectorAll('.opBlock')].map(v=>v.scrollTop);
- el.innerHTML=el._html=html;
- el.querySelectorAll('.opBlock').forEach((v,i)=>v.scrollTop=scroll[i]||0);
-}
-document.querySelectorAll('.navQt').forEach(el=>el.onclick=()=>{
- $('wayQt').showModal();showQuantum(demo?sample:last)
-});
-document.getElementById('wayQtBack').onclick=()=>document.getElementById('wayQt').close();
 function drawOps(d){
  const el=$('ops'),field=pane==='crew'&&!d.ship&&d.game===3&&[1,2].includes(d.crew?.movement);
  el.hidden=!field;
@@ -183,47 +200,110 @@ function drawOps(d){
  }
  pulseTrace(el.querySelector('.pulsePlot'),d.crew?.heart,demo)
 }
-function renderReplay(db){
+const replayReadOnlyHint='演示中只读，返回实时后可管理';
+function renderReplay(db,readOnly){
  const rows=[...(db.current?[db.current]:[]),...db.past,...db.logs];
- const identify=e=>(e.logOnly?'l':'s')+Number(e.start)+'-'+rows.indexOf(e);
+ // Record identity stays stable when a new sortie is inserted at the top.
+ const seen=new Map(),keys=new Map();
+ for(const entry of rows){
+  const base=(entry.logOnly?'l':'s')+Number(entry.start),ordinal=seen.get(base)||0;
+  keys.set(entry,base+'-'+ordinal);seen.set(base,ordinal+1)
+ }
+ const identify=e=>keys.get(e);
  const chosen=rows.find(e=>identify(e)===rpSelection)||rows[0];
  const render=(id,html)=>{
   const node=$(id);
   if(node._html===html)return;
-  const y=node.scrollTop;node._html=html;node.innerHTML=html;node.scrollTop=y
+  const y=node.scrollTop,x=node.scrollLeft,focused=document.activeElement?.dataset.report;
+  node._html=html;node.innerHTML=html;node.scrollTop=y;node.scrollLeft=x;
+  if(id==='rpList'&&focused)node.querySelector('[data-report="'+focused+'"]')?.focus({preventScroll:true})
  };
- put('rpStatus',db.error||(db.current?'● 记录中':db.enabled?'等待步行':'已暂停'));
- put('rpPause',db.enabled?'暂停记录':'继续记录');$('rpSplit').disabled=!db.current;
+ put('rpStatus',readOnly?replayReadOnlyHint:db.error||(db.current?'● 记录中':db.enabled?'等待步行':'已暂停'));
+ put('rpPause',db.enabled?'暂停记录':'继续记录');$('rpSplit').disabled=readOnly||!db.current;
+ $('rpPause').disabled=readOnly;$('rpClear').disabled=readOnly||!rows.length;
+ $('rpStatus').classList.toggle('active',readOnly||!!db.current&&!db.error);
+ $('rpStatus').classList.toggle('bad',!!db.error);
+ put('rpCount',rows.length+' 段');
  render('rpList',rows.map(e=>'<button data-report="'+identify(e)+'" aria-pressed="'+(e===chosen)+'"><small>'+day(e.start)+'　'+wall(e.start)+'</small><strong>'+esc(e.title||e.place||'地面行动')+'</strong><small>'+(e.logOnly?'日志 · ':'')+esc(e.reason)+'　'+duration(e.end-e.start)+'</small></button>').join(''));
- if(!chosen){render('rpMain','<h2>等待地面行动</h2><p>步行或舱外活动时自动记录。合约日志可补充历史事件。</p>');return}
+ if(!chosen){render('rpMain','<div class="rpEmpty">'+ico('radar')+'<h2>等待地面行动</h2><p>'+(db.enabled?'步行或舱外活动时自动记录。':'恢复记录后，步行或舱外活动时会自动记录。')+'合约日志可补充历史事件。</p></div>');return}
  const e=chosen;
- const head='<small>'+day(e.start)+'　'+wall(e.start)+' — '+wall(e.end)+'　/　'+esc(e.reason)+'</small><h2>'+esc(e.title||e.place||'地面行动')+'</h2>';
+ const head='<div class="rpTitle"><div><small>'+day(e.start)+'　'+wall(e.start)+' — '+wall(e.end)+'　/　'+esc(e.reason)+'</small><h2>'+esc(e.title||e.place||'地面行动')+'</h2></div>'+
+  '<div><small>行动时长</small><b>'+duration(e.end-e.start)+'</b></div></div>';
  const detail=e.logOnly?'<p>历史日志 · 下列事件发生在合约期间，未记录当时的生命体征。</p>':
-   '<div class="rpValues">'+cell('最低生命',valOr(e.low,'%'),'',percentTone(e.low))+cell('心率峰值',valOr(e.peak),'',heartBand(e.peak).tone)+cell('最低氧气',valOr(e.oxygen,'%'),'',percentTone(e.oxygen))+cell('倒地次数',valOr(e.downs))+'</div>'+trend(e.points)+linePair('生命下降次数',valOr(e.losses));
+   '<div class="rpValues">'+cell('最低生命',valOr(e.low,'%'),'',percentTone(e.low))+cell('心率峰值',valOr(e.peak),'',heartBand(e.peak).tone)+cell('最低氧气',valOr(e.oxygen,'%'),'',percentTone(e.oxygen))+cell('倒地次数',valOr(e.downs))+'</div>'+opsMark('hit','生命与心率')+trend(e.points)+linePair('生命下降次数',valOr(e.losses));
  render('rpMain',head+detail+opsMark('radar','事件记录')+([...e.events].reverse().map(([t,k,v])=>'<div class="rpEvent"><time>'+wall(t)+'</time><b>'+esc(k)+'</b><span>'+esc(v)+'</span></div>').join('')||'<p>没有记录到特殊事件</p>'))
 }
 function initTactics(){
  if(lanMode)return;
  const dlg=$('replay');
+ dlg.querySelector('.rpHead').insertAdjacentHTML('afterbegin',ico('replay'));
+ $('rpList').insertAdjacentHTML('beforebegin','<div class="rpLabel">行动记录 <small id="rpCount"></small></div>');
+ const wipe=document.createElement('dialog');
+ wipe.id='rpWipe';wipe.setAttribute('aria-labelledby','rpWipeTitle');wipe.setAttribute('aria-describedby','rpWipeHint');
+ wipe.innerHTML='<h3 id="rpWipeTitle">清空全部复盘？</h3>'+
+  '<p id="rpWipeHint">将删除星桥在这台电脑上的全部行动记录，包括正在记录的片段。清空后无法恢复。</p>'+
+  '<div class="rpWipeActions"><button type="button" id="rpKeep" autofocus>取消</button>'+
+  '<button type="button" id="rpConfirm" disabled>确认清空</button></div>';
+ document.body.append(wipe);
+ const clear=$('rpClear'),confirm=$('rpConfirm');
+ clear.setAttribute('aria-haspopup','dialog');clear.setAttribute('aria-controls','rpWipe');
+ let readyAt=0,unlock;
+ function cancelClear(){
+  clearTimeout(unlock);readyAt=0;confirm.disabled=true;
+  if(wipe.open)wipe.close()
+ }
  $('replayOpen').hidden=false;
- let req=0;
+ let req=0,clearing=false,openedInDemo=false;
+ // A live frame can arrive while a demo is open. Only a fresh, live opening
+ // may grant management of the real local recorder.
+ const readOnly=()=>openedInDemo||demo;
  async function fetchReports(op='view'){
+  if(wipe.open||clearing||!dlg.open||op!=='view'&&readOnly())return;
   const seq=++req;
+  if(op==='clear'){
+   clearing=true;
+   for(const id of ['rpSplit','rpPause','rpClear'])$(id).disabled=true;
+   put('rpStatus','正在清空记录…')
+  }
   try{
    const resp=await fetch('/sorties',{method:'POST',headers:{'X-Bridge':key,'X-Record':op},signal:AbortSignal.timeout(4000)});
    if(!resp.ok)throw Error();
    const db=await resp.json();if(seq!==req||!dlg.open)return;
-   rpData=db;renderReplay(db)
-  }catch(_){if(seq===req)put('rpStatus','记录仪暂不可用')}
+   rpData=db;renderReplay(db,readOnly())
+  }catch(_){
+   if(seq===req)put('rpStatus',readOnly()?'演示中只读，记录仪暂不可用':op==='clear'?'未收到清空结果，正在重新读取':'记录仪暂不可用')
+  }finally{if(seq===req)clearing=false}
  }
- $('replayOpen').onclick=()=>{cockpitUI?.close();dlg.showModal();fetchReports();rpTimer=setInterval(()=>fetchReports(),3000)};
- $('rpClose').onclick=()=>dlg.close();
- dlg.onclose=()=>{clearInterval(rpTimer);req++;rpData=null;rpSelection='';clearConfirm=false;put('rpClear','清空复盘')};
- $('rpPause').onclick=()=>{if(rpData)fetchReports(rpData.enabled?'pause':'resume')};
- $('rpSplit').onclick=()=>{rpSelection='';fetchReports('split')};
- $('rpClear').onclick=()=>{
-  if(clearConfirm){clearConfirm=false;put('rpClear','清空复盘');fetchReports('clear')}
-  else{clearConfirm=true;put('rpClear','确认清空本机记录？');setTimeout(()=>{clearConfirm=false;put('rpClear','清空复盘')},4500)}
+ $('replayOpen').onclick=()=>{
+  cockpitUI?.close();openedInDemo=demo;dlg.showModal();
+  put('rpStatus',readOnly()?replayReadOnlyHint:'正在读取');$('rpStatus').className='';
+  for(const id of ['rpSplit','rpPause','rpClear'])$(id).disabled=true;
+  fetchReports();rpTimer=setInterval(()=>fetchReports(),3000)
  };
- $('rpList').onclick=e=>{const btn=e.target.closest('[data-report]');if(btn&&rpData){rpSelection=btn.dataset.report;renderReplay(rpData);$('rpMain').scrollTop=0}}
+ $('rpClose').onclick=()=>dlg.close();
+ dlg.onclose=()=>{
+  clearInterval(rpTimer);req++;clearing=false;rpData=null;rpSelection='';cancelClear();put('rpCount','');
+  for(const id of ['rpMain','rpList']){$(id).replaceChildren();$(id)._html=''}
+ };
+ $('rpPause').onclick=()=>{if(rpData&&!readOnly())fetchReports(rpData.enabled?'pause':'resume')};
+ $('rpSplit').onclick=()=>{if(rpData?.current&&!readOnly()){rpSelection='';fetchReports('split')}};
+ for(const node of [clear,wipe])node.onkeydown=e=>{if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault()};
+ clear.onclick=()=>{
+  if(wipe.open||!dlg.open||!rpData||clearing||readOnly())return;
+  req++; // Ignore an older poll while the confirmation is open.
+  confirm.disabled=true;readyAt=performance.now()+450;
+  wipe.showModal();$('rpKeep').focus({preventScroll:true});
+  unlock=setTimeout(()=>{if(wipe.open)confirm.disabled=false},450)
+ };
+ $('rpKeep').onclick=cancelClear;
+ // A second click at the old clear button lands on the new backdrop.
+ wipe.onpointerdown=e=>{if(e.target===wipe){e.preventDefault();$('rpKeep').focus({preventScroll:true})}};
+ wipe.onclose=()=>{if(!wipe.open)cancelClear()};
+ window.addEventListener('blur',cancelClear);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelClear()});
+ confirm.onclick=e=>{
+  if(!wipe.open||!dlg.open||!rpData||clearing||readOnly()||confirm.disabled||e.detail>1||performance.now()<readyAt)return;
+  cancelClear();rpSelection='';fetchReports('clear')
+ };
+ $('rpList').onclick=e=>{const btn=e.target.closest('[data-report]');if(btn&&rpData&&!clearing){cancelClear();rpSelection=btn.dataset.report;renderReplay(rpData,readOnly());$('rpMain').scrollTop=0}}
 }

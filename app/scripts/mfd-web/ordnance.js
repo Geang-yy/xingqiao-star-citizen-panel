@@ -61,7 +61,7 @@ const ordnance=(()=>{
      const depth=z+u*dz+v*ez,k=py*w+px;
      if(depth<=zbuf[k])continue;
      zbuf[k]=depth;
-     rgba[4*k]=value*.93;rgba[4*k+1]=value+50;rgba[4*k+2]=value+56;rgba[4*k+3]=255
+     rgba[4*k]=value*.94;rgba[4*k+1]=value+32;rgba[4*k+2]=value+74;rgba[4*k+3]=255
     }
    }
   }
@@ -84,11 +84,16 @@ const ordnance=(()=>{
  }
  async function preview(box,names,reference){
   const meshes=await Promise.all([...new Set(names)].map(load));
-  if(!box.isConnected||!meshes.length||meshes.some(x=>!x))return;
+  if(!box.isConnected||!meshes.length)return;
+  if(meshes.some(x=>!x)){
+   box.hidden=false;box.textContent='模型暂不可用';return
+  }
   box.hidden=false;
   box.innerHTML='<div></div><small>'+(reference==='log'?'改装记录 · 未确认实装':reference?'原厂参考 · 未确认实装':'武器模型')+'　拖动旋转 · 双击复位</small>';
-  for(const mesh of meshes){
+  for(const [index,mesh] of meshes.entries()){
    const canvas=document.createElement('canvas');canvas.width=620;canvas.height=224;
+   canvas.tabIndex=0;
+   canvas.setAttribute('aria-label','武器模型 '+(index+1)+'，方向键旋转，Home 复位');
    box.firstChild.append(canvas);
    let yaw=1.32,pitch=.65,drag=null,frame=0;
    const render=()=>{frame=0;if(canvas.isConnected)draw(canvas,mesh,yaw,pitch)};
@@ -99,7 +104,16 @@ const ordnance=(()=>{
     if(!frame)frame=requestAnimationFrame(render)
    };
    canvas.onlostpointercapture=()=>{drag=null};
-   canvas.ondblclick=()=>{yaw=1.32;pitch=.65;render()};
+   const reset=()=>{yaw=1.32;pitch=.65;render()};
+   canvas.ondblclick=reset;
+   canvas.onkeydown=e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    if(e.key==='Home'){e.preventDefault();reset();return}
+    const direction={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+    if(!direction)return;
+    e.preventDefault();yaw+=direction[0]*.16;pitch+=direction[1]*.16;
+    if(!frame)frame=requestAnimationFrame(render)
+   };
    render()
   }
  }

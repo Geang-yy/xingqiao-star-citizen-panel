@@ -1,130 +1,92 @@
-#way #waySpaceOpen,#way #pgSky{border-color:#4bb3cd;color:#87e4ff;white-space:nowrap}
-#way .wayBar button{white-space:nowrap}
-#waySpace{position:fixed;inset:0;box-sizing:border-box;margin:auto;width:100vw;height:100dvh;max-width:100%;max-height:100%;overflow:hidden;background:#051119;color:#ebfcff;border:none;padding:.8em;font-size:clamp(14px,1.13vw,32px);font-variant-numeric:tabular-nums}
-#waySpace[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:.68em}
-#waySpace::backdrop{background:#051119}
-#waySpace header,#waySpace footer{display:flex;position:static;width:auto;height:auto;align-items:center;gap:.7em;background:none;padding:0;border:0;min-width:0}
-#waySpace header strong{color:#64f6ce;font-size:1.55em;margin-right:.15em}
-#waySpace footer{font-size:.9em;justify-content:space-between;color:#8fbbc8;min-height:1.6em;flex-wrap:wrap}
-#spTrip{color:#94f9da}
-.spModes{display:flex;gap:.2em;margin-right:auto}
-#waySpace button[aria-pressed=true],#waySpace #spRoute{background:#63edd1;border-color:#63edd1;color:#07232a}
-#waySpace #spAuto[aria-pressed=true]{background:#123c3f;color:#79ffde;border-color:#39baaa}
-.spBody{display:grid;grid-template-columns:minmax(0,1fr) minmax(20em,27%);gap:.72em;min-height:0;min-width:0}
-#spMap{position:relative;isolation:isolate;min-width:0;overflow:hidden;border:1px solid #264757;background:radial-gradient(ellipse at 54% 50%,#0d2638 0%,#071523 48%,#030c14 100%)}
-#spCanvas{position:absolute;inset:0;touch-action:none;width:100%;height:100%;cursor:grab}
-#spCanvas:active{cursor:grabbing}
-.spLegend,#spXYZ{display:grid;position:absolute;left:1em;pointer-events:none;text-shadow:0 1px 5px #021220,0 0 15px #020e12}
-.spLegend{top:1em;gap:.25em}
-#spScope{font-size:1.36em;letter-spacing:.05em}
-#spStatus{color:#97c6d2}
-#spStatus.live{color:#72f6d7}
-#spXYZ{bottom:1.15em;color:#95e3e7;font-size:.86em;white-space:pre-line;line-height:1.5}
-.spActions{position:absolute;right:.82em;bottom:.8em;display:flex;gap:.32em;font-size:.94em}
-#waySpace aside{display:flex;flex-direction:column;min-width:0;min-height:0;gap:.72em;padding:.8em;border:1px solid #284651;background:#0a1b26}
-.spCard{display:grid;gap:.5em;line-height:1.4;border-bottom:1px solid #254352;padding-bottom:.7em}
-.spCard label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.65em;color:#8edfd7;white-space:nowrap}
-#waySpace .spCard select{min-width:0;width:100%;font:inherit;padding:.44em .48em;text-overflow:ellipsis}
-#waySpace .spCard label:nth-child(2) select{border-color:#449989;color:#eafffa}
-#waySpace .spCard #spRoute:disabled{background:#17403d;color:#a0c9c4;border-color:#326361;opacity:1}
-.spCard span{color:#add0de;font-size:.91em;white-space:pre-line;overflow-wrap:anywhere}
-.spCard>div{min-height:2.45em}#spList button{touch-action:manipulation}
-.spCard>div,.spFilter{display:flex;gap:.35em;font-size:.94em}
-#waySpace .spCard button{padding:.38em .58em;white-space:nowrap}
-#spQuery{font:inherit;min-width:0;width:100%;background:#04141d;border:1px solid #345864;border-radius:4px;color:#dffaff;padding:.4em .65em}
-#waySpace #spClass{max-width:46%;flex:none}
-#spList{min-height:0;overflow:auto;scrollbar-color:#39626e transparent;display:flex;flex-direction:column;gap:.28em}
-#waySpace #spList button{display:grid;grid-template-columns:1.3em 1fr auto;align-items:center;gap:.35em;color:#ccf2fe;background:#0d2633;border-color:transparent;padding:.52em .5em;font-weight:500;text-align:left;font-size:.95em;flex:none}
-#waySpace #spList button:hover,#waySpace #spList .chosen{background:#123e44;border-color:#43c4b3}
-#spList small{color:#8db6c4}
+/* Space + planetary canvas must stay pixel-aligned at the orbit transition. */
+#waySpace[open],#wayPlanet[open]{grid-template-rows:calc(3.62em + 1px) minmax(0,1fr) 2.62em}
+#way :is(#waySpace,#wayPlanet,#rail)>header>:is(strong,b){font-size:1.3em;font-weight:700;white-space:nowrap;color:var(--txt);letter-spacing:.05em;border-left:3px solid var(--gold);padding:0 .44em}
+#way #spSystem,#way #railCity{width:auto;min-width:7.45em}
+.spModes{display:flex;gap:.24em;margin-right:auto}
+#way .spModes button[aria-pressed=true]{color:#ffcf65;border-color:#ffca5c66;background:#ffca5c16}
+#spMap,#pgMap{isolation:isolate}
+.spLegend,#spXYZ,.pgName,#pgCoords{position:absolute;left:1.1em;pointer-events:none;text-shadow:0 1px 5px #050b15,0 0 12px #020814;color:#b5cdea;line-height:1.4}
+.spLegend,.pgName{top:1em;display:grid;gap:.23em;font-size:.94em}
+.spLegend b,.pgName strong{color:var(--txt);font-size:1.52em;letter-spacing:.02em}
+#spStatus.live{color:#87d2ff}
+#spXYZ,#pgCoords{bottom:1.28em;font-size:.9em;max-width:52%;white-space:pre-line;overflow-wrap:anywhere}
+.spCard{display:grid;gap:.64em;line-height:1.46;border-bottom:1px solid var(--line);padding-bottom:.91em}
+.spCard label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.7em;font-size:.94em;color:#adc7e7;white-space:nowrap}
+#way #spTo{border-color:#659dd884;color:#eff7ff;font-weight:600}
+#spDetail{font-size:.93em;white-space:pre-line;overflow-wrap:anywhere;color:#c1dbf7}
+.spCard>div,.spFilter{display:flex;gap:.42em;font-size:.95em}
+.spCard>div{flex-wrap:wrap}
+#way .spCard button{white-space:nowrap;flex:auto;padding-inline:.46em}
+#way :is(#spRoute,#pgEnter):enabled{background-color:var(--gold);color:#0b1422;border-color:transparent;font-weight:700}
+#way :is(#spRoute,#pgEnter):enabled:hover{background-color:#ffda86}
+#way #spClass{flex:none;max-width:39%;width:auto}
+#spList,#pgRows{min-height:7em;overflow-y:auto;display:flex;flex-direction:column;gap:.23em;flex:1;overscroll-behavior:auto}
+#way #spList button,#way #pgRows button{display:grid;grid-template-columns:1.5em minmax(0,1fr) auto;align-items:center;gap:.38em;background-color:transparent;border:1px solid transparent;border-bottom-color:#9aadd624;padding:.62em .48em;font-size:.94em;font-weight:500;text-align:left;flex:none;overflow-wrap:anywhere;color:#c7daf5}
+#way #pgRows button{grid-template-columns:minmax(0,1fr) auto}
+#way :is(#spList,#pgRows) button:is(.chosen,:hover){background-color:#23477485;border-color:#649ed378;color:#f6fbff}
+#way :is(#spList,#pgRows) button.chosen{background-color:#ffca5c0f;border-color:#ffcc5f58;color:#ffda8e}
+#spList small,#pgRows small{color:#9fb8d4;font-size:.88em}
 #spList i{font-style:normal;text-align:center}
-#waySpace button:disabled{opacity:.46}
-@media(max-width:1000px){
- #waySpace header{flex-wrap:wrap;gap:.35em}
- #waySpace header button{padding-inline:.55em}
- #spXYZ{bottom:4.8em}
- .spBody{grid-template-columns:minmax(0,1fr) 18.8em}
- #waySpace .spCard button{padding-inline:.35em}
+#waySpace footer,#wayPlanet footer{display:flex;align-items:center;justify-content:space-between;gap:.68em;flex-wrap:nowrap;min-width:0;background:none;padding:0 .15em;height:auto;position:static;font-size:.9em;color:#a2bfde}
+#waySpace footer>span,#wayPlanet footer>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#wayPlanet footer>span,#spHint{flex:auto;text-align:center}
+#spTrip{color:#9fcdfd}
+#omSurvey{width:min(34em,94vw)}
+#omSurvey form>header,#omSurvey form>footer,#omXYZ,#omRanges>div{display:flex;align-items:center;gap:.55em;position:static;height:auto;padding:0;background:none}
+#omSurvey header{justify-content:space-between}
+#omName{font-size:1.18em}
+#omSurvey form input{width:3em;flex:auto}
+#omSurvey form select{width:34%}
+#omSurvey #omApply{color:var(--ink);background-color:var(--gold);font-weight:bold;margin-left:auto}
+#omSurvey form :is(footer,#omXYZ,#omRanges div){margin-top:.74em}
+#omSurvey small{color:var(--cy)}
+#omNote{color:var(--gold)}
+@media(max-width:1090px){#spXYZ{bottom:4.6em;max-width:88%}.spActions{font-size:.86em}}
+@media(max-width:920px){
+ .spCard{gap:.46em}
+ .spCard label{gap:.38em}
+ #way .spCard button{padding-inline:.37em}
+ #way #spClass{max-width:38%;padding-inline-start:.36em}
+ #way #spSystem{min-width:6.45em}
 }
-@media(max-width:720px){
- #way .wayBar{grid-template-columns:repeat(5,minmax(0,1fr))}
- #way .wayBar #waySpaceOpen{grid-area:1/2/2/3}
- #way .wayBar #wayPlanetOpen{grid-area:1/3/2/4}
- #way .wayBar #wayAuto{grid-area:1/4/2/5}
- #way .wayBar #wayClose{grid-area:1/5/2/6}
- #way .wayBar #wayDeck,#way .wayBar #wayArea{grid-area:2/1/3/6}
- #way .wayBar button{font-size:clamp(11px,3.12vw,15px)}
- #waySpace{padding:.48em;gap:.45em}
- #waySpace header strong{font-size:1.25em}
- #waySpace header{display:grid;grid-template-columns:auto auto auto;justify-content:space-between}
- .spModes{margin:0}
- .spBody{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(14em,35%);gap:.4em}
- #waySpace aside{padding:.45em;gap:.36em}
- .spCard{gap:.32em;grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:.38em}
- .spCard label{grid-template-columns:minmax(0,1fr);gap:.18em;font-size:.93em}
+@media(max-width:720px) and (orientation:portrait),(max-width:600px){
+ #waySpace[open],#wayPlanet[open]{grid-template-rows:5.95em minmax(0,1fr) 2.68em}
+ #way :is(#waySpace,#wayPlanet)>header{display:flex;align-content:space-between;gap:.24em;flex-wrap:wrap;font-size:.93em;padding-bottom:.38em}
+ #way :is(#waySpace,#wayPlanet)>header button{padding-inline:.54em}
+ #way #spAuto{margin-left:auto}
+ #way .spModes{margin:0 0 0 auto;gap:3px}
+ #way :is(#waySpace,#wayPlanet,#rail)>header>:is(strong,b){font-size:1.16em}
+ .spBody,.pgView{grid-template-rows:minmax(0,1fr) minmax(14em,42%)}
+ .spCard{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em;padding-bottom:.4em}
+ .spCard label{grid-template-columns:minmax(0,1fr);font-size:.92em;gap:.2em}
  .spCard>div,.spCard span{grid-column:1/-1}
- .spCard>div{min-height:2em}
- .spCard>div button{flex:1}
- #waySpace .spCard button{min-height:2em}
- .spLegend{top:.5em;left:.5em;font-size:.86em}
- #spXYZ{bottom:4.3em;left:.6em;font-size:.8em}
- .spActions{right:.45em;bottom:.4em;font-size:.83em}
- #waySpace footer{font-size:.79em;gap:.2em}
- #wayPlanet #pgSky{padding-inline:.35em}
+ .spLegend,.pgName{top:.5em;left:.62em;font-size:.83em}
+ #spXYZ{bottom:4.3em;left:.6em;font-size:.78em}
+ .spActions,.pgZoom{right:.52em;bottom:.5em;font-size:.86em}
+ #waySpace footer,#wayPlanet footer{gap:.3em;font-size:.85em}
+ #waySpace footer #spHint,#wayPlanet footer>span{display:none}
 }
-@media(max-height:580px){#waySpace{overflow:auto;font-size:13px}.spBody{min-height:30em}#waySpace aside{overflow:auto}#spList{min-height:6em}}
+@media(max-width:690px) and (orientation:landscape){
+ #way :is(#waySpace,#wayPlanet)>header{font-size:.86em}
+ #way :is(#waySpace,#wayPlanet)>header button{padding-inline:.4em}
+ #waySpace[open],#wayPlanet[open]{grid-template-rows:3.05em minmax(0,1fr) 2.54em}
+ .spActions{font-size:.78em}
+}
 
-/* Keep the same map rectangle across the surface/orbit boundary. */
-#waySpace[open],#wayPlanet[open]{
- --xq-side:max(20em,27%);--xq-gap:.68em;
- grid-template-rows:3.15em minmax(0,1fr) 1.7em;gap:var(--xq-gap);
- font-size:clamp(14px,1.13vw,32px);padding:.8em;background:#051119
+
+/* Reserve two deliberate rows for a portrait star chart. */
+@media(max-width:720px) and (orientation:portrait){
+ #way>#waySpace[open]>header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:1fr 1fr;gap:.3em .6em;align-content:stretch}
+ #way>#waySpace #spSystem{width:100%;max-width:12em;min-width:0;justify-self:start}
+ #way>#waySpace .spModes{grid-area:2/1/3/3;justify-self:start;margin:0;gap:.4em}
+ #way>#waySpace .spModes button{min-width:3.35em}
+ #way>#waySpace #spAuto{grid-area:2/3;min-width:6.75em}
+ #way>#waySpace #spBack{grid-area:1/3;justify-self:end}
+ #way>#waySpace[open]{grid-template-rows:5.85em minmax(0,1fr) 2.68em}
+ #way>#waySpace>header>strong{font-size:1.12em}
 }
-#waySpace .spBody,#wayPlanet .pgView{grid-template-columns:minmax(0,1fr) var(--xq-side);gap:var(--xq-gap)}
-#wayPlanet>header{padding:0;border:none}
-#wayPlanet footer{font-size:.9em;color:#8fbbc8;background:none;padding:0;height:auto;position:static}
-#wayPlanet .pgFilters{grid-template-columns:repeat(2,minmax(0,1fr));gap:.45em}
-#wayPlanet .pgFilters label{gap:.12em;font-size:.92em}
-#wayPlanet .pgFilters select{min-width:0}
-#wayPlanet .pgView aside{overflow:auto}
-#pgRows{min-height:6em}
-#pgExample{display:flex;flex-direction:column;gap:.6em;font-size:.92em;color:#b1d6de;line-height:1.45}
-#pgExample canvas{align-self:center;width:min(100%,32vh);height:auto;border:1px solid #377081}
-#pgExample small{font-size:.95em;color:#f9c988}
-#wayPlanet #pgLevels {flex-wrap:wrap}
-@media(max-width:1000px){
- #waySpace[open],#wayPlanet[open]{--xq-side:18.8em;grid-template-rows:5.7em minmax(0,1fr) 1.7em}
- #wayPlanet>header{flex-wrap:wrap}
-}
-@media(max-width:720px){
- #way .wayBar{grid-template-columns:repeat(5,minmax(0,1fr))}
- #way .wayBar #railOpen{grid-area:1/3/2/4}
- #waySpace[open],#wayPlanet[open]{grid-template-rows:5.8em minmax(0,1fr) 1.6em;padding:.48em;--xq-gap:.42em;overflow:auto}
- #waySpace .spBody,#wayPlanet .pgView,#wayPlanet:has(#pgWater:not([hidden])) .pgView{
-  grid-template-columns:1fr;grid-template-rows:minmax(17em,1fr) minmax(18em,40%);gap:var(--xq-gap);overflow:visible;min-height:35.5em}
- #waySpace header button,#wayPlanet header button{padding:.35em .44em;font-size:.9em}
- #waySpace .spModes{gap:.1em}
- #waySpace header,#wayPlanet header{gap:.25em}
- #waySpace aside{overflow:auto}
- #wayPlanet aside{padding:.45em;gap:.45em}
- #wayPlanet .pgFilters label{font-size:.82em}
- #wayPlanet .pgFilters{gap:.25em .55em}
- #wayPlanet .pgFilters select{min-height:2.15em}
- #wayPlanet #pgLevels{top:4.5em}
- #wayPlanet #pgLevels button{padding:.3em .44em}
- #wayPlanet aside:has(#pgExample:not([hidden])) .pgFilters,#wayPlanet aside:has(#pgExample:not([hidden])) .pgDetail{display:none}
- #spHint,#wayPlanet footer{font-size:12px}
-}
-@media(max-height:560px){#waySpace[open],#wayPlanet[open]{overflow:auto;grid-template-rows:auto minmax(27em,1fr) auto}}
-#pgExample small{order:-1}
-@media(max-width:720px){
- #waySpace header{grid-template-columns:auto 1fr auto auto}
- #waySpace header strong{grid-area:1/1}
- #spSystem{grid-area:1/2;justify-self:start}
- #waySpace .spModes{grid-area:1/3/2/5;justify-self:end}
- #waySpace .navQt{grid-area:2/1}
- #spStart{grid-area:2/2}
- #spAuto{grid-area:2/3}
- #spBack{grid-area:2/4}
- #pgExample canvas{width:min(100%,16vh)}
+@media(max-width:600px) and (orientation:landscape){
+ #way>#waySpace[open]>header{flex-wrap:nowrap;gap:.28em}
+ #way>#waySpace .spModes{margin:0 auto 0 .18em}
+ #way>#waySpace button#spAuto{margin-left:0}
 }

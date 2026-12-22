@@ -7,7 +7,7 @@ import zipfile
 
 PACK = 'navigation.xq'
 BUILD_KEY = None
-SCRIPTS = frozenset('nav_plans stations station_core planets relief planet_ui nav_hud space_data space_core nav_voice course space_ui metro walk station3d navigator'.split())
+SCRIPTS = frozenset('nav_plans stations station_core planets relief planet_ui nav_hud space_data space_core nav_voice course space_ui metro chart_lines walk station3d navigator'.split())
 def protected(name):
     return name.startswith('stations/') or name.endswith('.js') and name[:-3] in SCRIPTS
 

@@ -1,97 +1,185 @@
-#sharing,#login{font-size:16px;line-height:1.55;border:1px solid #39716f;color:#f2fffc;border-radius:12px;padding:24px;width:min(94vw,640px);background:linear-gradient(140deg,#102b34,#09171f 80%);box-shadow:0 18px 70px #0009}
-#sharing{max-height:94vh;overflow:auto}
-#sharing::backdrop{background:#01090ddb}
-body.dim{filter:none}body.dim main{filter:brightness(.54)}
-:is(#sharing,#login) button,#interface,#digitsInput{height:44px;font-family:inherit;font-size:16px;padding:0 16px;border-radius:5px;min-width:44px}
-:is(#sharing,#login) button:disabled{cursor:default;color:#8ca4ab;background:#16303a}
-:is(#sharing,#login) .primary{background:var(--ac);color:#06251d;width:100%;border-color:var(--ac)}
-:is(#sharing,#login) p{color:#b3cdd4;margin:14px 0}
-:is(#sharing,#login) small{display:block;color:#95b7bf;font-size:14px}
+/* Pairing and phones. Horizontal and vertical screens share the same reading order. */
+#sharing,#login{font:16px/1.65 var(--ui);border:1px solid #6791c480;color:var(--txt);border-radius:18px;padding:clamp(17px,3vw,32px);width:min(94vw,638px);background:linear-gradient(140deg,#182e50f5,#0c182ff7 80%);box-shadow:0 24px 80px #0009,inset 0 1px 0 #ffffff19}
+#sharing{max-height:94dvh;overflow:auto}
+#sharing::backdrop{background:#020913b3;backdrop-filter:blur(12px)}
+:is(#sharing,#login) button,#interface,#digitsInput{height:44px;font-family:var(--ui);font-size:15px;padding:0 16px;border-radius:8px;min-width:44px}
+:is(#sharing,#login) button:disabled{color:#849ab6;background:#1d304b;border-color:transparent}
+:is(#sharing,#login) .primary:not(:disabled){background:var(--gold);color:#13223a;width:100%;border:0;font-weight:700}
+:is(#sharing,#login) .primary:not(:disabled):hover{background:#ffe0a2}
+:is(#sharing,#login) p{color:var(--cy);margin:16px 0}
+:is(#sharing,#login) small{display:block;color:#aabed8;font-size:14px}
 .pairTitle,#clients>div,.actions,#invite{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .pairTitle{font-size:21px;border-bottom:1px solid var(--line);padding-bottom:14px}
-#dismiss{font-size:24px;background:none;border:none;color:var(--ac)}
-#interface,#digitsInput{background:#08171d;color:#edfffb;border:1px solid #386874;width:100%;margin:6px 0 16px}
-#invite{justify-content:start;flex-wrap:wrap;gap:23px;margin-top:18px}
+#sharing #dismiss{font-size:22px;height:36px;min-width:36px;padding:0;border-color:var(--line)}
+#interface,#digitsInput{background:#0b162a;color:var(--txt);border:1px solid #41628e;width:100%;margin:6px 0 16px;outline-color:var(--gold)}
+#invite{justify-content:start;flex-wrap:wrap;gap:22px;margin-top:18px}
 #invite h3{margin:0;font-size:19px}#invite p{font-size:14px;margin:12px 0 2px}
-#qr{width:min(43vw,232px);aspect-ratio:1;image-rendering:pixelated;border-radius:5px}
-#digits,#digitsInput{font:600 32px/1.4 var(--num);letter-spacing:.15em;color:var(--ac)}
+#qr{width:min(52vw,222px);aspect-ratio:1;image-rendering:pixelated;border-radius:5px;background:white}
+#digits,#digitsInput{font:600 32px/1.4 var(--num);letter-spacing:.15em;color:var(--gold)}
 #address{font:600 17px var(--num);user-select:text}
 #clients{margin:18px 0;color:var(--cy)}
-#clients>div{font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);padding:7px 0}
-#clients button{height:36px;font-size:14px}
+#clients>div{font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap}
+#clients button{height:39px;font-size:14px}
 .actions{margin-bottom:12px}.actions button{flex:1}
-#renew,#share,#retry{border-color:#418c83;color:var(--ac)}
-:is(#renew,#share,#retry):hover{color:#01201a}
-#disable{border-color:#995552;color:#ffaaaa}#disable:hover{background:#4b2228}
+#renew,#retry{border-color:#5187b8;color:#a7d7ff}
+#disable{border-color:#a85366;color:#ffb4bb}#disable:hover{background:#502033}
 #notice:not(:empty),#feedback:not(:empty){color:var(--warm);margin:14px 0}
-#gate{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:12px;background:radial-gradient(ellipse at top,#10353a,#050d13 82%)}
-#login{width:min(100%,390px);min-width:0}
-#login>strong{color:var(--ac);letter-spacing:2px;font-size:14px}
-#login h1{font-size:26px;margin:14px 0 0}
+#gate{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:12px;background:radial-gradient(ellipse at top,#1a4a844d,#050d1c22 82%)}
+#login{width:min(100%,420px);min-width:0}
+#login>strong{color:var(--gold);letter-spacing:2px;font-size:14px}
+#login h1{font-size:27px;margin:14px 0 0}
 #login small,#retry{margin-top:16px}
 #digitsInput{text-align:center;height:58px;padding:0;letter-spacing:.22em;text-indent:.22em}
-#digitsInput:focus{outline:2px solid var(--ac)}
-@media(max-aspect-ratio:11/10){
- :root{font-size:clamp(11px,3.3vw,21px)}
- html,body{display:block;height:auto;min-height:100%;overflow:auto}
- main{height:auto;width:100%;grid-template-rows:auto auto auto auto;gap:5px;padding:.36rem .36rem max(8px,env(safe-area-inset-bottom))}
- header,footer{flex-wrap:wrap;padding:.38rem;gap:.32rem}
- header .mark{font-size:1rem;padding-right:.4rem}
- header button,#views button{height:max(38px,2.5rem);font-size:.95rem;padding:0 .56rem;min-width:0}
- #live{font-size:.88rem;margin:0}
- #views{order:10;flex:1 0 100%;height:auto;gap:.32rem}
- #views button{flex:1 1 auto;font-size:1rem;white-space:nowrap;padding-inline:.13rem}
- .taskView #mission{padding:.65rem;gap:.2rem}
- .taskView #mission .cap{gap:.4rem;min-height:36px}
- .taskView #mission .cap span{font-size:.9rem}
- .taskView #mission #taskBack{padding-inline:.46rem}
- .taskView #mission #taskBack{min-height:36px;font-size:1rem}
- .taskView #mission article{padding:.8rem;margin:.22rem 0}
- .taskView #mission h2{font-size:1.33rem;margin:.3rem 0}
- .taskView.walking #outside{grid-column:1/-1}
- #upper{grid-template-columns:minmax(0,1.27fr) minmax(0,1fr);grid-template-rows:max(64vw,19.5rem) 24rem}
- #craft{grid-template-rows:minmax(0,1fr) 13%}
- .orbit{width:100%;height:auto;aspect-ratio:1}
- .identity{padding:0 .38rem;gap:.28rem}
- #title{font-size:.98rem}#maker{font-size:.74rem}
- .total{font-size:.78rem}.total b{font-size:1rem}
- #reason{font-size:1rem}#hint{font-size:.77rem}
- #mid{grid-template-rows:max(38px,2.55rem) 1fr 5%}
- .arrow{width:25%}.line{padding:0 .38rem}.line>strong{font-size:.9rem}
- #detail,#mission{grid-column:1/-1}
- #alternate{padding:.52rem;gap:.35rem;overflow:auto}
- .cap{font-size:.91rem;gap:.24rem}.cap span,.value small,.evt time{font-size:.75rem}
- .cap button{padding:0 .25rem;min-width:2.7rem}
- .value{padding:.32rem .19rem;gap:.1rem}.value b{font-size:.86rem}
- .kv{flex:none}.tape{height:2.4rem;flex:none}.plot{min-height:3rem}
- .life{gap:.18rem}.life .bar{height:.44rem}.life b{font-size:.98rem}
- .evt{gap:.26rem;font-size:.8rem}
- #outside{padding:.45rem;gap:.1rem}.envBlock{padding:0}.envBlock svg{width:1.7rem;height:1.7rem}
- #lower{grid-template-columns:1.7fr .65fr 1.15fr;grid-template-rows:5.3rem 5rem}
- #toggles>div{padding:0 .31rem;gap:.12rem}#toggles svg{display:none}
- #mode strong{font-size:1.18rem}
- .duo>.row{font-size:.92rem;padding:0 .38rem}
- .location{grid-column:2/4}
- .walking #lower{grid-template-columns:1fr;grid-template-rows:4rem 5rem}
- .walking .location{grid-column:1}
- #portable .value{padding-left:.42rem}
- #ann{flex:1 0 100%;height:38px;font-size:1rem;text-align:center}
- .stat{min-width:0;flex:1;font-size:.78rem}.stat b{font-size:.91rem}
+#digitsInput:focus{outline:2px solid var(--gold)}
+@media(min-width:2100px) and (min-aspect-ratio:2/1){#console{max-width:238vh}#upper{grid-template-columns:27fr 40fr 33fr}}
+@media(max-width:1240px){
+ #bridgeBar button{font-size:.91rem;padding-inline:.65vw;gap:.37rem}
+ .mark{font-size:1.2rem;padding-right:.8rem}
+ #bridgeBar #takeDeck{margin-right:0}
+ #bridgeActions{padding-left:.4rem}
+ #views{gap:0}#mid{padding-inline:.8rem}#detail{padding:.78rem .88rem .58rem}
+ #toggles>div{padding-inline:.67rem}.duo{padding-inline:.68rem}
 }
-@media(min-aspect-ratio:11/10) and (max-aspect-ratio:3/2) and (orientation:landscape){
- html[data-lan] main{height:100vh;height:100dvh;width:100vw}
- html[data-lan] .orbit{height:auto;width:100%;aspect-ratio:1;max-height:100%}
- html[data-lan] header button{font-size:1rem}
- html[data-lan] .line,html[data-lan] .row{font-size:1.08rem}
+@media(max-width:1140px){
+ #views button[data-symbol]::before{display:none}
+ #bridgeBar #views button{font-size:.95rem;padding-inline:.91vw}
+ #live{max-width:13em;white-space:normal}
+ #bridgeStatus{gap:.9rem}
+ .stat+.stat{padding-left:.88rem}
 }
-@media(min-aspect-ratio:11/10) and (max-height:550px) and (orientation:landscape){
- main{width:100vw;height:100vh;height:100dvh;grid-template-rows:10% 64.6% 17% 7%}
- header button,#views button{height:96%;font-size:1.18rem;min-width:5rem}
- #views button{min-width:3.8rem;padding-inline:.42rem}
- .taskView #mission{padding:.54rem .72rem;gap:.1rem}
- .taskView #mission .cap{min-height:30px}
- .taskView #mission article{margin:.27rem 0;padding:.56rem .78rem}
- .taskView #mission h2{margin:.2rem 0 .4rem}
- #live,.line,.stat b,#ann{font-size:1.03rem}
- #mid{grid-template-rows:14% 81% 5%}.slide button{font-size:1.27rem}.arrow{width:25%}
+@media(min-width:871px) and (max-height:630px){
+ :root{font-size:13px;--space:7px;--gutter:10px;--radius:10px}
+ #console{grid-template-rows:46px minmax(0,1fr) 75px 32px}
+ #console:is(.inDeck,.operating){grid-template-rows:46px minmax(0,1fr) 32px}
+ .craftHead{padding:.55rem 1rem 0}#title{font-size:1.15rem}
+ .orbit{width:min(100cqw,100cqh - 3.65rem)}
+ .slide,#pages{padding-block:.5rem}#detail{padding:.6rem .85rem}
+ #meters{margin-top:.22rem}.meter{gap:.17rem}
+ #alternate{padding:.76rem;gap:.65rem}
+ #speed{font-size:2rem}.value{padding:.37rem;gap:.22rem}
+ #outside,#mission,.taskView #mission{padding:.76rem;gap:.36rem}
+ #tabs #pages .ico{width:1rem}
+}
+@media(max-width:870px),(max-aspect-ratio:11/10),(max-height:485px){
+ :root{font-size:clamp(14px,1.7vw,18px);--space:10px;--gutter:12px;--radius:12px}
+ html,body{display:block;height:auto;min-height:100%;overflow:visible}
+ body{overflow-x:hidden}html{overflow-x:clip}
+ #console{height:auto;min-height:100dvh;grid-template-rows:auto auto auto auto;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+ #console:is(.inDeck,.operating){height:100dvh;min-height:465px;grid-template-rows:auto minmax(0,1fr) auto}
+ #bridgeBar{flex-wrap:wrap;column-gap:.82rem;row-gap:0;padding-top:.45rem}
+ #bridgeBar .mark{font-size:1.16rem;padding:0;border:0;gap:.25rem}
+ .mark svg{height:1.8rem;width:1.8rem}
+ #bridgeActions{margin-left:auto;gap:.24rem;border:0;padding:0}
+ #bridgeActions button,#bridgeActions :is(#share,#dim,#full){height:2.64rem;min-width:2.5rem}
+ #bridgeBar #views{order:5;flex:1 0 100%;height:45px}
+ #bridgeBar #views button{height:100%;flex:auto;padding-inline:.55rem;min-width:max-content;font-size:.94rem}
+ #bridgeBar #views button::before{display:none}
+ #bridgeBar #live{font-size:.77rem;max-width:17em}
+ #upper{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:clamp(320px,60vw,490px) clamp(388px,50vw,470px)}
+ #craft{grid-column:1/-1;grid-row:1}
+ #mid{grid-column:1;grid-row:2}#detail{grid-column:2;grid-row:2}
+ #speed{font-size:2.2rem}
+ .walking #upper{grid-template-rows:23rem 26rem}
+ .walking #outside{grid-row:2;grid-column:1}
+ .walking #mission{grid-row:2;grid-column:2}
+ .taskView #upper{grid-template-rows:30rem 24rem}
+ .taskView #mission,.taskView.walking #mission{grid-column:1/-1;grid-row:1}
+ .taskView #detail,.taskView.walking #outside{grid-column:1/-1;grid-row:2}
+ .taskView:not(.walking) #upper{grid-template-rows:30rem 26rem}
+ .taskView #mission h2{font-size:1.4rem}
+ #alternate{gap:.6rem;padding:1rem}
+ .value{padding:.5rem;gap:.3rem}
+ .tape{height:2.85rem}
+ #lower{grid-template-columns:1.35fr 1fr;grid-template-rows:6.15rem 5.65rem}
+ .walking #lower{grid-template-columns:1fr;grid-template-rows:5rem 5.4rem}
+ #bridgeStatus{flex-wrap:wrap;padding:.48rem .66rem;gap:.4rem;justify-content:space-between}
+ #bridgeStatus .stat{flex-direction:column;gap:.12rem;flex:auto}
+ #ann{flex:1 1 100%;height:1.88rem}
+ .stat+.stat{padding-left:.46rem}
+ #console:is(.inDeck,.operating) #bridgeStatus{min-height:34px;padding:2px .7rem}
+ #console:is(.inDeck,.operating) .stat{display:none}
+}
+@media(max-width:620px){
+ :root{--space:8px;--gutter:8px}
+ #bridgeBar{column-gap:.45rem}#bridgeBar .mark{font-size:1.08rem}
+ #bridgeBar #live{max-width:7.4em;line-height:1.25;font-size:.73rem;gap:.38rem}
+ #bridgeActions button{padding-inline:.4rem;font-size:.78rem}
+ #bridgeActions :is(#share,#dim,#full){min-width:2.14rem}
+ #bridgeBar:has(#scene:not([hidden])) #live{display:none}
+ #bridgeBar:has(#scene:not([hidden])) #scene{color:var(--gold)}
+ #bridgeBar #views{height:42px}
+ #bridgeBar #views button{padding-inline:.36rem;font-size:clamp(12px,3.2vw,14px)}
+ #bridgeBar #views button[aria-pressed=true]{font-weight:700}
+ #upper{display:flex;flex-direction:column}
+ #craft{height:clamp(340px,106vw,460px);flex:none}
+ #detail{height:26rem;order:2;padding:1rem}
+ #mid{height:26rem;order:3;padding-inline:1rem}
+ .craftHead{padding:.85rem .95rem .08rem}
+ #pages button{height:2.75rem}
+ #outside{height:22rem;order:2}
+ #mission,.taskView #mission{height:30rem;padding:.96rem;order:0;gap:.65rem}
+ #lower{grid-template-columns:1.57fr 1fr;grid-template-rows:5.7rem 5.35rem}
+ #toggles>div{font-size:.8rem;padding-inline:.43rem;gap:.24rem}
+ #toggles b{font-size:.8rem}
+ #toggles svg{display:none}
+ #alerts>div{font-size:.75rem}
+ .duo>.row{font-size:.8rem;gap:.22rem}
+ .duo b,.location b{font-size:.81rem}
+ .duo{padding-inline:.46rem}
+ .duo .row svg{display:none}
+ #lower .location{grid-column:1;grid-row:2}
+ .value b{font-size:1.02rem}
+ #portable .value{padding:.48rem}
+ .stat{font-size:.68rem}.stat b{font-size:.76rem}
+ #bridgeStatus .stat+.stat{padding-left:.25rem}
+ .orbit .total{font-size:.7rem}.orbit .total b{font-size:.88rem}
+ #digitsInput{font-size:25px}
+}
+@media(max-width:359px){
+ #bridgeBar .mark span{display:none}
+ #bridgeBar #live{max-width:6em}
+ #bridgeBar #views{gap:0}
+ #bridgeBar #views button{padding-inline:.12rem}
+ #bridgeBar #views #takeDeck{margin-right:0}
+ #bridgeBar #views #takeDeck+button{margin-left:0}
+ #bridgeStatus{padding:.25rem;gap:.18rem}
+ #portable .value b,.stat b{font-size:.7rem}
+}
+@media(orientation:landscape) and (max-height:485px){
+ :root{font-size:13px;--space:6px;--gutter:7px}
+ #bridgeBar{padding-block:0;gap:.2rem;min-height:41px}
+ #bridgeBar .mark span,#bridgeBar #live{display:none}
+ #bridgeBar #views{order:initial;flex:1;min-width:0;height:41px}
+ #bridgeBar #views button{font-size:.91rem;padding-inline:.44rem}
+ #bridgeActions button{height:2.5rem}
+ #console:is(.inDeck,.operating){min-height:320px}
+ #upper{display:grid;grid-template-columns:30fr 39fr 31fr;grid-template-rows:clamp(322px,78vh,406px)}
+ #craft{grid-column:2;grid-row:1;height:auto}
+ #mid,#outside{grid-column:1;grid-row:1;height:auto}
+ #detail{grid-column:3;grid-row:1;height:auto;padding:.6rem}
+ #detail .mini{font-size:.68rem}#detail .mini b{font-size:.82rem}
+ #title,#mode strong{font-size:1.02rem}
+ .craftHead{padding:.42rem .66rem .1rem}
+ #meters{margin-top:.1rem}.meter{gap:.1rem}
+ #speed{font-size:1.9rem}
+ .slide,#pages{padding-block:.36rem}
+ .slide button{height:2rem}
+ #lower{grid-template-columns:32fr 18fr 21fr 29fr;grid-template-rows:5.32rem}
+ .walking #upper,.taskView #upper,.taskView:not(.walking) #upper{grid-template-columns:1.5fr 1fr;grid-template-rows:26rem}
+ .taskView #mission,.taskView.walking #mission{height:auto;grid-column:1;grid-row:1}
+ .taskView #detail,.taskView.walking #outside{grid-column:2;grid-row:1}
+ .walking:not(.taskView) #upper{grid-template-columns:1fr 1.2fr 1fr}
+ .walking:not(.taskView) #mission{grid-column:3;grid-row:1}
+ .walking:not(.taskView) #outside{grid-column:1;grid-row:1}
+ .walking #lower{grid-template-columns:3fr 2fr;grid-template-rows:5.32rem}
+ #lower .location{grid-column:auto;grid-row:auto}
+ #ann{flex:1 1 20%}#bridgeStatus .stat{flex:none;flex-direction:row;gap:.34rem}
+ #console:is(.inDeck,.operating) #bridgeStatus .stat{display:none}
+}
+
+/* Keep the underlying mobile instrument at its scroll position while any chart is modal. */
+html:has(#way[open]),body:has(#way[open]){overflow:hidden;height:100dvh;overscroll-behavior:none}
+
+@media(max-width:905px) and (orientation:portrait){
+ body:has(#way[open]) #console{max-height:100dvh;overflow:clip}
 }

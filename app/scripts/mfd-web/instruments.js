@@ -33,23 +33,43 @@ function setScene(n){
  pane=n===3?'crew':'hull';tab=0;previousContext=null;
 }
 function initInstruments(){
- // Certain touch displays send a valid pointer release without a click after swiping.
- const touches=new Map();
+ // Prefer the browser's trusted activation for window and permission controls.
+ // A few touch drivers omit click. Only those taps get a deferred fallback.
+ let touch=null,pending=null,compat=null;
+ function cancelPending(){
+  if(pending)clearTimeout(pending.timer);
+  pending=touch=null
+ }
  document.addEventListener('pointerdown',e=>{
+  cancelPending();compat=null;
   const target=e.target.closest('button');
-  if(target&&e.pointerType==='touch'&&e.isPrimary)touches.set(e.pointerId,{target,x:e.clientX,y:e.clientY});
+  if(target&&e.pointerType==='touch'&&e.isPrimary&&!target.disabled)
+   touch={id:e.pointerId,target,x:e.clientX,y:e.clientY}
  },true);
- document.addEventListener('pointercancel',e=>touches.delete(e.pointerId),true);
+ document.addEventListener('pointercancel',cancelPending,true);
+ window.addEventListener('blur',cancelPending);
  document.addEventListener('pointerup',e=>{
-  const tap=touches.get(e.pointerId);touches.delete(e.pointerId);
-  if(tap&&Math.hypot(tap.x-e.clientX,tap.y-e.clientY)<18&&tap.target===document.elementFromPoint(e.clientX,e.clientY)?.closest('button')){
-    tap.target.click();
-  }
+  const tap=touch;touch=null;
+  if(!tap||tap.id!==e.pointerId||e.defaultPrevented||Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>=18||
+     tap.target!==document.elementFromPoint(e.clientX,e.clientY)?.closest('button'))return;
+  pending=tap;
+  tap.timer=setTimeout(()=>{
+   if(pending!==tap)return;
+   pending=null;
+   if(document.hidden||!tap.target.isConnected||tap.target.disabled||
+    tap.target!==document.elementFromPoint(e.clientX,e.clientY)?.closest('button'))return;
+   compat={x:e.clientX,y:e.clientY,until:performance.now()+420};
+   tap.target.click()
+  },135)
  },true);
- document.addEventListener('click',e=>{
-  if(e.isTrusted&&e.target.closest('button')&&(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents)){
-    e.preventDefault();e.stopImmediatePropagation();
+ for(const type of ['mousedown','mouseup','click'])document.addEventListener(type,e=>{
+  if(!e.isTrusted)return;
+  if(compat&&performance.now()<compat.until&&(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents)&&
+     Math.hypot(e.clientX-compat.x,e.clientY-compat.y)<18){
+   e.preventDefault();e.stopImmediatePropagation();if(type==='click')compat=null;
+   return
   }
+  if(type==='click'&&pending&&e.target.closest('button')===pending.target)cancelPending()
  },true);
  baseDemo={...sample,art:document.documentElement.dataset.gladius||'fighter.svg',game:3,fps:76.2,loss:0,frameMs:13.1,gpu:10.2,peak:5.4,thrust:.63,density:.87,engaged:false,critical:false,door:2,lock:2,landed:false,lights:true,assists:[true,true,true,false,true,true],spooled:true,
   crew:{task:{title:'补给运输',description:'把剩余两箱补给送到空间站货运中心。',done:2,total:4},vitals:[.97,.98,.72,.65],temp:36.7,heart:78,pressure:1.01,gravity:1,outside:21.2,air:true,radiation:0,movement:3,role:1}};
@@ -127,7 +147,7 @@ function logWarnings(d,context){
  const list=hot.filter(([name])=>name!=='受击').map(([name,level])=>name+(alarms.some(a=>a[0]===name)?'警报':name.includes('储备')||name==='武器配置不符'?'':level===2?' · 严重':' · 轻微'));
  const state=hot.length?(hot[0][1]===2?'bad':'warn'):'';
  let badge=document.querySelector('[data-pane="log"]');badge.className=state;
- badge.textContent='告警'+(hot.length?' '+hot.length:'');
+ const alertText='告警'+(hot.length?' '+hot.length:'');if(badge.textContent!==alertText)badge.textContent=alertText;
  return {list,state,hit:issues.has('受击')};
 }
 function instruments(d,msg){
@@ -177,16 +197,16 @@ const mutedTone='#90aab5';
 function heartBand(bpm){
  if(!good(bpm)||bpm<0||bpm>400)return {tone:mutedTone,label:''};
  const n=Math.round(bpm);
- if(!n)return {tone:'#ff5764',label:'零值'};
+ if(!n)return {tone:'#ff5c69',label:'零值'};
  if(n<=60)return {tone:'#61baff',label:'舒缓'};
- if(n<100)return {tone:'#64f1ca',label:'平稳'};
- if(n<130)return {tone:'#ffde5d',label:'加快'};
+ if(n<100)return {tone:'#79c8ff',label:'平稳'};
+ if(n<130)return {tone:'#ffca5c',label:'加快'};
  if(n<160)return {tone:'#ffa349',label:'高频'};
- return {tone:'#ff5764',label:'极高'}
+ return {tone:'#ff5c69',label:'极高'}
 }
 function countTone(n,low,warn){
  if(!good(n)||n<0)return mutedTone;
- return n<=low?'#ff5764':n<=warn?'#ffde5d':'#64f1ca'
+ return n<=low?'#ff5c69':n<=warn?'#ffca5c':'#79c8ff'
 }
 // A live S10 Destroyer can fire with ready_to_fire unset. Report only
 // the power signal; neither charge level nor cooldown is in WeaponState.
@@ -211,7 +231,7 @@ function readyTone(weapons){
  return vitalColor(weapons?.length?weapons.filter(w=>w.ready).length/weapons.length:null)
 }
 function percentTone(n){return vitalColor(good(n)?n/100:null)}
-const reserveStops=[[0,255,64,83],[.30,255,87,87],[.50,255,163,73],[.80,255,222,93],[.90,100,241,202],[1,100,241,202]];
+const reserveStops=[[0,255,75,92],[.24,255,92,105],[.38,255,175,83],[.55,255,202,92],[.62,94,179,249],[.95,121,201,255],[1,158,219,255]];
 function reserveRGB(value){
  if(!good(value))return [144,170,181];
  const v=clip(value),i=reserveStops.findIndex(p=>p[0]>=v);
@@ -248,7 +268,7 @@ function flight(d){
  return caption('航向',fix(h,0,'°'))+'<div class="tape">'+tape+'</div>'+
  '<div class="kv flightkv">'+cell('垂直速度',fix(d.vs,1,' m/s'))+cell('雷达离地',fix(d.radar,0,' m'))+cell('海拔',fix(d.alt,0,' m'))+cell('峰值过载',fix(d.peak,1,' G'))+cell('加力输出',pct(d.thrust))+cell('大气密度',fix(d.density,2,' kg/m³'))+'</div>'+
  caption('航速 · 最近 30 秒',fix(d.speed,0,' m/s'))+
- '<div class="plot"><span>'+top+'</span><svg viewBox="0 0 600 150" preserveAspectRatio="none"><path d="M0 45H600M0 95H600M0 145H600M150 0V150M300 0V150M450 0V150" stroke="#305460" stroke-dasharray="5 7" fill="none"/><polyline points="'+pts+'" stroke="#68f4ce" stroke-width="3" fill="none"/></svg></div>'
+ '<div class="plot"><span>'+top+'</span><svg viewBox="0 0 600 150" preserveAspectRatio="none"><path d="M0 45H600M0 95H600M0 145H600M150 0V150M300 0V150M450 0V150" stroke="#2c486e" stroke-dasharray="5 7" fill="none"/><polyline points="'+pts+'" stroke="#59b5ff" stroke-width="3" fill="none"/></svg></div>'
 }
 function report(d){
  const lines=events.map(e=>'<div class="evt"><time>'+e.stamp+'</time><span>'+esc(e.label)+'</span><b class="'+['','warn','bad'][e.severity]+'">'+['解除','提示','严重'][e.severity]+'</b></div>').join('');
@@ -309,7 +329,7 @@ function missionCard(d,expanded){
  return '<div class="cap"><strong>追踪任务</strong><span>'+(t?.total?'已完成目标 ':'')+esc(progress)+'</span>'+back+'</div>'+journalNav(j)+
   '<article><h2>'+esc(shownTitle)+'</h2><small>当前目标</small><p>'+esc(shownGoal)+'</p>'+extra+
   (note?'<div class="missionNote">'+ico('alert')+'<span>'+esc(note)+'</span></div>':'')+'</article>'+
-  asGauge('目标完成率',t?.total?t.done/t.total:null,'#60ebc5')
+  asGauge('目标完成率',t?.total?t.done/t.total:null,'#59b5ff')
 }
 function walkPanel(d){
  const expanded=pane==='task';
@@ -336,7 +356,8 @@ function walkPanel(d){
 function drawAlternate(d){
  walkPanel(d);
  drawOps(d);
- document.querySelectorAll('[data-pane]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.pane===pane)));
+ document.querySelectorAll('[data-pane]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.pane===pane&&!$('console').classList.contains('inDeck'))));
+ if($('console').dataset.focusView!==pane)$('console').dataset.focusView=pane;
  const el=$('alternate');el.hidden=pane==='hull'||pane==='task';
  if(el.hidden){lastGraphic='';return}
  const html=pane==='log'?report(d):pane==='flight'?flight(d):person(d);

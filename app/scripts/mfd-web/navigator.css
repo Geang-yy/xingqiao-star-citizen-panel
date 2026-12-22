@@ -1,143 +1,231 @@
-#views{min-width:0;overflow-x:auto;scrollbar-width:none}
-#views button{white-space:nowrap;flex-shrink:0}
-#way{position:fixed;inset:0;margin:auto;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;padding:0;background:#061016;color:#eafffa;font:clamp(14px,1.22vw,22px) "Microsoft YaHei UI",sans-serif}
-#way[open]{display:grid;grid-template-rows:auto 1fr}
-#way button,#way select{background:#102831;color:var(--cy);border:1px solid #32606b;min-height:2.52em;height:auto;padding:.42em .72em;font:inherit;font-weight:600;border-radius:5px;cursor:pointer;min-width:0}
-#way button:hover,#way button:focus-visible,#way button.chosen{color:var(--ac);background:#123b3b;border-color:var(--ac)}
-#way [hidden]{display:none}
-.wayBar,.waySection,.wayPanel label,.wayScale{display:flex;align-items:center;gap:.55em}
-.wayBar{background:#0d1c23;padding:.65em 1em;border-bottom:1px solid #23444f}
-.wayBar b{font-size:1.35em;color:var(--ac)}
-.wayBar span{color:var(--warm);margin-right:1em}
-#wayClose{margin-left:auto}
-#way select{appearance:none;padding-right:1.7em;background:linear-gradient(45deg,transparent 50%,#72ead7 50%) calc(100% - 13px) center/5px 5px no-repeat,linear-gradient(135deg,#72ead7 50%,transparent 50%) calc(100% - 8px) center/5px 5px no-repeat,#102831}
-#way select option{background:#102831;color:#d1f6ff}
-.wayBody{display:grid;grid-template-columns:1fr clamp(315px,27vw,510px);gap:1px;min-height:0}
-.wayMap{position:relative;min-height:0;min-width:0;overflow:hidden;background:radial-gradient(ellipse at center,#0c2530,#050f16)}
-#wayCanvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
-.wayScale,#waySource{position:absolute;bottom:1em}
-.wayScale{right:1em;gap:.25em}
-#waySource{left:1em;pointer-events:none;color:var(--ac);background:#0a1c24e8;padding:.6em;border-left:3px solid}
-#wayPlaces button:disabled{cursor:default;opacity:1}
-.wayPanel{background:#0e2029;border-left:1px solid #24434f;padding:1em;overflow:auto;scrollbar-width:thin}
-#wayStart,#wayHint,#wayConfirm{width:100%}
-#way #wayConfirm{background:#ffbf72;color:#211a0b;font-weight:700;white-space:normal;line-height:1.45;margin-bottom:.5em}
-#way #wayStart{color:#052123;background:var(--ac);font-weight:700;font-size:1.1em}
-#way #wayStart.running{color:#ffcb89;border-color:#d49241;background:#392b1b}
-#way #wayHint{color:var(--warm)}
-#wayMsg,#wayDist,#wayTip{color:#a5c9d5;line-height:1.62;margin:.7em 0;font-size:.94em}
-#wayDist{color:var(--warm)}
-.waySection{justify-content:space-between;border-top:1px solid #29505a;margin:.8em 0;padding-top:.7em;color:var(--ac)}
-#wayPlaces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.36em}
-#wayPlaces button{font-size:.92em;padding:.48em;text-align:left}
-#wayPlaces strong{color:var(--ac);margin-right:.45em}
-#wayGoal{flex:1}
-@media(max-width:760px),(max-aspect-ratio:1/1){
- .wayBar{flex-wrap:wrap;padding:.45em;gap:.35em}
- .wayBar span{display:none}
- .wayBar b{font-size:1.1em}
- .wayBar select{order:2;flex:1 1 42%}
- .wayBody{grid-template-columns:100%;grid-template-rows:55% 45%}
- .wayPanel{padding:.6em}
- .wayScale,#waySource{font-size:.82em;bottom:.4em}
- .wayScale{right:.4em}
- #waySource{left:.4em}
+/* Shared chart surface.  All maps use the same viewport gutter and interaction colours. */
+#way,#rail,#waySpace,#wayPlanet{
+ --gap:clamp(6px,.76vw,17px);--side:clamp(314px,27vw,552px);
+ --deep:#060d1b;--paper:linear-gradient(137deg,#152b49db,#0b172cec 78%);--stroke:#84add83d;
+ --chart:radial-gradient(ellipse at 51% 48%,#142a48c9,transparent 72%),#060e1ee0;
+ position:fixed;inset:0;margin:auto;padding:var(--gap);width:100vw;height:100dvh;max-width:none;max-height:none;
+ border:0;overflow:hidden;color:var(--txt);font:clamp(14px,min(1.12vw,2.06vh),26px)/1.44 var(--ui);font-variant-numeric:tabular-nums;
+ background:radial-gradient(ellipse at 16% 12%,#18437738,transparent 55%),linear-gradient(105deg,#060e1dea,#071326cd);
 }
-@media(max-height:520px) and (orientation:landscape){
- .wayBody{grid-template-columns:1fr 260px;grid-template-rows:100%}
- .wayBar select{order:0;flex:0 1 auto}
+#way::backdrop,#rail::backdrop,#waySpace::backdrop,#wayPlanet::backdrop{background:#040a15b8;backdrop-filter:blur(14px)}
+#way[open],#rail[open],#waySpace[open],#wayPlanet[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:var(--gap)}
+#way .wayBar,#way>dialog:not(#wayAtlas)>header{position:static;display:flex;align-items:center;gap:.58em;height:auto;min-width:0;padding:.1em .28em .66em;border:0;border-bottom:1px solid var(--stroke);background:transparent}
+#way .wayBar .chartMark{padding-right:.9em;font-size:1.22em}
+#way .chartMark svg{width:1.8em;height:1.8em}
+#way .wayBar :is(nav,.wayPair),.wayScale,.waySection,.wayMap :is(.wayModes,#waySurvey,#wayTools){display:flex;align-items:center;gap:.28em;min-width:0}
+#way .wayBar nav{flex-shrink:0}
+#way .wayBar .wayPair{flex:1;max-width:46em;gap:.5em;margin:0 auto 0 .55em}
+#way :is(button,select,input),#omSurvey :is(button,input,select),#course :is(button,select,input){
+ background:#182b47b0;color:#d3e4fc;border:1px solid #83acd63d;min-height:2.62em;height:auto;padding:.42em .78em;
+ font:600 .96em/1.42 var(--ui);border-radius:8px;min-width:0;cursor:pointer;transition:background-color .16s,color .16s,border-color .16s
 }
-
-#wayFace,#wayFov{flex:1}
-#wayFaceBox,#wayShopBox,#wayFovBox{margin:.6em 0}
-#wayShop{accent-color:#64ffdb;width:1.25em;height:1.25em}
-#wayMode[aria-pressed=true]{background:#164445;color:var(--ac);border-color:var(--ac)}
-@media(max-width:680px){#waySource{bottom:auto;top:.55em;left:auto;right:.5em;font-size:.82em}.wayScale{bottom:.5em}}
-
-#wayData{font-variant-numeric:tabular-nums;padding:.65em .8em;background:#0c1b22;border-left:3px solid var(--ac);margin-top:.6em;line-height:1.65;font-size:.89em}
-#wayXYZ,#wayValues{white-space:pre-wrap;overflow-wrap:anywhere}
-#wayXYZ{color:var(--ac);font-weight:600}
-#wayData summary{color:var(--cy);cursor:pointer}
-#wayValues{color:#bcdce6;font-size:.92em}
-
-#way #wayAuto[aria-pressed=true]{color:var(--ac);background:#133a3c;border-color:#56dabc}
-#wayLeg:not(:empty){padding:.52em .7em;font-size:.92em;color:#ffd188;background:#272928;border-left:3px solid #ffba57}
-#wayArea,#wayDeck,#wayGoal{min-width:0;max-width:100%;text-overflow:ellipsis}
-#wayGoal optgroup{color:var(--ac);background:#0b202b}
-@media(max-width:1040px){.wayBar span{display:none}.wayBar{flex-wrap:wrap}}
-@media(max-width:520px){.wayBar{font-size:.88em;gap:.25em}.wayBar b{font-size:1em}#way #wayAuto,#way #wayClose{padding:.34em .43em}#way .wayBar select{flex:1 1 43%;max-width:49%}}
-
-#wayMapNote{color:#afcfdf;font-size:.87em;line-height:1.45;padding:.45em .65em;background:#112c38;border-left:3px solid #42c4ba}
-#way .wayBar #wayArea{max-width:min(31vw,21em)}
-#way .wayBar #wayDeck{max-width:min(26vw,17em)}
-@media(max-width:720px){#way .wayBar #wayArea,#way .wayBar #wayDeck{max-width:49%}}
-@media(max-width:720px) and (orientation:portrait){
- #way .wayBar{display:grid;grid-template-columns:1fr auto auto}
- #way .wayBar #wayFind{grid-area:1/1/2/2}
- #way .wayBar #wayClose{grid-area:1/3/2/4}
- #way .wayBar #wayAuto{grid-area:1/2/2/3}
- #way .wayBar #wayArea,#way .wayBar #wayDeck{grid-area:2/1/3/4;width:49.5%;max-width:49.5%;padding-inline:.5em}
- #way .wayBar #wayDeck{justify-self:end}
+#way :is(input,select),#course :is(input,select),#omSurvey :is(input,select){font-weight:500;width:100%;text-overflow:ellipsis;background-color:#061329b0;color:var(--txt)}
+#way input,#course input,#omSurvey input{cursor:text}
+#way input::placeholder,#course input::placeholder,#omSurvey input::placeholder{opacity:1;color:#92a8c6}
+#way select,#course select,#omSurvey select{
+ appearance:none;padding-right:1.85em;background-image:linear-gradient(45deg,transparent 50%,#95bce5 52%),linear-gradient(135deg,#95bce5 50%,transparent 52%);
+ background-size:5px 5px;background-repeat:no-repeat;background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%}
+#way :is(optgroup,option),#course :is(optgroup,option),#omSurvey option{background:#0b1930;color:#d1e4fb}
+#way :is(button,select,input):is(:hover,:focus-visible):enabled,#course :is(button,select,input):is(:hover,:focus-visible):enabled,#omSurvey :is(button,select,input):hover{background-color:#223f66;color:white;border-color:#78b9f2a1}
+#way :is(button,select,input):disabled,#course :is(button,select,input):disabled{opacity:.56;cursor:default}
+#way button:is(.chosen,[aria-pressed=true]),#way button[aria-pressed=true]:hover{background-color:#1a416a;color:#b4e0ff;border-color:#57baffab}
+#way .wayBar nav button{color:#b8d1f2;background:transparent;border-color:transparent}
+#way .wayBar nav button:first-child{color:#ffd37b;background:#ffca5c13;border-color:#ffca5c66}
+#way .wayBar button,#rail header button,#waySpace header button,#wayPlanet header button{white-space:nowrap;flex-shrink:0}
+#way #wayClose,#way :is(#spBack,#pgBack,#railBack){background-color:#192b44;border-color:#87add540;color:var(--txt)}
+#way #wayClose:before,#way :is(#spBack,#pgBack,#railBack):before{content:"‹";font-family:Arial,sans-serif;font-size:1.3em;line-height:.6;margin-right:.4em;vertical-align:-.02em;color:var(--ac)}
+#way :is(#wayAuto,#spAuto,#pgLocate,#railLive)[aria-pressed=true]:before{content:"";width:.45em;height:.45em;border-radius:50%;background:var(--ac);display:inline-block;margin-right:.53em;vertical-align:.14em;box-shadow:0 0 7px #59b5ffae}
+.wayBody,.spBody,.pgView,.railMain{display:grid;grid-template-columns:minmax(0,1fr) var(--side);gap:var(--gap);min-height:0;min-width:0}
+.wayMap,#spMap,#pgMap,.railMap,.wayPanel,.railPlan,.spBody>aside,.pgView>aside{
+ position:relative;min-height:0;min-width:0;overflow:hidden;border:1px solid var(--stroke);
+ border-radius:var(--radius);background:var(--chart);box-shadow:var(--inner)
 }
+#wayCanvas,#spCanvas,#pgCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#wayCanvas.moving,#spCanvas:active,#pgCanvas:active{cursor:grabbing!important}
+.wayMap .wayModes,.wayScale,#waySource,#waySteps,#wayData,.spActions,.pgZoom,#pgTools,#pgLevels{
+ display:flex;align-items:center;gap:.24em;position:absolute;bottom:.9em;right:.9em;font-size:.9em;line-height:1.48;
+ padding:.27em;background:#09182bd6;border:1px solid #91bcf138;border-radius:10px;box-shadow:0 4px 14px #0002;backdrop-filter:blur(15px)
+}
+#way :is(.wayModes,.wayScale,.spActions,.pgZoom,#pgTools,#pgLevels) button{background-color:transparent;color:#d4e6ff;border-color:transparent;min-height:2.35em;padding:.3em .65em;font-size:1em;border-radius:6px;white-space:nowrap}
+#way :is(.wayModes,.wayScale,.spActions,.pgZoom,#pgTools,#pgLevels) button[aria-pressed=true]{color:var(--gold);background-color:#ffd3671f;border-color:#ffca5c52}
+#way :is(.wayModes,.wayScale,.spActions,.pgZoom,#pgTools,#pgLevels) button:hover{color:white;background-color:#23416a}
+.wayMap .wayModes{bottom:auto;left:.9em;right:auto;top:.88em}
+#waySurvey:before{content:"";height:1.35em;width:1px;background:var(--stroke);margin:0 .19em}
+#way :is(#wayMinus,#wayPlus,#spIn,#spOut,#pgLess,#pgMore){min-width:2.35em;padding:.3em .42em}
+#waySource{right:auto;left:1em;color:#bcddff;font-size:.86em;padding:.58em .85em;max-width:42%;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#waySource:before{content:"";display:inline-block;background:currentColor;width:.5em;height:.5em;border-radius:50%;vertical-align:.15em;margin-right:.5em}
+#waySource:empty,.wayPanel :is(#wayLeg,#wayMsg,#wayDist):empty{display:none}
+#wayData{bottom:auto;top:.88em;max-width:46%;font-size:.86em;display:block;max-height:65%;overflow:auto;z-index:2}
+#wayData summary,#wayTune summary,.qtDock summary{cursor:pointer;font-weight:500;color:#b2c9e8}
+#wayData summary{display:flex;align-items:center;gap:.8em;padding:.35em .62em}
+#wayData summary:after{content:'⌄';color:var(--ac)}
+#wayData[open] summary:after{content:'⌃'}
+#wayXYZ,#wayValues{overflow-wrap:anywhere;white-space:pre-line;color:#bbdfff;text-align:right}
+#wayValues{padding:.65em .85em;border-top:1px solid var(--line);text-align:left;color:var(--cy);line-height:1.7;user-select:text}
+#waySteps{left:50%;right:auto;transform:translateX(-50%);bottom:5em;max-width:86%;width:max-content;text-align:center;display:block;font-size:.98em;font-weight:600;pointer-events:none;color:#ffdb95;background-color:#1a2130ed;border-color:#ffca5c78;padding:.61em 1em}
+#waySteps.turning{color:#eaf6ff;border-color:#6bbfff9e;background-color:#10385cec}
+#way .wayPanel,.railPlan,.spBody>aside,.pgView>aside{overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:.84em;background:var(--paper);backdrop-filter:blur(20px);padding:1em}
+.wayPanel>*,.spBody>aside>*,.pgView>aside>*,.railPlan>*{flex:none;min-width:0;margin:0}
+.wayPanel label{display:flex;gap:.6em;align-items:center;color:var(--soft);font-size:.96em}
+.wayDest select,#wayFace{flex:1}
+#way .wayDest select{border-color:#609fd985;font-weight:600}
+#wayLeg{padding:.5em .8em;border-left:3px solid var(--gold);background:#ffcb570e;color:#ffdd9b;border-radius:0 7px 7px 0}
+#wayDist{font-weight:600;color:var(--gold);font-variant-numeric:tabular-nums}
+#wayMsg,#wayMapNote,#wayNearby{font-size:.9em;line-height:1.62;color:#b4cae7}
+#wayNearby p{margin:0 0 .5em}
+#wayNearby button{margin:0 .25em .25em 0}
+#wayMapNote{color:#98aeca;font-size:.84em}
+#waySpots{display:grid;gap:.52em}
+.mapMinor{display:flex;align-items:center;justify-content:space-between;font-weight:600;color:var(--cy);font-size:.95em}
+.mapMinor small{font-weight:400;color:var(--soft)}
+#waySpotList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em;max-height:10.2em;overflow:auto;scroll-padding:4px}
+#way #waySpotList button{text-align:left;background:#2e4e721f;color:#c8ddf7;border:1px solid #9abded26;font-size:.88em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:.52em .63em;font-weight:500}
+#way #waySpotList button:before{content:"";display:inline-block;width:.52em;height:.52em;border:1.5px solid #7ac0ff;border-radius:50%;margin:0 .58em 0 .1em;vertical-align:.1em}
+#way #waySpotList button:hover{background-color:#25486c;border-color:#59b5ff80}
+#way #waySpotList button[aria-pressed=true]{color:#ffdb87;background:#ffca5c16;border-color:#ffca5c92}
+#way #waySpotList button[aria-pressed=true]:before{border-color:var(--gold);background:var(--gold)}
+#wayTune{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:.72em 0}
+#wayTune summary{font-size:.92em}
+#wayTune .waySection{margin-top:.62em;justify-content:space-between;color:var(--ac)}
+#wayTune :is(#wayFlip,#wayReset){width:100%;font-size:.89em;margin-top:.62em}
+#wayTune #wayFaceBox{margin-top:.62em}
+#wayLegend{margin-top:auto;display:flex;gap:.6em 1.3em;align-items:center;flex-wrap:wrap;font-size:.83em;color:#bdd0eb}
+#wayLegend span{display:flex;gap:.52em;align-items:center}
+#wayLegend span:before{content:"";width:.9em;height:.8em;background:#568dd4;border-radius:2px}
+#wayLegend .结构:before{background:#264366}
+#wayLegend .目标:before{background:var(--gold);width:.65em;height:.65em;transform:rotate(45deg)}
+#wayLegend .绕障:before{width:1.2em;height:0;background:none;border-top:2px dashed #75deff}
+#wayLegend .路线:before{height:3px;width:1.2em;background:#75deff}
+#way #wayConfirmStep{background:var(--gold);color:#142136;min-height:2.74em}
+#wayStart:not([hidden]){flex-shrink:0;white-space:nowrap}
 
-#wayAtlas{color:#d9f7fb;border:1px solid #32606b;background:#091922;padding:1em;width:min(90vw,44em);max-width:95vw;box-sizing:border-box;height:90dvh;overflow:hidden}
-#wayAtlas[open]{display:flex;flex-direction:column;gap:.65em}
-#wayAtlas::backdrop{background:#030b10ce}
-#wayAtlas header,#wayTabs,#wayMatches button{display:flex;align-items:center;justify-content:space-between;gap:.4em}
-#wayAtlas header{color:var(--ac);font-size:1.1em}
-#wayQuery{box-sizing:border-box;background:#102831;border:1px solid #387480;border-radius:.25em;color:#eafffa;padding:.6em;font:inherit;width:100%}
-#wayQuery::placeholder{color:#9dc4d1}
-#wayTabs button{flex:auto;font-size:.9em;padding-inline:.25em}
-#wayTabs button[aria-pressed=true]{color:#052028;background:#5bf3d2}
-#waySky{display:block;width:100%;height:clamp(7em,32dvh,20em);cursor:crosshair}
-#wayScaleInfo,#wayMatches small{font-weight:400;color:#9dc4d1;font-size:.85em}
-#wayMatches{overflow-y:auto;min-height:0;overscroll-behavior:contain;flex:1}
-#wayMatches button{width:100%;margin-bottom:.28em;flex-wrap:wrap;text-align:left;overflow-wrap:anywhere}
-#wayMatches button.chosen{border-color:#ffb953;color:#ffb953}
-@media(max-width:650px){#wayAtlas{width:96vw;padding:.6em;gap:.42em}#wayTabs button{font-size:.82em}#wayMatches small{font-size:.78em}}
-@media(max-height:550px) and (orientation:landscape){
- #wayAtlas[open]{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;gap:.4em;height:97dvh;width:98vw;padding:.6em}
- #wayAtlas header{grid-column:1/3;grid-row:1}
- #wayQuery{grid-column:2;grid-row:2}
- #wayTabs{grid-column:1;grid-row:2}
- #wayTabs button{font-size:.75em}
- #wayPlot{grid-column:1;grid-row:3}
- #wayMatches{grid-column:2;grid-row:3}
+/* Current ship readings stay tied to the same model in each chart. */
+#way .qtDock{padding:.83em;background:#06142977;border:1px solid #81b3ed34;border-radius:10px;line-height:1.47;font-size:.92em}
+.qtDock .qtTop,.qtDock .qtReadings>div{display:grid;min-width:0;gap:.38em;overflow-wrap:anywhere}
+.qtDock .qtLine,.qtDock .qtMore>div,.qtDock .qtReadings,.qtDock .qtBar{display:flex;align-items:center;justify-content:space-between;gap:.6em}
+.qtDock .qtLine{color:#e3f1ff}
+.qtDock .qtLine span{color:var(--ac);font-size:.92em}
+.qtDock strong{font-size:1.12em}
+.qtDock .qtReadings{border-bottom:1px solid var(--line);padding-bottom:.6em;margin-bottom:.25em}
+.qtDock :is(.qtReadings,.qtBar,details) span,.qtDock small,.qtDock p{font-size:.92em;color:#a9bfdb}
+.qtDock .qtReadings>div:last-child{text-align:right}
+.qtDock .qtBar>span{width:4.4em}
+.qtDock .qtBar>b{min-width:3.4em;text-align:right;font-size:.92em}
+.qtDock .qtBar i{display:block;flex:auto;background:#284260;height:.34em;border-radius:.2em}
+.qtDock .qtBar i i{background:linear-gradient(90deg,#438ce0,#85d2ff)}
+.qtDock .qtMore>div{margin:.48em 0}
+.qtDock summary{margin-top:.51em;font-size:.93em}
+.qtDock details b{text-align:right;max-width:70%;overflow-wrap:anywhere}
+.qtDock p{margin:.4em 0}
+.qtDock.idle .qtTop>:not(.qtLine,:last-child){display:none}
+.qtDock.idle .qtTop:has(+details[open])>*{display:flex}
+.qtDock.idle .qtTop:has(+details[open])>strong{display:block}
+#way #wayAtlas,#course,#omSurvey{position:fixed;inset:0;margin:auto;max-width:96vw;max-height:94dvh;border:1px solid #8bbafa5c;border-radius:18px;padding:1.35em;
+ font:clamp(14px,min(1.1vw,2.05vh),25px)/1.52 var(--ui);background:linear-gradient(145deg,#192f50ed,#0c192ff5 74%);box-shadow:0 28px 90px #0009,inset 0 1px 0 #ffffff12;color:var(--txt);backdrop-filter:blur(30px);overflow:auto}
+#wayAtlas::backdrop,#course::backdrop,#omSurvey::backdrop{background:#010614ab;backdrop-filter:blur(7px)}
+#way #wayAtlas{height:85dvh;width:min(94vw,46em);overflow:hidden}
+#wayAtlas[open]{display:flex;flex-direction:column;gap:.9em}
+#wayAtlas header,#wayTabs,#wayMatches button{display:flex;align-items:center;gap:.5em;justify-content:space-between}
+#wayAtlas header strong{font-size:1.28em;color:var(--txt);margin-right:auto}
+#way #wayQuery{min-height:3.1em;border-color:#6facdf77;font-size:1em}
+#way #wayTabs button{flex:1;font-size:.91em;padding:.38em .33em}
+#way #wayTabs button[aria-pressed=true]{color:var(--gold);background:#ffca5c18;border-color:#ffca5c75}
+#waySky{display:block;width:100%;height:clamp(7em,30dvh,20em);cursor:crosshair}
+#wayScaleInfo,#wayMatches small{font-weight:400;font-size:.9em;color:#a1bbdd}
+#wayMatches{overflow:auto;flex:1;min-height:0;overscroll-behavior:contain}
+#way #wayMatches button{width:100%;min-height:3.26em;border:1px solid transparent;border-bottom-color:var(--line);border-radius:4px;background-color:transparent;flex-wrap:wrap;text-align:left;overflow-wrap:anywhere}
+#way #wayMatches button:hover,#way #wayMatches button.chosen{background-color:#26497277;border-color:#57baff6e}
+@media(max-width:1120px){
+ #way .wayBar .chartMark{display:none}
+ #way .wayBar .wayPair{margin:0;gap:.3em}
+ #way .wayBar,#way>dialog:not(#wayAtlas)>header{gap:.36em}
+ #way .wayBar :is(button,select){padding-inline-start:.55em}
+ #way .wayBar button{padding-inline-end:.55em}
+ #way .wayPanel,.railPlan,.spBody>aside,.pgView>aside{padding:.74em;gap:.63em}
+ #way :is(.wayModes,.wayScale){font-size:.83em}
+}
+@media(max-width:920px),(max-height:540px){
+ #way,#rail,#waySpace,#wayPlanet{--side:clamp(250px,31vw,310px);font-size:13px}
+ #way .wayMap .wayModes{top:.52em;left:.55em;gap:.14em}
+ #way .wayModes :is(button){padding-inline:.43em}
+ #wayData:not([open]) summary:before{content:"坐标"}
+ #wayData:not([open]) #wayXYZ{display:none}
+ #wayData{top:.55em;right:.55em}
+ #wayData[open]{max-width:90%}
+ #way :is(.wayScale,#waySource){bottom:.56em}
+ #waySteps{bottom:4.5em;max-width:94%;font-size:.87em}
+ #way .wayBar :is(#wayClose,#wayAuto):before{display:none}
+}
+@media(max-width:720px) and (orientation:portrait),(max-width:600px){
+ #way,#rail,#waySpace,#wayPlanet{padding:6px;--gap:6px;--radius:11px;font-size:14px}
+ #way .wayBar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;padding:0 0 5px}
+ #way .wayBar nav{display:flex;gap:0}
+ #way .wayBar button{min-height:36px;font-size:clamp(11px,3.13vw,14px);padding-inline:.47em}
+ #way .wayBar nav button{flex:auto;padding-inline:.16em}
+ #way .wayBar .wayPair{grid-column:1/-1;grid-row:2}
+ #way .wayBar .wayPair select{flex:1;width:50%;font-size:.91em}
+ .wayBody,.spBody,.pgView,.railMain{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(12em,37%)}
+ .wayPanel,.pgView>aside,.spBody>aside,.railPlan{scrollbar-gutter:auto}
+ #way .wayPanel{gap:.54em}
+ #way .wayMap .wayModes{left:5px;top:5px;font-size:clamp(11px,3vw,14px)}
+ #way .wayModes button{padding-inline:.37em;min-height:30px}
+ #wayData{right:5px;top:5px;font-size:.8em}
+ #wayData summary{padding:.4em .12em;gap:.3em}
+ #way .wayScale{right:5px}
+ #waySource{left:5px;font-size:.8em;max-width:35%;padding-inline:.42em}
+ #way #wayAtlas,#course,#omSurvey{padding:.8em;border-radius:12px}
+ #wayAtlas[open]{gap:.56em}
+ #wayAtlas header strong{font-size:1.09em}
+ #wayAtlas header button{font-size:.87em}
+ #way #wayTabs button{font-size:.82em}
+ #way #wayMatches button{display:grid;gap:.2em;padding-block:.68em}
+}
+@media(max-width:740px) and (orientation:landscape) and (min-width:601px){
+ #way .wayBar{font-size:.91em}
+ #way .wayBar button{padding-inline:.28em}
+ #way .wayBar nav{gap:.06em}
+ #way .wayModes{max-width:90%;flex-wrap:wrap}
+}
+@media(max-height:560px) and (orientation:landscape){
+ #way #wayAtlas[open]{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr);gap:.5em;height:96dvh;width:96vw;padding:.72em}
+ #wayAtlas header{grid-area:1/1/2/3}
+ #wayQuery{grid-area:2/2}
+ #wayTabs{grid-area:2/1}
+ #wayPlot{grid-area:3/1}
+ #wayMatches{grid-area:3/2}
  #wayPlot[hidden]+#wayMatches{grid-column:1/3}
  #waySky{height:calc(100% - 1.5em)}
 }
+@media(prefers-reduced-transparency:reduce){
+ #way,#rail,#waySpace,#wayPlanet{background:#070e1b}
+ #way .wayPanel,.railPlan,.spBody>aside,.pgView>aside,#wayAtlas,#course,#omSurvey{background-color:var(--pane);backdrop-filter:none}
+}
 
-#waySurvey{display:flex;position:absolute;top:.6em;left:50%;transform:translateX(-50%);gap:.3em;font-size:.9em}
-#way #waySurvey button{background:#09232eee;color:#aee8ef;min-height:2.8em;white-space:nowrap}
-#way #waySurvey [aria-pressed=true]{color:#072631;background:#60f2cc}
-#waySteps{position:absolute;bottom:4.8em;left:50%;transform:translateX(-50%);width:max-content;max-width:88%;background:#071b24ed;color:#ffe4aa;padding:.5em .9em;border-left:3px solid #ffc06c;line-height:1.4;font-weight:600;pointer-events:none;font-size:.92em}
-@media(max-width:680px){#waySurvey{top:3.6em;left:.6em;transform:none;font-size:.8em}#waySteps{bottom:3.8em;font-size:.82em}}
 
-#wayBind,#wayQt{color:#def8ff;background:#07151e;border:1px solid #366271;padding:1em;width:min(32em,94vw);font-size:clamp(16px,1.2vw,23px)}
-#wayQt{width:100vw;height:100dvh;max-width:none;max-height:none;border:none;padding:.6em}
-#wayQt[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:.55em}
-#wayQt #wayQtContent{grid-row:2;overflow:auto;min-height:0}
-:is(#wayBind,#wayQt)::backdrop{background:#030e15bf}
-:is(#wayBind,#wayQt)>header{display:flex;justify-content:space-between;align-items:center;padding:.3em;background:none;height:auto}
-#wayBind{box-sizing:border-box;max-height:92dvh;overflow:auto}
-#wayBind p{line-height:1.55;color:#acd1dc;margin:.65em 0}
-#wayPrivacy{font-size:.93em;margin:1em 0}
-#wayPrivacy strong{color:#ffd58d}
-#wayBind button{white-space:normal}
-#wayBind #wayExplain{color:var(--ac);font-weight:bold}
-#wayBind button,#wayQt button{padding:.55em .85em;height:auto}
-#wayBind #wayStart:not(.running),#wayConfirm{background:#61ebca;color:#04242a}
-#wayBind #wayStart.running{border-color:#ffa66a;color:#ffc295}
-#way #wayFlight{display:grid;width:100%;text-align:left;gap:.35em;padding:.7em;border-left:3px solid #55e6cb}
-#wayFlight b{font-size:.84em;color:var(--ac)}
-#wayFlight strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
-#wayFlight small{font-weight:400;color:#a5c5d3}
-#wayManage{width:100%}
-#wayXYZ{position:absolute;right:.7em;top:.65em;pointer-events:none;font-size:.8em;padding:.45em .75em;line-height:1.45;background:#041820e8;max-width:44%;text-align:right;white-space:pre-line;border-right:2px solid #57dabc;font-variant-numeric:tabular-nums}
-#wayXYZ:empty{display:none}
-#waySurvey:not([hidden]){left:.6em;top:3.3em;transform:none}
-#wayManage{margin-bottom:.55em}
-.wayBar{flex-wrap:wrap}
-#wayFlight{min-width:0;grid-template-columns:minmax(0,1fr)}
-@media(max-width:740px){#wayXYZ{top:4.3em;max-width:48%;font-size:.72em}#way #waySurvey{flex-wrap:wrap;max-width:43%}}
-@media(max-aspect-ratio:11/10){#wayQtContent .opBlock{overflow:visible}#wayQt #wayQtContent{display:flex;flex-direction:column}#wayQtContent .opBlock,#wayQtContent .opBottom{flex-shrink:0}}
+#way #waySpotList button{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+#way .wayMap{container-type:inline-size}
+@container (max-width:560px){
+ #way .wayMap .wayModes{font-size:11px;left:5px;top:5px;gap:.05em}
+ #way .wayMap .wayModes button{padding-inline:.34em}
+ #way .wayMap .wayModes :is(#waySurvey,#wayTools){gap:.12em}
+ #wayData:not([open]) summary:before{content:"坐标"}
+ #wayData:not([open]) #wayXYZ{display:none}
+ #wayData{top:5px;right:5px}
+ #wayData[open]{max-width:95%}
+}
+@container (max-width:365px){
+ #wayData{top:4em}
+}
+#wayRetry{background:#341e25;color:#ffb5b7;border-color:#f7767457;white-space:normal}
+
+#way #wayPlatform{background:#ffcb5712;border-color:#ffd16085;color:#ffdc89;font-weight:650;text-align:left;white-space:normal;line-height:1.5;padding:.6em .8em}
+#way #wayPlatform:hover{background:#ffcb5729}
+#waySeason{font-size:.9em;color:var(--gold);line-height:1.45}
+
+#wayTransit{display:grid;grid-template-columns:1fr 1fr;gap:.56em}
+#way #wayTransit button{font-size:.9em;padding:.55em .35em}
+#wayLines:before{content:"";display:inline-block;vertical-align:.27em;height:2px;width:1.1em;margin-right:.48em;background:#8094a9}
+#way #wayLines[aria-pressed=true]{background:#0c3754cf;border-color:#477daa;color:#bceaff}
+#way #wayLines[aria-pressed=true]:before{background:#6cd7ff}
+#wayLegend .交通:before{height:2px;width:1.12em;background:#6cd7ff}
+#wayLegend .会展:before{height:0;width:1.1em;background:none;border-top:2px dashed #cfb4ff}

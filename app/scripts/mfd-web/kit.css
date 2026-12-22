@@ -1,100 +1,144 @@
-#ops:not(.quantum){grid-template-columns:1fr 1.26fr 1.03fr 1fr}
-#ops:not(.quantum) .opBlock{padding:.64rem;gap:.3rem}
-#ops .opBlock>h3{min-height:1.9rem;margin:.12rem 0 .24rem;flex-shrink:0}
-#ops .kitBody{background:radial-gradient(ellipse at 50% 42%,#153b43 0%,#0b2028 53%,#08171f 95%)}
-.kitFlip{display:flex;gap:.15rem;margin-left:auto}
-.kitFlip button,.kitLang{height:auto;min-height:1.55rem;padding:.18rem .52rem;border:1px solid #2c5965;background:#0e2831;color:#9be0ee;font-size:.76rem;white-space:nowrap}
-.kitFlip button[aria-pressed=true]{color:#06252b;background:var(--ac);border-color:var(--ac)}
-.kitLang{margin-left:auto;color:var(--ac)}
-#ops .kitShape{position:relative;width:100%;height:17.2rem;flex:1 0 17.2rem;max-height:24rem;isolation:isolate;background:linear-gradient(90deg,#33889919 1px,transparent 1px) center/1.4rem 1.4rem,linear-gradient(#33889919 1px,transparent 1px) center/1.4rem 1.4rem}
-.kitFrame,.kitShape svg,.kitShape img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.kitFrame img{object-fit:contain;object-position:center}
-.kitFrame.template img.base{opacity:.32}
-.kitFrame img.outline{opacity:.16;filter:grayscale(1)}
-.kitShape .mute+circle{fill:#5d8394}
-.kitShape.failed:after{content:'部分模型加载失败';position:absolute;bottom:0;color:var(--warm);font-size:.7em}
-.kitShape svg{stroke:#77e8e2;fill:none;stroke-width:.28;opacity:.95}
-.kitShape svg circle{stroke:#123942;fill:#8bffee}
-.kitShape .mute{stroke:#5d8394;stroke-dasharray:1 1}
-.kitShape button{position:absolute;transform:translateY(-50%);width:19%;height:2rem;padding:0;border-color:#457982;background:#0a262fff;color:#b6f9ff;font-size:.8rem}
-.kitShape button:disabled{color:#7594a0;border-color:#29505c;background:#0b1c25}
-.kitCaption{font-size:.72rem;color:#a2c8d1;text-align:center}
-.kitBelt{display:grid;grid-template-columns:1fr 1fr;gap:.24rem}
-.kitBelt button{display:flex;flex-direction:column;align-items:start;justify-content:center;height:auto;min-height:2.6rem;gap:.14rem;font-weight:400;background:#102c35;border:1px solid #21444f;padding:.24rem .48rem;overflow:hidden;text-align:left}
-.kitBelt span{color:var(--ac);font-size:.67rem}
-.kitBelt b{font:.8rem/1.3 "Microsoft YaHei UI",sans-serif;text-align:left;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.kitEmpty{display:grid;place-content:center;justify-items:center;gap:1rem;min-height:14rem;color:#7fa2ad}
-.kitEmpty svg{width:3rem;height:3rem}
-#ops .heldTitle,#ops .kitPart{white-space:normal;height:auto;width:100%;text-align:left;background:transparent;padding:.36rem 0;border:0;border-radius:0}
-#ops .heldTitle{color:#ecfffc;font-size:1.19rem;line-height:1.32}
-#ops .kitPart{border-bottom:1px solid var(--line);font-weight:400;line-height:1.28;min-height:2.2rem}
-#ops .kitPart b{font:600 .86rem/1.3 "Microsoft YaHei UI",sans-serif}
-#ops .kitPart:enabled:hover,#ops .heldTitle:enabled:hover{background:#18414c}
-#ops .opBlock:nth-child(3) .opLine b{font-size:.86rem}
-#ops .opBlock:nth-child(3) h3:nth-of-type(2){margin-top:.52rem}
-#ops .opBlock:nth-child(3) .opLine{padding-block:.4em}
-#mid{min-width:0;overflow:hidden}
-#rows.weaponList{display:flex;flex-direction:column;align-items:stretch;overflow:auto;scrollbar-color:#34606a #0a1e26;gap:.28rem;padding:0 .32rem .32rem}
-.kitRowsHead{display:flex;align-items:center;gap:.1rem;color:var(--cy);font-size:.8rem}
-.kitWeapon{height:auto;min-width:0;flex:none;display:grid;text-align:left;grid-template-columns:minmax(0,1fr) auto;gap:.3rem;padding:.52rem;background:#0e2630;border-color:#20424e;color:#94c2d1;white-space:normal;align-items:center}
-.kitWeapon span,.kitWeapon strong{font-size:.78rem}
-.kitWeapon b{grid-row:2;grid-column:1/-1;font:600 .97rem/1.33 "Microsoft YaHei UI",sans-serif;overflow-wrap:anywhere}
-.kitWeapon strong{grid-row:1;grid-column:2}
-#kitDialog{width:min(92vw,480px);max-height:85dvh;overflow:auto;color:#d2e9ec;background:#0a1e27;padding:18px 22px;border:1px solid #44858a;border-radius:8px;font:16px/1.55 "Microsoft YaHei UI",sans-serif;overflow-wrap:anywhere}
-#kitDialog::backdrop{background:#020b10c9}
-#kitDialog header{display:flex;justify-content:space-between;padding:0 0 10px;gap:14px;color:var(--ac);background:none;border-bottom:1px solid #275361;font-size:16px}
-#kitDialog button{padding:7px 18px;height:auto;min-height:36px;font-size:15px}
-#kitDialog h2{margin:.6em 0 .2em;font-size:21px;line-height:1.35;color:#ebfffb}
-#kitDialog small{display:block;color:#91b5bf;margin-top:10px}
-.kitUnit{display:flex;justify-content:space-between;gap:6px;margin-top:8px;padding:6px 0;border-bottom:1px solid #22404b}
-.kitUnit b{font-size:16px}
-#book .bookHead .kitLang{flex:none;min-height:36px;height:auto;font-size:14px}
-@media(max-aspect-ratio:11/10){
- #ops:not(.quantum){grid-template-columns:1fr}
- #ops:not(.quantum) .opBlock{padding:1rem;gap:.32rem}
- #ops .kitShape{height:min(86vw,470px);flex-basis:min(86vw,470px);max-height:470px}
- .kitShape button,.kitFlip button,.kitLang{min-height:34px;font-size:.9rem}
- #ops .kitPart b,.kitBelt b,.kitWeapon b{font-size:1rem}
- .kitBelt button{min-height:3.6rem}
- .kitCaption,.kitBelt span,.kitWeapon span,.kitWeapon strong,.kitRowsHead{font-size:.85rem}
+/* The callout coordinates follow the source projection, independent of the viewport. */
+#ops .kitBody{background:radial-gradient(ellipse at 50% 45%,#24558961,transparent 69%),var(--xq-pane)}
+#ops .kitFlip{display:flex;gap:0;margin-left:auto;background:#0c1a30;border-radius:6px;border:1px solid var(--xq-edge);padding:2px}
+#ops .kitFlip button,#ops .kitLang,#rows .kitLang{
+ min-height:30px;height:auto;color:var(--xq-pale);background:transparent;border:1px solid transparent;
+ font-size:.81em;padding:.24em .69em;white-space:nowrap
 }
-@media(min-aspect-ratio:11/10) and (max-height:540px){
- #ops .kitShape{flex-basis:15rem}
- #ops .opBlock:first-child .pulseReadout em{padding:0 .16em;margin-right:0}
+#ops .kitFlip button[aria-pressed=true]{background:#ffca5c19;border-color:#ffca5c69;color:var(--xq-amber)}
+#ops .kitFlip button[aria-pressed=false]:hover{background:#224062}
+#ops .kitLang,#rows .kitLang{margin-left:auto;color:var(--xq-pale);background:#1c3452;border-color:#3a587c}
+#ops .kitLang:hover,#rows .kitLang:hover{background:#2e527a}
+#ops .kitShape{
+ position:relative;min-height:225px;width:100%;flex:1 1 340px;isolation:isolate;
+ background:linear-gradient(90deg,#72baff0b 1px,transparent 1px) center/36px 36px,linear-gradient(#72baff0b 1px,transparent 1px) center/36px 36px;
+ border-radius:4px
+}
+#ops .kitShape::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse 35% 4% at 50% 96%,#4fb2ff22,transparent 96%),linear-gradient(90deg,transparent 49.8%,#83c1ff12 49.9% 50.1%,transparent 50.2%)
+}
+#ops .kitFrame,#ops .kitShape :is(svg,img){position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#ops .kitFrame{filter:hue-rotate(27deg) saturate(.91)}
+#ops .kitFrame img{object-fit:contain;object-position:center}
+#ops .kitFrame.template img.base{opacity:.32}
+#ops .kitFrame img.outline{opacity:.16;filter:grayscale(1)}
+#ops .kitShape.failed:after{content:"部分模型加载失败";position:absolute;bottom:0;color:var(--xq-amber);font-size:.79em}
+#ops .kitShape svg{stroke:#89cbff;fill:none;stroke-width:.26;opacity:.97}
+#ops .kitShape svg path{vector-effect:non-scaling-stroke;stroke-width:1.3}
+#ops .kitShape svg.bare{stroke:none;fill:#44717a;opacity:.8}
+#ops .kitShape svg circle{stroke:#132842;fill:#a5daff}
+#ops .kitShape .mute{stroke:#637da2;stroke-dasharray:4 4}
+#ops .kitShape .mute+circle{fill:#637da2}
+#ops .kitShape button{
+ position:absolute;transform:translateY(-50%);width:19%;height:auto;min-height:clamp(32px,4.3vh,54px);
+ padding:.24em .14em;color:#cceaff;border-color:#467fb1;background:#0f2947;font-size:.88em
+}
+#ops .kitShape button:enabled:is(:hover,:focus-visible){color:var(--xq-amber);border-color:var(--xq-amber);background:#322c26}
+#ops .kitShape button:disabled{color:#889ebc;border-color:#344a67;background:#112138}
+#ops .kitShape button.removed:disabled{color:#ffe1a6;border-color:#987646;background:#3a2c1e;line-height:1.16}
+#ops .kitShape button.removed small{display:block;color:var(--xq-amber);font-size:.81em}
+#ops .kitCaption{font-size:.81em;color:var(--xq-sub);text-align:center}
+#ops .kitBelt{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#ops .kitBelt:empty{display:none}
+#ops .kitBelt button{
+ display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:46px;padding:.39em .66em;
+ font-weight:400;text-align:left;background:#152c4a;border:1px solid var(--xq-edge);overflow:hidden
+}
+#ops .kitBelt button:hover{background:#21426a}
+#ops .kitBelt span{color:var(--xq-pale);font-size:.85em}
+#ops .kitBelt b{font:600 1em/1.3 var(--ui);max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#ops .kitEmpty{display:grid;place-content:center;justify-items:center;gap:13px;min-height:200px;flex:1;color:var(--xq-sub)}
+#ops .kitEmpty svg{width:3.1em;height:3.1em;color:var(--xq-blue)}
+#ops :is(.heldTitle,.kitPart){
+ width:100%;align-items:center;border:0;border-radius:0;white-space:normal;overflow-wrap:anywhere;
+ text-align:left;background:transparent;padding:.23em 0
+}
+#ops .heldTitle{min-height:0;color:#d6eaff;font-size:1.19em;line-height:1.24}
+#ops .heldTitle:disabled{color:var(--xq-sub)}
+#ops .kitPart{
+ display:flex;gap:.53em;justify-content:space-between;min-height:clamp(26px,4.2vh,55px);
+ border-bottom:1px solid var(--xq-line);font-weight:400;line-height:1.28
+}
+#ops .kitPart span{color:var(--xq-sub);flex:none}
+#ops .kitPart b{font:600 1em/1.34 var(--ui);text-align:right}
+#ops .kitPart:disabled b{color:var(--xq-sub)}
+#ops :is(.kitPart,.heldTitle):enabled:after{content:"›";font-size:1.1em;line-height:1;float:right;color:var(--xq-pale)}
+#ops .kitPart:enabled b{margin-left:auto}
+#ops :is(.kitPart,.heldTitle):enabled:hover{background:#26588e40}
+#ops .packBar,#kitDialog .packTabs{display:flex;gap:6px}
+#ops .packBar,#ops .kitPending{margin-top:auto;border-top:1px solid var(--xq-line);padding-top:9px}
+#ops .packBar button,#kitDialog .packTabs button{
+ flex:1;display:flex;gap:6px;align-items:center;justify-content:center;
+ padding:.42em .28em;color:var(--xq-pale);font-size:.92em;line-height:1.3;min-height:35px
+}
+#ops .packBar svg,#ops .kitPending svg{height:1.2em;width:1.2em;flex:none}
+#ops .kitPending{display:flex;gap:8px;align-items:center;font-size:.86em;color:var(--xq-sub)}
+#ops .packRecent{
+ width:100%;min-height:0;display:grid;gap:3px;font-size:.87em;background:transparent;
+ border:0;text-align:left;padding:2px;white-space:normal
+}
+#ops .packRecent span{color:var(--xq-sub);font-weight:400}
+#ops .packRecent b{font:600 1.08em/1.34 var(--ui)}
+@media(max-width:974px) and (min-width:641px){
+ #ops .kitShape{flex:1 0 310px}
+}
+@media(max-width:640px){
+ #ops .opBlock .kitShape{height:min(90vw,480px);flex-basis:auto}
+ #ops .kitBelt button{min-height:54px}
+ #ops .kitFlip button,#ops .kitLang,#ops .kitShape button{min-height:36px}
+ #ops .kitPart,#ops .packBar button,#ops .heldTitle{min-height:40px}
+}
+@media(min-width:975px) and (max-height:1250px){
+ #ops .opHand{gap:clamp(4px,.5vh,8px)}
+ #ops .opHand .packRecent{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ #ops .kitPart{min-height:3.83vh}
+}
+@media(min-width:975px) and (max-height:890px){
+ #ops .kitBelt button{min-height:40px;padding-block:.25em}
+ #ops .kitPart{min-height:25px}
+ #ops .packBar{padding-top:5px}
+}
+#rows.weaponList{display:flex;flex-direction:column;align-items:stretch;gap:7px;overflow:auto;padding:0 2px 7px}
+#rows .kitRowsHead{display:flex;flex:none;align-items:center;gap:.45em;color:var(--xq-sub);font-size:.87rem}
+#rows .kitRowsHead .kitLang{font-size:.94em}
+#rows .kitWeapon{
+ min-width:0;flex:none;display:grid;text-align:left;align-items:center;
+ grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:.6em .82em;
+ background:#172e4c9c;border-color:var(--xq-edge);color:var(--xq-pale);white-space:normal
+}
+#rows .kitWeapon span,#rows .kitWeapon strong{font-size:.91em}
+#rows .kitWeapon b{grid-row:2;grid-column:1/-1;font:600 1em/1.35 var(--ui);overflow-wrap:anywhere}
+#rows .kitWeapon strong{grid-row:1;grid-column:2}
+
+#kitDialog{width:min(94vw,540px);max-height:90vh;max-height:90dvh;height:fit-content;line-height:1.55;border-radius:12px;border:1px solid #405978}
+#kitDialog form{display:flex;flex-direction:column;min-height:0;margin:0}
+#kitDialog .kitInspect{padding:18px 20px 20px;overflow:auto}
+#kitDialog h2{font-size:1.42em;line-height:1.35;margin:0 0 .18em}
+#kitDialog .kitInspect>div:not(.kitUnit){color:var(--xq-pale)}
+#kitDialog p{margin:1em 0;color:#c4d5ed}
+#kitDialog small{display:block;color:var(--xq-sub);font-size:.88em;line-height:1.45;margin-top:12px}
+#kitDialog .kitCode{border-top:1px solid var(--xq-edge);padding-top:11px;font:1em/1.42 var(--xq-digit);user-select:text;overflow-wrap:anywhere}
+#kitDialog .kitUnit{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--xq-line)}
+#kitDialog .kitUnit b{font-size:1.07em}
+#kitDialog .packWindow{max-height:min(650px,89dvh);gap:12px}
+#kitDialog .packWindow :is(.packTabs,.packName,.packNote){margin:0 18px}
+#kitDialog .packName{font-size:1.17em;line-height:1.4;font-weight:600}
+#kitDialog .packTabs button{min-height:40px}
+#kitDialog .packTabs button[aria-pressed=true]{background:#ffca5c15;border-color:#ffca5c6b;color:var(--xq-amber)}
+#kitDialog .packScroll{overflow-y:auto;min-height:70px;flex:0 1 auto;padding:0 18px}
+#kitDialog .packEvent{padding:12px 0;display:grid;gap:4px;border-top:1px solid var(--xq-line)}
+#kitDialog .packEvent>div{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+#kitDialog .packEvent>div:first-child{color:var(--xq-sub);font-size:.9em}
+#kitDialog .packEvent time{font-family:var(--xq-digit)}
+#kitDialog .packEvent strong{color:var(--xq-pale)}
+#kitDialog .packEvent b{flex:1;min-width:0;font-size:1.07em}
+#kitDialog .packEvent em{color:var(--xq-pale);font-weight:bold;font-style:normal}
+#kitDialog .packNote{line-height:1.45;padding:12px 0;border-top:1px solid var(--xq-edge)}
+@media(max-height:460px){
+ #kitDialog .packWindow{gap:6px}
+ #kitDialog .packName{display:none}
+ #kitDialog .packTabs button{min-height:32px;padding:4px 0}
+ #kitDialog .packNote{padding-block:7px}
 }
 
-.kitShape button.removed:disabled{color:#ffd597;border-color:#9e7952;background:#2f2821;line-height:1.16;height:2.65rem}
-.kitShape button.removed small{display:block;color:#f7c484;font-size:.76em}
-#ops .kitShape svg.bare{stroke:none;fill:#44717a;opacity:.8}
-#ops .packBar,.packTabs{display:flex;gap:.36rem}
-#ops .packBar{border-top:1px solid #2a4952;margin-top:.44rem;padding-top:.65rem}
-#ops .packBar button,#kitDialog .packTabs button{flex:1 1 0;display:flex;align-items:center;justify-content:center;height:auto;gap:.35em;padding:.55em .14em;min-height:2rem;background:#123039;color:#a8edff;border:1px solid #30616b;font-size:.84rem}
-#ops .packBar button:first-child{color:var(--ac)}
-#ops .packBar svg,#kitDialog header svg{height:1.25em;width:1.25em}
-#ops .packRecent{width:100%;height:auto;display:flex;flex-direction:column;align-items:start;gap:.35em;font-size:.79rem;background:transparent;border:0;text-align:left;padding:.48em 0;white-space:normal}
-#ops .packRecent span{color:#92ccdb;font-weight:400}
-#ops .packRecent b{color:#d7f5ff;font-size:1.1em;line-height:1.38}
-#kitDialog .packWindow{max-height:calc(85dvh - 42px);display:flex;flex-direction:column;gap:10px}
-#kitDialog .packWindow header{flex:none}
-#kitDialog .packWindow header strong{margin-right:auto}
-#kitDialog .packName{font-size:16px;line-height:1.4;font-weight:600}
-#kitDialog .packTabs button{font-size:15px;min-height:38px}
-#kitDialog .packTabs button[aria-pressed=true]{background:#62f0cc;color:#082627}
-#kitDialog .packScroll{overflow-y:auto;scrollbar-color:#34606a #0a1e26;min-height:85px}
-#kitDialog .packEvent{padding:10px 4px;border-bottom:1px solid #2b4853}
-#kitDialog .packEvent>div{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap}
-#kitDialog .packEvent>div:first-child{color:#96c0cd;font-size:14px}
-#kitDialog .packEvent time{font-variant-numeric:tabular-nums}
-#kitDialog .packEvent strong{color:#62f0cc}
-#kitDialog .packEvent b{flex:1;min-width:0;font-size:16px}
-#kitDialog .packEvent em{color:#a4f2ff;font-weight:bold;font-style:normal}
-#kitDialog .packNote{margin:0;line-height:1.4}
-@media(max-aspect-ratio:11/10){
- #ops .packBar button{font-size:1rem;min-height:42px}
- #ops .packRecent{font-size:1rem}
-}
-@media(max-height:480px){
- #kitDialog .packWindow{gap:5px}
- #kitDialog .packName{display:none}
- #kitDialog .packWindow header{padding:0 0 4px}
-}
