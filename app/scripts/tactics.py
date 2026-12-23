@@ -11,10 +11,11 @@ from pathlib import Path
 from connection_code import USER_DIR
 from outfit import Outfit, describe, PORTS
 from pack_log import PackLog
+from equip_log import InjuryLog, SupplyLog, SURGERY
 
 FILE=Path(USER_DIR)/'sorties-v1.json'
 OPTIONS={'groundVitals':'生命、氧气与心率','groundDown':'倒地与死亡','qtReady':'量子准备与倒计时'}
-EV=re.compile(rb'^<([0-9T:.\-]{19,30}Z)> \[Notice\] <(AccountLoginCharacterStatus_Character|AttachmentReceived|Inventory Mgmt Request Queued|Player Inventory Request Complete|Calculate Route|Quantum Drive Arrived - Arrived at Final Destination|QT Replica Abort In Flight|Player Selected Quantum Target - Local|CMapDisplayStarMap::CancelQuantumRoute)> (.+)')
+EV=re.compile(rb'^<([0-9T:.\-]{19,30}Z)> \[Notice\] <(AccountLoginCharacterStatus_Character|AttachmentReceived|Inventory Mgmt Request Queued|Player Inventory Request Complete|EquipItem|SHUDEvent_OnNotification|MED BED HEAL|Calculate Route|Quantum Drive Arrived - Arrived at Final Destination|QT Replica Abort In Flight|Player Selected Quantum Target - Local|CMapDisplayStarMap::CancelQuantumRoute)> (.+)')
 ITEM=re.compile(r'Player\[([^\]]+)\] Attachment\[([^,]+), (\w{1,100}), (\d+)\] Status\[\w+\] Port\[(\w+)\]',re.ASCII)
 SHIP=re.compile(r'\| ([A-Za-z0-9_]{2,110})_(\d{8,21})\[(\d+)\]\|')
 SLOTS={'module_attach':'模块','magazine_attach':'弹匣','underbarrel_attach':'下挂','optics_attach':'瞄具','barrel_attach':'枪口','muzzle_attach':'枪口'}
@@ -51,6 +52,9 @@ class FieldLog:
         self.name=self.pid=''
         self.held=None
         self.pack=PackLog()
+        self.injury=InjuryLog()
+        self.supplies=SupplyLog()
+        self.session_start=0.0
         self.history=deque(maxlen=300)
         self.missions={}
         self.completed=deque(maxlen=12)
@@ -85,15 +89,28 @@ class FieldLog:
         if tag=='AccountLoginCharacterStatus_Character':
             x=re.search(r'\bgeid (\d+) .*? - name (.+?) - state STATE_CURRENT\b',s)
             if x:
-                if self.pid and (self.pid,self.name)!=x.groups():self.__init__()
-                self.pid,self.name=x.groups()
+                new=(x.group(1),x.group(2))
+                if self.pid and (self.pid,self.name)!=new:
+                    self.__init__()
+                elif self.pid:
+                    # The same character logging in again is a new session;
+                    # never carry the previous session's injury/supplies into it.
+                    self.injury.reset('new_session')
+                    self.supplies.reset('new_session')
+                    self.kit=Outfit()
+                    self.pack.reset_body()
+                    self.held=None
+                    self.history.clear()
+                self.pid,self.name=new
+                self.session_start=ts
             return
         if tag=='AttachmentReceived':
             a=ITEM.match(s)
             if not a or not self.name or a[1]!=self.name:return
             _,obj,code,entity,port=a.groups()
             # Drag previews precede the server acknowledgement and can be cancelled.
-            if obj=='Inventory_LocalAttach_Item' or code=='Default' or 'Status[local]' in s:return
+            if obj=='Inventory_LocalAttach_Item' or code=='Default' or 'Status[local]' in s or 'Status[persistent]' not in s:return
+            self.supplies.attach(ts,self.name,code,entity,port.lower())
             self.pack.attach(self,ts,obj,entity,code,port.lower())
             self.kit.observe(port,obj,code,ts)
             port=port.lower()
@@ -110,10 +127,26 @@ class FieldLog:
                 self.held['parts'][SLOTS[port]]=show_item(code)
                 self.held['codes'][SLOTS[port]]=code
             return
+        if tag=='SHUDEvent_OnNotification':
+            if not self.name or ts<self.session_start:return
+            notice=re.match(r'^Added notification "([^"\r\n]{1,240})" \[(\d+)\] to queue\.',s)
+            if notice:
+                self.injury.on_notification(ts,notice.group(1),notice.group(2))
+            return
+        if tag=='MED BED HEAL':
+            if not self.name:return
+            surgery=SURGERY.match(s)
+            if not surgery:return
+            flags={k:surgery.group(k).lower()=='true' for k in ('head','torso','leftArm','rightArm','leftLeg','rightLeg')}
+            self.injury.on_surgery(ts,surgery.group('actor').strip(),surgery.group('client').strip(),
+                                   surgery.group('result'),flags,self.name)
+            return
         if tag=='Inventory Mgmt Request Queued':
+            if self.name:self.supplies.inventory_queued(ts,self.name,s)
             self.pack.queue(self.pid,ts,s)
             return
         if tag=='Player Inventory Request Complete':
+            if self.name:self.supplies.inventory_done(ts,self.name,s)
             self.pack.finish(self,ts,s)
             return
         if tag=='CMapDisplayStarMap::CancelQuantumRoute':
@@ -145,10 +178,18 @@ class FieldLog:
     def public(self):
         held=self.held
         return dict(gear=self.kit.public(),pack=self.pack.summary(),
+                    injury=self.injury.public(),supplies=self.supplies.public(),
                     hand=dict(name=held['name'],time=int(held['time']),parts=held['parts'].copy(),
                               item=hand_detail(held['code']),
                               addons={k:hand_detail(code) for k,code in held['codes'].items()}) if held else None,
                     moves=list(self.moves)[:4],nav=list(self.nav)[:4])
+
+    def reset_after_respawn(self,reason='重生'):
+        self.held=None
+        self.kit=Outfit()
+        self.pack.reset_body()
+        self.injury.reset(reason)
+        self.supplies.reset(reason)
 
 class Recorder:
     def __init__(self,path=FILE):
@@ -444,6 +485,8 @@ class Recorder:
                         self.log.held=None
                         self.log.kit=Outfit()
                         self.log.pack.reset_body()
+                    self.log.injury.reset('重生')
+                    self.log.supplies.reset('重生')
                     self.close(text)
             if not field and (d.get('ship') or c.get('movement')==3):self.close('已入座')
             if self.current and ts-self.current['start']>=7200:self.close('两小时分段')

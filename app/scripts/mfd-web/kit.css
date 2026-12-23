@@ -7,10 +7,54 @@
 }
 #ops .kitFlip button[aria-pressed=true]{background:#ffca5c19;border-color:#ffca5c69;color:var(--xq-amber)}
 #ops .kitFlip button[aria-pressed=false]:hover{background:#224062}
+#ops .kitTools{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:.4em;flex-wrap:wrap;min-width:0}
+#ops .kitTools .kitFlip{margin-left:0}
+#ops .kitCrime{display:inline-flex;align-items:center;gap:.35em;min-height:30px;padding:.2em .55em;border:1px solid #3a587c;border-radius:6px;background:#0b1a31;color:var(--xq-pale);font-size:.8em;line-height:1.15;white-space:nowrap}
+#ops .kitCrime small{margin:0;color:var(--xq-sub);font-size:.9em;font-weight:400;line-height:1.1;letter-spacing:0}
+#ops .kitCrime b{font:700 1.14em/1 var(--xq-digit);color:var(--xq-pale)}
+#ops .kitCrime[data-crime=valid] b{color:var(--xq-amber)}
+#ops .kitCrime[data-crime=stale]{border-color:#80603b}
+#ops .kitCrime[data-crime=stale] b{color:var(--xq-amber)}
+#ops .kitCrime[data-crime=missing] b{font-size:.94em;font-weight:500;color:var(--xq-sub)}
+#ops .kitTintLayer{position:absolute;inset:0;pointer-events:none;visibility:hidden;mix-blend-mode:normal;opacity:.62;
+ -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:contain;mask-size:contain;
+ -webkit-mask-position:center;mask-position:center;-webkit-mask-composite:source-over;mask-composite:add}
+#ops .kitShape .kitTintLayer svg{position:absolute;inset:0;width:100%;height:100%;display:block;stroke:none;fill:none;stroke-width:0;opacity:1}
+#ops .kitShape .kitTintLayer polygon{stroke:none;fill:currentColor}
+#ops .kitTintLayer[data-tone=mild]{color:#ffd43b}
+#ops .kitTintLayer[data-tone=moderate]{color:#ff8072}
+#ops .kitTintLayer[data-tone=severe]{color:#b71c1c}
+#ops .kitInjuryNote{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:.78em;line-height:1.35;color:var(--xq-sub)}
+#ops .kitInjuryNote.unknown{padding:4px 2px}
+#ops .kitInjuryNote>small{margin:0;font-size:.9em;color:var(--xq-sub)}
+#ops .kitInjuryChip{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.25em;padding:3px 7px;border:1px solid #a6574b;border-radius:4px;background:#3a1b1ca8;color:#ffd3ca;font-weight:400}
+#ops .kitInjuryChip.treated{border-color:#3a8072;background:#0d2e2aa8;color:#c8fff1}
+#ops .kitInjuryChip.hurt.tone-mild{border-color:#d7ae33;background:#3a2f10e0;color:#ffedb0}
+#ops .kitInjuryChip.hurt.tone-moderate{border-color:#ff8c7f;background:#47201fe6;color:#ffd7d0}
+#ops .kitInjuryChip.hurt.tone-severe{border-color:#b9383f;background:#3a1016f0;color:#ffd6d8}
+#ops .kitInjuryChip b{font-weight:700;color:inherit}
+#ops .kitInjuryChip time{font-family:var(--xq-digit);font-size:.9em;opacity:.72}
+#ops .kitMain{display:flex;align-items:stretch;gap:9px;min-width:0;flex:1 1 auto}
+#ops .kitSupplies{flex:0 0 43%;max-width:206px;min-width:154px;margin:0;padding:2px 0 2px 9px;border-left:1px solid var(--xq-line);display:flex;flex-direction:column;gap:3px;min-height:0}
+#ops .kitSupHead{display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#ops .kitSupHead span{font-size:.88em;font-weight:600;color:var(--xq-fg);letter-spacing:.03em}
+#ops .kitSupHead small{margin:0;font-size:.72em;color:var(--xq-sub)}
+#ops .kitSupGroup{display:grid;gap:2px}
+#ops .kitSupCat{font-size:.69em;font-weight:600;line-height:1.2;color:#9dbbda;letter-spacing:.04em;white-space:nowrap;margin-top:1px}
+#ops .kitSlotList{display:grid;gap:0}
+#ops .kitSlotRow{display:flex;align-items:baseline;gap:5px;width:100%;min-width:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--xq-pale);font:400 .76em/1.22 var(--ui);text-align:left;white-space:normal;cursor:default}
+#ops button.kitSlotRow{cursor:pointer}
+#ops button.kitSlotRow:hover,#ops button.kitSlotRow:focus-visible{color:var(--xq-amber);background:transparent;outline:none}
+#ops button.kitSlotRow:focus-visible{box-shadow:0 0 0 1px #8cc4d6;border-radius:2px}
+#ops .kitSlotNo{flex:none;min-width:1.45em;font-family:var(--xq-digit);color:var(--xq-sub);font-size:.92em}
+#ops .kitSlotName{min-width:0;overflow-wrap:anywhere}
+#ops .kitSlotRow.empty{color:var(--xq-sub)}
+#ops .kitSlotRow.empty .kitSlotName{opacity:.75}
+#ops .kitSupNote{margin:0;font-size:.66em;line-height:1.3;color:var(--xq-sub)}
 #ops .kitLang,#rows .kitLang{margin-left:auto;color:var(--xq-pale);background:#1c3452;border-color:#3a587c}
 #ops .kitLang:hover,#rows .kitLang:hover{background:#2e527a}
 #ops .kitShape{
- position:relative;min-height:225px;width:100%;flex:1 1 340px;isolation:isolate;
+ position:relative;min-height:clamp(240px,28vh,360px);width:auto;flex:1 1 0;min-width:0;isolation:isolate;cursor:pointer;
  background:linear-gradient(90deg,#72baff0b 1px,transparent 1px) center/36px 36px,linear-gradient(#72baff0b 1px,transparent 1px) center/36px 36px;
  border-radius:4px
 }
@@ -30,16 +74,10 @@
 #ops .kitShape svg circle{stroke:#132842;fill:#a5daff}
 #ops .kitShape .mute{stroke:#637da2;stroke-dasharray:4 4}
 #ops .kitShape .mute+circle{fill:#637da2}
-#ops .kitShape button{
- position:absolute;transform:translateY(-50%);width:19%;height:auto;min-height:clamp(32px,4.3vh,54px);
- padding:.24em .14em;color:#cceaff;border-color:#467fb1;background:#0f2947;font-size:.88em
-}
-#ops .kitShape button:enabled:is(:hover,:focus-visible){color:var(--xq-amber);border-color:var(--xq-amber);background:#322c26}
-#ops .kitShape button:disabled{color:#889ebc;border-color:#344a67;background:#112138}
-#ops .kitShape button.removed:disabled{color:#ffe1a6;border-color:#987646;background:#3a2c1e;line-height:1.16}
-#ops .kitShape button.removed small{display:block;color:var(--xq-amber);font-size:.81em}
 #ops .kitCaption{font-size:.81em;color:var(--xq-sub);text-align:center}
-#ops .kitBelt{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#ops .kitBelt{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#ops .kitBody{gap:5px}
+#ops .kitBelt button{min-height:39px;padding:.24em .62em}
 #ops .kitBelt:empty{display:none}
 #ops .kitBelt button{
  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:46px;padding:.39em .66em;
@@ -80,13 +118,13 @@
 }
 #ops .packRecent span{color:var(--xq-sub);font-weight:400}
 #ops .packRecent b{font:600 1.08em/1.34 var(--ui)}
-@media(max-width:974px) and (min-width:641px){
- #ops .kitShape{flex:1 0 310px}
-}
 @media(max-width:640px){
- #ops .opBlock .kitShape{height:min(90vw,480px);flex-basis:auto}
+ #ops .kitMain{flex-direction:column;gap:6px}
+ #ops .opBlock .kitShape{height:min(70vw,360px);min-height:220px;flex:none;width:100%}
+ #ops .kitSupplies{flex:none;max-width:none;width:100%;min-width:0;border-left:0;border-top:1px solid var(--xq-line);padding:7px 0 0;gap:5px}
  #ops .kitBelt button{min-height:54px}
- #ops .kitFlip button,#ops .kitLang,#ops .kitShape button{min-height:36px}
+ #ops .kitFlip button,#ops .kitLang{min-height:36px}
+ #ops .kitCrime{min-height:36px}
  #ops .kitPart,#ops .packBar button,#ops .heldTitle{min-height:40px}
 }
 @media(min-width:975px) and (max-height:1250px){
@@ -141,4 +179,3 @@
  #kitDialog .packTabs button{min-height:32px;padding:4px 0}
  #kitDialog .packNote{padding-block:7px}
 }
-

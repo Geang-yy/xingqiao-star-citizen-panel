@@ -7,9 +7,15 @@ import zipfile
 
 PACK = 'navigation.xq'
 BUILD_KEY = None
-SCRIPTS = frozenset('nav_plans stations station_core planets relief planet_ui nav_hud space_data space_core nav_voice course space_ui metro chart_lines walk station3d navigator'.split())
+MAX_ASSET = 8 * 1024 * 1024
+SCRIPTS = frozenset((
+    'nav_plans stations station_core planets relief planet_ui nav_hud space_data space_core nav_voice course '
+    'nyx_catalog nyx_geo nyx_terrain nyx_models nyx_flight '
+    'space_ui metro chart_lines walk station3d navigator'
+).split())
+
 def protected(name):
-    return name.startswith('stations/') or name.endswith('.js') and name[:-3] in SCRIPTS
+    return name.startswith(('stations/','nyx/')) or name.endswith('.js') and name[:-3] in SCRIPTS
 
 def _api():
     # Use exactly the OpenSSL 3 DLL from the packaged Python runtime.
@@ -33,7 +39,7 @@ def transform(lib,key,name,payload,nonce=None):
     if not encrypt:
         nonce,tag,payload=payload[:12],payload[12:28],payload[28:]
         if len(tag)!=16:raise ValueError('truncated navigation asset')
-    if len(key)!=32 or len(nonce)!=12 or len(payload)>8388608:raise ValueError('navigation size')
+    if len(key)!=32 or len(nonce)!=12 or len(payload)>MAX_ASSET:raise ValueError('navigation size')
     aad=b'XQ-NAV-1/'+name.encode('utf8')
     out=C.create_string_buffer(len(payload)+32)
     size=C.c_int()
@@ -71,13 +77,17 @@ class Assets:
         if BUILD_KEY is not None and protected(name):
             try:
                 info=self.archive.getinfo(entry(name))
-                if info.compress_type!=zipfile.ZIP_STORED or info.file_size>8388636:raise ValueError('asset size')
+                if info.compress_type!=zipfile.ZIP_STORED or info.file_size>MAX_ASSET+28:raise ValueError('asset size')
                 data=self.archive.read(info)
             except (KeyError,zipfile.BadZipFile) as exc:
                 raise ValueError('navigation archive') from exc
             return transform(self.lib,BUILD_KEY,name,data)
         file=self.web/name
-        if file.is_symlink() or file.parent.is_symlink() or file.stat().st_size>8388608:raise ValueError('asset')
-        return file.read_bytes()
+        if file.is_symlink() or file.parent.is_symlink() or file.parent.is_junction():raise ValueError('asset')
+        size=file.stat().st_size
+        if size>MAX_ASSET:raise ValueError('asset size')
+        with file.open('rb') as stream:data=stream.read(size+1)
+        if len(data)!=size:raise ValueError('asset changed')
+        return data
     def close(self):
         if BUILD_KEY is not None:self.archive.close()

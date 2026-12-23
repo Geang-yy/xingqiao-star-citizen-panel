@@ -1,7 +1,19 @@
 'use strict';
 const kit=(()=>{
  const modes=['中文','EN','双语'],slots={helmet:'头盔',core:'胸甲',arms:'臂甲',legs:'腿甲',suit:'基底服',pack:'背包',w1:'武器 1',w2:'武器 2',w3:'武器 3',side:'副手',tool:'工具 1',tool2:'工具 2',held:'手持'};
- let lang=0,back=false,gear={},weapons=[],held=null;
+ const bodyParts={head:'头部',torso:'躯干',leftArm:'左臂',rightArm:'右臂',leftLeg:'左腿',rightLeg:'右腿'};
+ // Vector regions in the 480 x 600 equipment-art projection. Front is the
+ // default; back view mirrors arm/leg regions only. Colouring is additionally
+ // alpha-masked to the visible worn layers, so no blank/background is painted.
+ const regionPoints={
+  head:[[240,8],[224,14],[212,24],[204,38],[201,52],[202,68],[203,78],[207,88],[216,98],[228,105],[240,110],[252,105],[264,98],[273,88],[277,78],[278,68],[279,52],[276,38],[268,24],[256,14]],
+  torso:[[190,70],[202,70],[204,78],[208,88],[218,98],[230,106],[240,110],[250,106],[262,98],[272,88],[276,78],[278,70],[290,70],[299,100],[299,120],[299,140],[299,160],[315,180],[330,200],[330,240],[311,260],[305,276],[305,280],[178,280],[178,276],[169,260],[150,240],[150,200],[165,180],[181,160],[181,140],[181,120],[181,100]],
+  leftArm:[[480,0],[290,0],[290,70],[299,100],[299,120],[299,140],[299,160],[315,180],[330,200],[330,240],[330,270],[480,270]],
+  rightArm:[[0,0],[190,0],[190,70],[181,100],[181,120],[181,140],[181,160],[165,180],[150,200],[150,240],[150,270],[0,270]],
+  leftLeg:[[240,280],[480,280],[480,600],[240,600]],
+  rightLeg:[[0,280],[240,280],[240,600],[0,600]]
+ };
+ let lang=0,back=false,gear={},weapons=[],held=null,supplyRows=[];
  const blobs=new Map(),loading=new Map();
  try{lang=[0,1,2].includes(+localStorage.getItem('kitLanguage'))?+localStorage.getItem('kitLanguage'):0}catch(_){}
  function title(o,fallback='—'){
@@ -14,7 +26,7 @@ const kit=(()=>{
   if(d)show(d)
  }
  function clear(){
-  gear={};held=null;weapons=[];back=false;align.disconnect();
+  gear={};held=null;weapons=[];back=false;supplyRows=[];align.disconnect();
   resetList();hardpoints.clear();
   const modal=$('kitDialog');
   if(modal.open)modal.close();
@@ -39,7 +51,11 @@ const kit=(()=>{
    await loading.get(url)
   }
   if(!img.isConnected||session!==key)return;
-  if(blobs.has(url))img.src=blobs.get(url);
+  if(blobs.has(url)){
+   const body=img.closest('.kitBody');
+   if(!img._tintLoad){img._tintLoad=true;img.addEventListener('load',()=>syncTint(body))}
+   img.src=blobs.get(url);syncTint(body)
+  }
   else img.closest('.kitShape')?.classList.add('failed')
  }
  // Anchor callouts to the 480 x 600 projection even in wide or portrait cards.
@@ -60,31 +76,147 @@ const kit=(()=>{
   align.disconnect();
   const box=el.querySelector('.kitShape');
   if(box)align.observe(box);
-  el.querySelectorAll('img[data-piece]').forEach(picture)
+  el.querySelectorAll('img[data-piece]').forEach(picture);
+  syncTint(el)
  }
- function shape(g,removed){
+ function injuryTone(severity){
+  const s=String(severity||'');
+  if(/重|严/.test(s))return 'severe';
+  if(/中/.test(s))return 'moderate';
+  if(/轻|微/.test(s))return 'mild';
+  return ''
+ }
+ function injuryTints(f){
+  const parts=f?.injury?.parts||{},out=[];
+  for(const part of Object.keys(bodyParts)){
+   const v=parts[part];if(!v||v.status!=='injured')continue;
+   const tone=injuryTone(v.severity);if(!tone)continue;
+   const mirror=back&&['leftArm','rightArm','leftLeg','rightLeg'].includes(part);
+   const pts=regionPoints[part].map(p=>mirror?[480-p[0],p[1]]:p);
+   out.push('<div class="kitTintLayer" data-tint="'+part+'" data-part="'+part+'" data-tone="'+tone+'" aria-hidden="true"><svg viewBox="0 0 480 600" preserveAspectRatio="xMidYMid meet"><polygon points="'+pts.map(p=>p.join(',')).join(' ')+'"/></svg></div>')
+  }
+  return out.join('')
+ }
+  function syncTint(el){
+  if(!el)return;
+  const imgs=[...el.querySelectorAll('.kitFrame img[data-piece]')].filter(i=>i.complete&&i.naturalWidth>0&&/^blob:/.test(i.src));
+  for(const layer of el.querySelectorAll('.kitTintLayer')){
+   const chosen=imgs.filter(i=>layer.dataset.part==='torso'||!i.hasAttribute('data-pack'));
+   if(!chosen.length){layer.style.visibility='hidden';layer.style.maskImage='';layer.style.webkitMaskImage='';continue}
+   const mask=chosen.map(i=>'url("'+i.src+'")').join(',');
+   layer.style.maskImage=mask;layer.style.webkitMaskImage=mask;layer.style.visibility='visible'
+  }
+  }
+ const alphaCache=new WeakMap();
+ function alphaAt(img,u,v){
+  if(!img||!img.complete||!img.naturalWidth)return 0;
+  let data=alphaCache.get(img);
+  if(!data){
+   try{
+    const c=document.createElement('canvas');c.width=480;c.height=600;
+    const g=c.getContext('2d',{willReadFrequently:true});g.clearRect(0,0,480,600);g.drawImage(img,0,0,480,600);
+    data=g.getImageData(0,0,480,600).data;alphaCache.set(img,data)
+   }catch(_){return 0}
+  }
+  return data[(v*480+u)*4+3]||0
+ }
+ function hitSlot(fig,x,y){
+  const r=fig.getBoundingClientRect();if(!r.width||!r.height)return '';
+  const s=Math.min(r.width/480,r.height/600);
+  const u=Math.floor((x-(r.left+(r.width-480*s)/2))/s),v=Math.floor((y-(r.top+(r.height-600*s)/2))/s);
+  if(u<0||u>=480||v<0||v>=600)return '';
+  const imgs=[...fig.querySelectorAll('.kitFrame img[data-piece][data-slot]')];
+  for(let i=imgs.length-1;i>=0;i--){
+   const img=imgs[i],slot=img.dataset.slot;
+   if(!slot||!gear[slot])continue;
+   if(alphaAt(img,u,v)>24)return slot
+  }
+  return ''
+ }
+ function injuryNote(f){
+  const parts=f?.injury?.parts||{},active=[];
+  for(const part of Object.keys(bodyParts)){
+   const v=parts[part];if(!v||!['injured','treated'].includes(v.status))continue;
+   const treated=v.status==='treated';
+   const tone=treated?'':injuryTone(v.severity);
+   const cls='kitInjuryChip '+(treated?'treated':'hurt')+(tone?' tone-'+tone:'');
+   active.push('<span class="'+cls+'"'+(tone?' data-tone="'+tone+'"':'')+'><b>'+bodyParts[part]+'</b> · '+esc(treated?'已治疗':((v.severity||'伤势')+'，需 '+(v.treatment??'?')+' 级治疗'))+(good(v.time)?' <time>'+wall(v.time)+'</time>':'')+'</span>')
+  }
+  if(!active.length)return '<div class="kitInjuryNote unknown" role="status"><span>伤情未记录</span></div>';
+  const unknown=Object.keys(bodyParts).filter(part=>!parts[part]||parts[part].status==='unknown').length;
+  return '<div class="kitInjuryNote" role="status">'+active.join('')+(unknown?'<small>其余 '+unknown+' 个部位未记录</small>':'')+'</div>'
+ }
+ function crimeBadge(d){
+  const v=d?.crew?.crime;let state='missing',text='无数据';
+  if(!d||d.status!=='CONNECTED'){state='stale';text='过时'}
+  else if(typeof v==='number'&&Number.isFinite(v)){state='valid';text=String(v)}
+  return '<span class="kitCrime" data-crime="'+state+'" role="status" aria-label="犯罪等级：'+(state==='valid'?'当前 '+esc(text):text)+'"><small>犯罪等级</small><b>'+esc(text)+'</b></span>'
+ }
+ function supplies(f){
+  const groups=Array.isArray(f?.supplies?.groups)?f.supplies.groups:[];
+  let items=Array.isArray(f?.supplies?.items)?f.supplies.items:[];
+  if(!items.length&&groups.length){
+   items=[];
+   for(const g of groups)for(const port of (Array.isArray(g.ports)?g.ports:[]))items.push({...g,port,label:g.label||(typeof g.name==='string'?g.name:'')});
+  }
+  supplyRows=items.filter(x=>x&&x.code&&x.port);
+  const byPort=new Map(supplyRows.map(it=>[String(it.port||'').toLowerCase(),it]));
+  // Port topology from the game logs: chest=2 grenade slots, waist=8
+  // magazine/charge slots, legs=2 medPen + 2 oxyPen hemostatic slots.
+  // A missing/unknown occupant is shown as "-" (never guessed from port name).
+  const defs=[['chest','胸部挂载点 · 手雷',[['grenade',2]]],['waist','腰部挂载点 · 弹匣',[['magazine',8]]],['legs','腿部挂载点 · 止血针',[['medpen',2],['oxypen',2]]]];
+  const sections=defs.map(([key,label,specs])=>{
+   let no=0;const rows=[];
+   for(const [prefix,base] of specs){
+    let max=base;
+    for(const it of supplyRows){const m=new RegExp('^'+prefix+'_attach_(\\d+)$','i').exec(String(it.port||''));if(m)max=Math.max(max,+m[1])}
+    for(let i=1;i<=max;i++){
+     no++;const port=prefix+'_attach_'+i,it=byPort.get(port);
+     if(it){
+      const nm=title(it.name||it.label||it.code,it.label||it.code);
+      const at=good(it.time)?'最近挂载 '+wall(it.time):'最近挂载';
+      rows.push('<button type="button" class="kitSlotRow has-item" data-supply="'+esc(it.port)+'" data-code="'+esc(it.code)+'" title="'+esc(nm+' · '+port+' · '+at)+'" aria-label="'+esc(no+' 号位，'+nm+'，挂点 '+port+'，'+at)+'" aria-haspopup="dialog"><span class="kitSlotNo">'+no+':</span><span class="kitSlotName">'+esc(nm)+'</span></button>')
+     }else{
+      rows.push('<div class="kitSlotRow empty" aria-label="'+no+' 号位，空"><span class="kitSlotNo">'+no+':</span><span class="kitSlotName">-</span></div>')
+     }
+    }
+   }
+   return '<section class="kitSupGroup" data-location="'+key+'"><div class="kitSupCat">'+label+'</div><div class="kitSlotList">'+rows.join('')+'</div></section>'
+  }).join('');
+  const at=good(f?.supplies?.observed_at)?'截至 '+wall(f.supplies.observed_at):'最近观测';
+  return '<aside class="kitSupplies" role="group" aria-label="随身挂载点，最近观测"><div class="kitSupHead"><span>随身挂载点</span><small>'+at+'</small></div>'+sections+
+   '<small class="kitSupNote">空位显示 -；仅列最近日志挂载，不代表当前仍在或余量。</small></aside>'
+ }
+ function portLabel(port){
+  const m=/^(magazine|grenade|medpen|oxypen)_attach_(\d+)$/.exec(port||'');
+  if(!m)return port||'备用挂点';
+  const n={'magazine':'弹匣/电池','grenade':'手雷','medpen':'medPen','oxypen':'oxyPen'}[m[1]];
+  return n+' 槽 '+m[2];
+ }
+ function shape(g,removed,tints=''){
   const front=!back;
-  const art=['base',g.suit?.art,g.legs?.art,g.core?.art,g.arms?.art,g.helmet?.art,back?g.pack?.art:null];
-  const pieces=[...new Set(art.filter(v=>v&&/^[a-z0-9]{2,16}$/.test(v)))];
-  const markers=[['helmet',0,240,60,9],['core',0,199,149,41],['legs',0,192,425,73],['arms',1,357,143,12],['pack',1,298,181,44],['suit',1,267,314,69]];
-  const line=markers.map(([k,r,x,y,v])=>'<path class="'+(g[k]?'':'mute')+'" data-point="'+[x,y,r,v].join(',')+'"/><circle r=".85"/>').join('');
-  const buttons=markers.map(([k,r,x,y,v])=>'<button data-kit="'+k+'" style="top:'+v+'%;'+(r?'right':'left')+':0" '+(g[k]?'aria-haspopup="dialog" title="'+esc(title(g[k])).replaceAll('"','&quot;')+'"':removed[k]?'class="removed" disabled':'disabled')+'>'+slots[k]+(removed[k]&&!g[k]?'<small>已卸下</small>':'')+'</button>').join('');
-  return '<div class="kitShape"><div class="kitFrame '+(g.suit?.art?'':'template')+'">'+pieces.map((k,i)=>'<img alt="" data-piece="'+k+'-'+(front?'f':'b')+'.png" class="'+(i===0?'base':'')+'">').join('')+(g.helmet?.art?'':removed.helmet?'<svg class="bare" viewBox="0 0 480 600" aria-hidden="true"><path d="M221 102V86Q210 72 212 49Q213 26 240 26Q267 26 268 49Q270 72 259 86V102Z"/></svg>':'<img alt="" class="outline" data-piece="helm-'+(front?'f':'b')+'.png">')+'</div>'+
-   '<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">'+line+'</svg>'+buttons+'</div>'
+  const layers=[['suit','base'],['suit',g.suit?.art],['legs',g.legs?.art],['core',g.core?.art],['arms',g.arms?.art],['helmet',g.helmet?.art],back?['pack',g.pack?.art]:null].filter(x=>x&&x[1]&&/^[a-z0-9]{2,16}$/.test(x[1]));
+  const seen=new Set(),pieces=[];
+  for(const [slot,art] of layers){if(seen.has(art))continue;seen.add(art);pieces.push({art,slot})}
+  const packArt=back?g.pack?.art:null;
+  return '<div class="kitShape" title="点击人体部位查看装备详情"><div class="kitFrame '+(g.suit?.art?'':'template')+'">'+pieces.map((p,i)=>'<img alt="" draggable="false" data-piece="'+p.art+'-'+(front?'f':'b')+'.png" data-slot="'+p.slot+'"'+(p.art===packArt?' data-pack="1"':'')+' class="'+(i===0?'base':'')+'">').join('')+(g.helmet?.art?'':removed.helmet?'<svg class="bare" viewBox="0 0 480 600" aria-hidden="true"><path d="M221 102V86Q210 72 212 49Q213 26 240 26Q267 26 268 49Q270 72 259 86V102Z"/></svg>':'<img alt="" class="outline" data-piece="helm-'+(front?'f':'b')+'.png">')+'</div>'+tints+'</div>'
  }
- function body(f){
+ function body(f,d){
   gear=f.gear||{};held=f.hand||null;
   const removed=f.pack?.removed||{};
   const time=Math.max(0,...Object.values(removed),...Object.values(gear).map(e=>e.time||0));
   const layers=['helmet','core','arms','legs','suit','pack'].filter(k=>gear[k]);
   const unmapped=layers.filter(k=>!gear[k].art);
   const belt=['w1','w2','w3','side','tool','tool2'].filter(k=>gear[k]);
-  return '<div class="opBlock kitBody"><h3>'+ico('shield')+'个人装备<span class="kitFlip" role="group" aria-label="装备视图">'+
-   ['正面','背面'].map((n,i)=>'<button data-kit="view'+i+'" aria-pressed="'+(Number(back)===i)+'">'+n+'</button>').join('')+'</span></h3>'+
-   (layers.length||Object.keys(removed).length?shape(gear,removed):'<div class="kitEmpty">'+ico('shield')+'等待装备挂载记录</div>')+
+  const tints=injuryTints(f);
+  const side=supplies(f);
+  return '<div class="opBlock kitBody"><h3>'+ico('shield')+'个人装备<span class="kitTools">'+crimeBadge(d)+'<span class="kitFlip" role="group" aria-label="装备视图">'+
+   ['正面','背面'].map((n,i)=>'<button data-kit="view'+i+'" aria-pressed="'+(Number(back)===i)+'">'+n+'</button>').join('')+'</span></span></h3>'+
+   '<div class="kitMain">'+(layers.length||Object.keys(removed).length||tints?shape(gear,removed,tints):'<div class="kitEmpty">'+ico('shield')+'等待装备挂载记录</div>')+side+'</div>'+
    '<div class="kitCaption">'+(demo?'演示搭配':time?'装备更新 · '+wall(time):'仅显示本人日志')+
    (unmapped.length?' · '+unmapped.length+' 件仅文字':time?layers.length&&(!gear.helmet&&!removed.helmet||!gear.suit)?' · 缺失部位用体模':' · 点部位查看':'')+'</div>'+
-   '<div class="kitBelt">'+belt.map(k=>'<button data-kit="'+k+'" aria-haspopup="dialog"><span>'+slots[k]+'</span><b>'+esc(title(gear[k]))+'</b></button>').join('')+'</div></div>'
+   injuryNote(f)+
+   '<div class="kitBelt">'+belt.map(k=>'<button data-kit="'+k+'" aria-haspopup="dialog"><span>'+slots[k]+'</span><b>'+esc(title(gear[k]))+'</b></button>').join('')+'</div>'+'</div>'
  }
  function handheld(h){
   const labels=['瞄具','枪口','下挂','模块','弹匣'].filter(n=>n!=='模块'||h?.parts?.[n]);
@@ -179,6 +311,21 @@ const kit=(()=>{
   if(lastData)renderList(lastData);
   refreshPack(last)
  }
+ function inspectSupply(port){
+  const it=supplyRows.find(x=>x.port===port)||supplyRows.find(x=>x.code===port);if(!it)return;
+  const dlg=$('kitDialog');
+  const zh=it.name?.zh||it.label||it.code,en=it.name?.en||'';
+  const nm=title(it.name||{zh,en},zh);
+  const at=good(it.time)?'最近挂载 '+wall(it.time)+' · ':'';
+  dlg.setAttribute('aria-label','随身物品详情');
+  dlg.innerHTML='<form method="dialog"><header>'+ico('shield')+'<strong>随身挂载详情</strong><button>返回</button></header><div class="kitInspect">'+
+   '<h2>'+esc(nm)+'</h2>'+(en&&en!==zh&&lang===0?'<div>'+esc(en)+'</div>':'')+
+   '<p><b>日志挂点：</b>'+esc(it.port)+'（'+esc(portLabel(it.port))+'）</p>'+
+   '<p><b>日志物品：</b>'+esc(nm)+' · '+esc(it.code)+'</p>'+
+   '<p>'+esc(at)+'按日志观测，此槽位最近一次挂载记录；不代表当前仍在或剩余数量。物品名按日志物品 class 判断，不按挂点名称推断。</p>'+
+   (it.code?'<small class="kitCode">'+esc(it.code)+'</small>':'')+'</div></form>';
+  if(!dlg.open)dlg.showModal()
+ }
  function inspect(id){
   const dlg=$('kitDialog'),group=id.startsWith('gun')?weapons[+id.slice(3)]:null;
   const o=group?group[0].title:id==='held'?held?.item:gear[id]||held?.addons?.[id];
@@ -196,6 +343,8 @@ const kit=(()=>{
   if(!dlg.open)dlg.showModal()
  }
  document.addEventListener('click',e=>{
+  const sup=e.target.closest('[data-supply]');
+  if(sup){inspectSupply(sup.dataset.supply);return}
   const btn=e.target.closest('[data-kit]');if(!btn||btn.disabled)return;
   const id=btn.dataset.kit;
   if(id==='contents'||id==='history')return openPack(id);
@@ -205,6 +354,11 @@ const kit=(()=>{
    redraw();document.dispatchEvent(new Event('kitlanguage'))
   }else if(id==='view0'||id==='view1'){back=id==='view1';redraw()}
   else inspect(id)
+ });
+ document.addEventListener('click',e=>{
+  if(e.target.closest('[data-kit],[data-supply]'))return;
+  const fig=e.target.closest('.kitShape');if(!fig)return;
+  const slot=hitSlot(fig,e.clientX,e.clientY);if(slot)inspect(slot)
  });
  return {body,mount,clear,packCard,refreshPack,title,language,handheld,groups,weaponRows,get lang(){return lang}}
 })();

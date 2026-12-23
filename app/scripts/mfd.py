@@ -42,7 +42,7 @@ def crew(r):
                 temp=f(field(v,'body_temperature'),'current'),heart=f(v,'heart_rate'),
                 pressure=f(v,'pressure'),gravity=f(v,'gravity'),
                 outside=f(env,'external_temperature'),air=f(env,'breathable_atmosphere'),
-                radiation=f(env,'ambient_radiation_rate'),task=task)
+                radiation=f(env,'ambient_radiation_rate'),crime=f(state,'crime_stat'),task=task)
 
 def model_key(s):
     s=s.strip().lower().removeprefix('entityclassdefinition.')
@@ -214,6 +214,7 @@ class Host(http.server.ThreadingHTTPServer):
     def handle_error(self,*a):pass
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'
+    NYX_SUN='X-Nyx-Subsolar-Mdeg'
     def setup(self):
         super().setup();self.connection.settimeout(6)
         self.remote=hasattr(self.server,'share')
@@ -292,7 +293,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 i,lon,lat=map(int,raw.split(','))
                 if i>=32 or abs(lon)>180000000 or abs(lat)>90000000:return self.send_error(400)
                 raw=f'{i},{lon},{lat}'
-            self.server.app.planet_fix=(time.monotonic(),('['+raw+']').encode())
+            # Atlas slot 28 is NYX I. Store one snapshot, never combine separate fixes.
+            sun=self.headers.get_all(self.NYX_SUN,[])
+            if sun and (len(sun)!=1 or not raw or i!=28 or len(self.headers.get_all('X-Position'))!=1
+                        or not re.fullmatch(r'0|-?[1-9][0-9]{0,5}',sun[0]) or abs(int(sun[0]))>180000):
+                return self.send_error(400)
+            self.server.app.planet_fix=(time.monotonic(),('['+raw+']').encode(),*sun)
             return self.reply('application/json',b'{}')
         if self.path=='/navigation/fix':
             if self.remote or not self.allowed():return self.send_error(403)
@@ -438,8 +444,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply('application/json',data if time.monotonic()-stamp<1.65 else b'[]')
         if self.path=='/navigation/planet':
             if not self.allowed():return self.send_error(403)
-            stamp,data=app.planet_fix
-            return self.reply('application/json',data if time.monotonic()-stamp<1.6 else b'[]')
+            stamp,data,*sun=app.planet_fix
+            if time.monotonic()-stamp>=1.6:return self.reply('application/json',b'[]')
+            return self.reply('application/json',data,headers={self.NYX_SUN:sun[0]} if sun else None)
         if self.path=='/frame':
             if not self.allowed():return self.send_error(403)
             data=app.frame();typ='application/json'
@@ -448,6 +455,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not self.allowed():return self.send_error(403)
             try:typ,data=visual_media.read(ASSETS,self.path)
             except (OSError,ValueError):return self.send_error(404)
+        elif self.path.startswith('/nyx/'):
+            if not self.allowed():return self.send_error(403)
+            match=re.fullmatch(r'/nyx/([0-9a-f]{64})\.bin',self.path)
+            # BaseHTTPRequestHandler collapses multiple leading slashes in self.path.
+            if not match or self.requestline.split()[1]!=self.path:return self.send_error(404)
+            try:data=app.navigation.read(self.path[1:])
+            except (OSError,ValueError):return self.send_error(404)
+            if not 0<len(data)<=nav_store.MAX_ASSET or hashlib.sha256(data).hexdigest()!=match[1]:
+                return self.send_error(404)
+            typ='application/octet-stream'
         elif re.fullmatch(r'/stations/[0-9a-f]{64}\.(?:png|webp)',self.path):
             if not self.allowed():return self.send_error(403)
             try:data=app.navigation.read(self.path[1:])
@@ -537,7 +554,16 @@ class Display:
         self.files={}
         for name,t in [('index.html','text/html; charset=utf-8'),('mfd.css','text/css'),('mfd.js','text/javascript'),('fighter.svg','image/svg+xml'),('f8c.svg','image/svg+xml'),('instruments.js','text/javascript'),('lan.js','text/javascript'),('mobile.css','text/css')]:
             self.files['/' if name=='index.html' else '/'+name]=(t,(ASSETS/name).read_bytes())
-        for name,t in [('nav_voice.js','text/javascript'),('course.js','text/javascript'),('course.css','text/css'),('station3d.js','text/javascript'),('chart_lines.js','text/javascript'),('walk.js','text/javascript'),('metro.js','text/javascript'),('metro.css','text/css'),('space_data.js','text/javascript'),('space_core.js','text/javascript'),('space_ui.js','text/javascript'),('space.css','text/css'),('planets.js','text/javascript'),('relief.js','text/javascript'),('planet_ui.js','text/javascript'),('planets.css','text/css'),('stations.js','text/javascript'),('station_core.js','text/javascript'),('nav_hud.js','text/javascript'),('navigator.js','text/javascript'),('nav_plans.js','text/javascript'),('navigator.css','text/css'),('ordnance.js','text/javascript'),('mount_data.js','text/javascript'),('mounts.js','text/javascript'),('mounts.css','text/css'),('kit.js','text/javascript'),('kit.css','text/css'),('tactics.js','text/javascript'),('tactics.css','text/css'),('book.js','text/javascript'),('book.css','text/css')]:
+        # The same manifest drives local loading, LAN ticket delivery and packing.
+        for script in nav_store.SCRIPTS:
+            name=script+'.js'
+            self.files['/'+name]=('text/javascript',self.navigation.read(name))
+        for name,t in [
+            ('course.css','text/css'),('metro.css','text/css'),('space.css','text/css'),('planets.css','text/css'),
+            ('navigator.css','text/css'),('ordnance.js','text/javascript'),('mount_data.js','text/javascript'),('mounts.js','text/javascript'),
+            ('mounts.css','text/css'),('kit.js','text/javascript'),('kit.css','text/css'),('tactics.js','text/javascript'),
+            ('tactics.css','text/css'),('book.js','text/javascript'),('book.css','text/css'),('nyx.css','text/css'),
+        ]:
             self.files['/'+name]=(t,self.navigation.read(name))
         self.files['/cockpit.js']=('text/javascript',(ASSETS/'cockpit.js').read_bytes())
         self.files['/cockpit.css']=('text/css',(ASSETS/'cockpit.css').read_bytes())

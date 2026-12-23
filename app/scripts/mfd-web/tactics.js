@@ -122,7 +122,7 @@ function groundPanel(d){
  const task='<h3>'+ico('pin')+'任务目标<small>'+esc(t?'追踪合约':a?'日志合约':j.state||'等待同步')+'</small></h3>'+
    '<h2>'+esc(compact(title))+'</h2><div class="tObjective">'+esc(compact(target))+'</div>'+
    (t?.total?asGauge('目标 '+t.done+' / '+t.total,t.done/t.total,'var(--xq-amber)'):'');
- return '<div class="opBlock opVitals">'+vital+'</div>'+kit.body(f)+'<div class="opBlock opHand">'+equipment+'</div>'+
+  return '<div class="opBlock opVitals">'+vital+'</div>'+kit.body(f,d)+'<div class="opBlock opHand">'+equipment+'</div>'+
    '<div class="opBlock opObjective">'+task+'</div><div class="opBlock opAction">'+action+'</div><div class="opBottom">'+
    cell('位置',compact(d.place)||'—')+cell('外部温度',fix(c.outside,1,' °C'))+cell('气压',fix(c.pressure,2,' atm'))+cell('重力',fix(c.gravity,2,' G'))+cell('辐射',fix(c.radiation,3))+cell('停火区',d.safe==null?'—':d.safe?'是':'否')+'</div>'
 }

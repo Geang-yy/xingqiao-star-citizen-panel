@@ -1,6 +1,6 @@
 # 星桥 · 星际公民遥测组件多平台中文支持版
 
-**[下载 v2.0.0 · Windows x64 便携版](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.0.0/XingQiao-StarCitizen-Panel-v2.0.0.zip)**　·　[历史便携版 v1.2.0 · Windows x64](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v1.2.0/XingQiao-StarCitizen-Panel-v1.2.0.zip)　·　[所有公开版本](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases)
+**[下载 v2.5.0 · Windows x64 便携版](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.5.0/XingQiao-StarCitizen-Panel-v2.5.0.zip)**　·　[可选离线语音包](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.5.0/XingQiao-Optional-Offline-Speech-v2.5.0.zip)　·　[SHA-256 校验值](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.5.0/SHA256.txt)　·　[上一版 v2.0.0](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/tag/v2.0.0)　·　[所有公开版本](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases)
 
 星桥完全免费，没有任何收费项目。首次运行请阅读提示，点「我已完全了解，星桥没有任何付费项目」继续，点「退出」不启动服务。赞助完全自愿，仅用于维持后续开发，是否赞助都不影响任何功能。联系 QQ 344716567。
 
@@ -17,6 +17,14 @@
 **初次使用**　先看[快速开始](#快速开始便携-zip)。只想试着看图，可打开舰载仪表，点「导航 → 搜地图」浏览分区，或点「星图」选择目标。实时位置需要单独授权，详见[地图与导航](#地图与导航)。
 
 ---
+
+## v2.5.0 更新
+
+- **尼克斯导航**　在「星图」可搜索列夫斯基和 QV 站区，放大尼克斯 I 或在「星球」选择尼克斯 I 即可进入地表飞行。球形图与展开图共用目标。球体上方显示估算的当地太阳时和日出日落倒计时。
+- **机库与出入口**　更新机库甲板剖面和电梯标记，补上顿洛空港安检区到接驳电梯的地面，以及奥里森之围安检门与接驳站口等标记。改善 3840 × 2160 下的位置识别和列夫斯基已核实区域的自动切图。
+- **个人装备**　在「战术」查看按部位着色的伤情、犯罪等级及文字挂载。信息取自本人本机游戏日志的最近可读事件。缺少记录时无法推断身上是否还有物品或剩余多少弹药。
+
+**从旧版升级**　先取消旧版开机自启并从托盘彻底退出。将主包完整解压到新目录，运行「启动中文控制中心.cmd」。确认能正常使用后再按需开启自启。已导入 v2.0.0 离线语音模型的用户无需重复下载。GitHub 自动提供的 Source code 缺少运行环境和导航资源，日常使用请下载上方便携版。
 
 ## 功能
 
@@ -143,7 +151,7 @@ python -m venv .venv
 
 ## 任务与战斗日志
 
-在「任务」查看当前目标、任务动态和战斗记录。在控制中心「连接代码」可选择本机 LIVE/Game.log 或关闭读取。只读本次游戏日志，按事件类型提取中文任务、奖励和飞船摧毁信息。已配对的仪表可以看到摘要，原始日志和角色编号不随仪表数据发送。语音副驾驶提供三个独立的提醒选项，详见使用说明第八节。
+在「任务」查看当前目标、任务动态和战斗记录。在控制中心「连接代码」可选择本机 LIVE/Game.log 或关闭读取。只读本次游戏日志，按事件类型提取任务、奖励、飞船摧毁和可确认的装备、伤情、犯罪等级等信息。已配对的仪表可以看到摘要，原始日志和角色编号不随仪表数据发送。语音副驾驶提供三个独立的提醒选项，详见使用说明第八节。
 
 ## 离线载具舰影
 
@@ -170,6 +178,8 @@ python -m venv .venv
 电脑端「复盘」可管理本机记录。首次运行会从当前游戏日志还原可用的合约事件，生命体征从接入实时遥测开始采集。可暂停或清空复盘记录。具备量子能力且有有效遥测的飞船会在导航地图旁显示「量子导航」卡片，展开「飞行数据与记录」查看详情。数据范围和限制见[使用说明](使用说明.txt)第十节。
 
 ## 地图与导航
+
+在尼克斯 I 飞行时，星系坐标可用于星图定位。地表距离和方位需要有效的行星局部坐标。昼夜为估算值，一个当地昼夜等分为 24 小时，日出日落倒计时使用现实分秒。站区中心只供远距离找点，不能用于确定具体出入口。
 
 ### 从 18 区去空港
 

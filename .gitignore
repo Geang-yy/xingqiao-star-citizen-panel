@@ -59,3 +59,13 @@ app/scripts/mfd-web/ships.json
 /app/scripts/mfd-web/walk.js
 /app/scripts/ground_prompts.xqv
 /app/scripts/mfd-web/chart_lines.js
+
+# NYX navigation data, scripts and private local assets
+/app/scripts/mfd-web/nyx/
+/app/scripts/mfd-web/nyx_catalog.js
+/app/scripts/mfd-web/nyx_flight.js
+/app/scripts/mfd-web/nyx_geo.js
+/app/scripts/mfd-web/nyx_models.js
+/app/scripts/mfd-web/nyx_terrain.js
+/app/scripts/mfd-web/items/
+*.xqv

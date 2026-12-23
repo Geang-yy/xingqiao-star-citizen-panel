@@ -76,11 +76,17 @@
 #wayNearby button{margin:0 .25em .25em 0}
 #wayMapNote{color:#98aeca;font-size:.84em}
 #waySpots{display:grid;gap:.52em}
+#way #wayInspiration{display:block;width:100%;min-height:2.6em;background:#173456;color:#a6e2ff;border:1px solid #458ab9;border-radius:.55em;font-weight:650}
+#way #wayInspiration[aria-pressed=true]{background:#503c21;color:#ffdd91;border-color:var(--gold)}
+#way #wayInspiration[hidden]{display:none}
 .mapMinor{display:flex;align-items:center;justify-content:space-between;font-weight:600;color:var(--cy);font-size:.95em}
 .mapMinor small{font-weight:400;color:var(--soft)}
 #waySpotList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em;max-height:10.2em;overflow:auto;scroll-padding:4px}
 #way #waySpotList button{text-align:left;background:#2e4e721f;color:#c8ddf7;border:1px solid #9abded26;font-size:.88em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:.52em .63em;font-weight:500}
 #way #waySpotList button:before{content:"";display:inline-block;width:.52em;height:.52em;border:1.5px solid #7ac0ff;border-radius:50%;margin:0 .58em 0 .1em;vertical-align:.1em}
+#way #waySpotList button[data-access]{color:#8beae4;background:#1d6b7d21;border-color:#67cfd345}
+#way #waySpotList button[data-access]:before{border-radius:1px;border-color:#78e4e4;box-shadow:inset 0 0 0 2px #0c2539;background:#78e4e4}
+#way #waySpotList button[data-access=lift]:before{background:transparent}
 #way #waySpotList button:hover{background-color:#25486c;border-color:#59b5ff80}
 #way #waySpotList button[aria-pressed=true]{color:#ffdb87;background:#ffca5c16;border-color:#ffca5c92}
 #way #waySpotList button[aria-pressed=true]:before{border-color:var(--gold);background:var(--gold)}
@@ -202,7 +208,8 @@
 }
 
 
-#way #waySpotList button{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+#way #waySpotList{grid-auto-rows:max-content;align-content:start}
+#way #waySpotList button{white-space:normal;overflow-wrap:anywhere;line-height:1.45;height:auto;min-height:2.65em;text-wrap:balance}
 #way .wayMap{container-type:inline-size}
 @container (max-width:560px){
  #way .wayMap .wayModes{font-size:11px;left:5px;top:5px;gap:.05em}
