@@ -1,6 +1,6 @@
 # 星桥 · 星际公民遥测组件多平台中文支持版
 
-**[下载 v2.5.0 · Windows x64 便携版](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.5.0/XingQiao-StarCitizen-Panel-v2.5.0.zip)**　·　[可选离线语音包](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.5.0/XingQiao-Optional-Offline-Speech-v2.5.0.zip)　·　[SHA-256 校验值](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.5.0/SHA256.txt)　·　[上一版 v2.0.0](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/tag/v2.0.0)　·　[所有公开版本](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases)
+**[下载 v2.5.1 · Windows x64 便携版](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.5.1/XingQiao-StarCitizen-Panel-v2.5.1.zip)**　·　[可选离线语音包](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.5.1/XingQiao-Optional-Offline-Speech-v2.5.1.zip)　·　[SHA-256 校验值](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.5.1/SHA256.txt)　·　[上一版 v2.5.0](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/tag/v2.5.0)　·　[所有公开版本](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases)
 
 星桥完全免费，没有任何收费项目。首次运行请阅读提示，点「我已完全了解，星桥没有任何付费项目」继续，点「退出」不启动服务。赞助完全自愿，仅用于维持后续开发，是否赞助都不影响任何功能。联系 QQ 344716567。
 
@@ -17,6 +17,10 @@
 **初次使用**　先看[快速开始](#快速开始便携-zip)。只想试着看图，可打开舰载仪表，点「导航 → 搜地图」浏览分区，或点「星图」选择目标。实时位置需要单独授权，详见[地图与导航](#地图与导航)。
 
 ---
+
+## v2.5.1 修复
+
+- **游戏随动稳定性**　修复仪表短暂没有取帧或浏览器后台计时器降频时，读屏助手被 6 秒看门狗提前停止的问题；现在连续 120 秒没有轮询才回收，主动停止和进程退出仍然立即生效。
 
 ## v2.5.0 更新
 

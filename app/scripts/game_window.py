@@ -4,6 +4,11 @@ from ctypes import wintypes as W
 from pathlib import Path
 import hashlib, secrets, subprocess, threading, time
 
+# The dashboard can be throttled in the background, and a busy frame can
+# briefly delay the next poll.  Explicit stop and process exit are immediate;
+# this timeout only reclaims an orphaned capture helper.
+IDLE_STOP_SECONDS=120
+
 class Entry(C.Structure):
     _fields_=[('size',W.DWORD),('cnt',W.DWORD),('pid',W.DWORD),('heap',C.c_size_t),
               ('module',W.DWORD),('threads',W.DWORD),('parent',W.DWORD),
@@ -85,7 +90,7 @@ class Capture:
             time.sleep(.5)
             with self.lock:
                 if proc is not self.proc:return
-                expired=time.monotonic()-self.last>6
+                expired=time.monotonic()-self.last>IDLE_STOP_SECONDS
             if expired:
                 self.stop(proc,'仪表连接中断，已停止随动')
                 return
