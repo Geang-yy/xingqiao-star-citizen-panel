@@ -1,8 +1,15 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>星桥 · 舰载多功能显示器</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="星桥">
+<meta name="theme-color" content="#070e1c"><title>星桥 · 舰载多功能显示器</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="mfd.css"><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="cockpit.css"><link rel="stylesheet" href="book.css"><link rel="stylesheet" href="tactics.css"><link rel="stylesheet" href="kit.css"><link rel="stylesheet" href="mounts.css"><link rel="stylesheet" href="navigator.css"><link rel="stylesheet" href="planets.css"><link rel="stylesheet" href="space.css"><link rel="stylesheet" href="metro.css"><link rel="stylesheet" href="course.css"><link rel="stylesheet" href="nyx.css"></head>
 <body>
 <canvas id="skyfield" aria-hidden="true"></canvas>
+<section id="bridgeBoot" role="status"><div>
+ <strong>星桥　·　正在准备仪表</strong>
+ <div class="bootHelp"><p>如果长时间没有进入配对页，请在 Safari 或系统浏览器中打开电脑显示的地址。旧设备请先更新系统。</p>
+ <a id="bootRetry" href="/">重新打开配对页</a></div>
+</div></section>
 <main id="console">
 <header id="bridgeBar">
  <div class="mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 40 40 24 32 8 40 24 3Z" fill="currentColor"/><path d="M24 16 31 32 24 28 17 32Z" fill="#101e35"/><path d="M14 22C-8 39 10 41 30 29 42 22 50 11 33 16" stroke="currentColor" stroke-width="2.5" fill="none"/></svg><span>星桥</span></div>
@@ -90,6 +97,8 @@
 </div>
 <footer id="bridgeStatus"><button id="ann" data-symbol="bell">正在连接星桥</button><div class="stat">遥测频率 <b id="rate">—</b></div><div class="stat">本机 <b id="localFPS">—</b></div><div class="stat">服务器 <b id="server">—</b></div><div class="stat">延迟 <b id="ping">—</b></div><div class="stat">UTC <b id="clock">—</b></div></footer>
 </main>
+<aside id="screenTip" role="status" hidden><strong>已进入沉浸模式</strong><p id="screenHelp"></p><button id="screenGotIt" type="button">知道了</button></aside>
+<div id="linkNote" role="status" hidden>正在重连电脑…</div>
 <dialog id="replay" aria-label="战斗记录仪">
 <div class="rpHead"><strong>战斗记录仪</strong><span id="rpStatus" role="status"></span><button id="rpClose">返回仪表</button></div>
 <div id="rpBody"><aside><div id="rpTools"><button id="rpPause">暂停记录</button><button id="rpSplit">分段</button></div><div id="rpList"></div><button id="rpClear">清空复盘</button></aside><article id="rpMain"></article></div>
@@ -125,11 +134,11 @@
  <div id="notice" role="status"></div>
 </dialog>
 <section id="gate" hidden><div id="login">
- <strong>星桥　·　舰载仪表</strong><h1>连接这台电脑</h1>
- <p>在电脑仪表点「手机 / 平板」，输入屏幕上的六位配对码。</p>
+ <strong>星桥　·　舰载仪表</strong><h1><span>连接这台电脑</span><span class="resumeTitle">恢复仪表连接</span></h1>
+ <p>在电脑控制中心或仪表点「手机 / 平板」，输入显示的六位配对码。</p>
  <form id="codeForm"><input aria-label="六位配对码" id="digitsInput" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000">
  <button id="connect" class="primary">连接仪表</button></form>
- <div id="feedback" role="status"></div><small>只在可信内网使用。请勿输入游戏连接代码或密码。</small>
+ <div id="feedback" role="status"></div><small>仅限可信内网。不要输入游戏连接代码、小队码或密码。</small>
 </div></section>
 <dialog id="mountDialog" aria-label="武器挂点关联"></dialog>
 <dialog id="kitDialog" aria-label="装备详情"></dialog>

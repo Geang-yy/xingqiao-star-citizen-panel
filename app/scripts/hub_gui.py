@@ -47,6 +47,8 @@ class HubApp:
         ui.install(root)
         self.previews = {}
         self.mfd_host = None
+        self.mobile_dialog = None
+        self._mobile_count = None
         from bridge_voice import Voice
         self.pilot_voice = Voice(self.center.telemetry)
         import quantum_hud
@@ -105,7 +107,7 @@ class HubApp:
         self.switch.pack(side='right')
         self.hint = ui.label(content,color=ui.AMBER,size=13)
 
-        # A single route into the MFD. The only moving values are real telemetry.
+        # Desktop and phone share one telemetry host. Pairing does not open a browser.
         self.hero = hero = tk.Canvas(content,height=p(214),width=1,bg=ui.PANEL,
                                      highlightthickness=0,bd=0)
         hero.pack(fill='x')
@@ -120,15 +122,17 @@ class HubApp:
         self.status_var.trace_add('write',lambda *_:hero.itemconfigure(self._title,text=self.status_var.get()))
         self.age_var.trace_add('write',lambda *_:hero.itemconfigure(self._age,text=self.age_var.get()))
         self.mfd_button = ui.btn(hero,'打开舰载仪表 MFD',self.open_mfd,'Primary','mfd')
+        self.mobile_button = ui.btn(hero,'手机 / 平板',self.open_mobile,'Secondary','mobile')
+        self._mobile_state = hero.create_text(p(167),p(35),anchor='w',font=ui.font(hero,13,True),
+                                              fill='#73e5d3',text='')
         self.connect_button = ui.btn(hero,'连接代码',lambda:CodeDialog(root,self.center.telemetry),
                                      'Normal','key')
         self.check_button = ui.btn(hero,'验证遥测',
                                    lambda:CodeDialog(root,self.center.telemetry,verify=True),
                                    'Secondary','check')
-        x=p(30)
-        for button in (self.mfd_button,self.connect_button,self.check_button):
-            hero.create_window(x,p(169),anchor='w',window=button)
-            x+=button.winfo_reqwidth()+p(12)
+        self._actions = [(b,hero.create_window(p(30),p(169),anchor='w',window=b))
+                         for b in (self.mfd_button,self.mobile_button,self.connect_button,self.check_button)]
+        self._hero_compact=None
         hero.addtag_all('hero_info')
         hero.dtag(self._hero_image,'hero_info')
         self._hero_shift=0
@@ -217,7 +221,23 @@ class HubApp:
         self.hero.move('hero_info',0,shift-self._hero_shift)
         self._hero_shift=shift
 
+    def _arrange_actions(self,width):
+        p=lambda n:ui.px(self.root,n)
+        compact=width < p(706)
+        self._hero_compact=compact
+        self.mfd_button.configure(text='  电脑仪表' if compact else '  打开舰载仪表 MFD')
+        gap=p(8 if compact else 12)
+        x=p(22 if compact else 30)
+        used=sum(b.winfo_reqwidth() for b,_ in self._actions)+3*gap
+        if x+used>width-p(8):
+            gap=max(p(3),gap-(x+used-width+p(8)+2)//3)
+            x=max(p(6),min(x,(width-sum(b.winfo_reqwidth() for b,_ in self._actions)-3*gap)//2))
+        for button,item in self._actions:
+            self.hero.coords(item,x,p(169)+self._hero_shift)
+            x+=button.winfo_reqwidth()+gap
+
     def _panorama(self,event):
+        self._arrange_actions(event.width)
         # Coalesce resize storms. No animation or polling for the background.
         if self._art_job:
             self.root.after_cancel(self._art_job)
@@ -386,6 +406,7 @@ class HubApp:
             primary=chosen and not prompt
             button.configure(style='Glass.'+('Primary' if primary else 'Normal')+'.TButton',
                              image=ui.icon(self.root,glyph,18,ui.BG if primary else ui.DIM))
+        if self._hero_compact is not None:self._arrange_actions(self.hero.winfo_width())
 
     def follow(self):
         if self.nav_state=='idle':
@@ -513,14 +534,31 @@ class HubApp:
             with host.nav_lock:host.nav_command=(now+4,'stop')
             self.follow_state('idle','选择超时，请重新启动随动')
 
+    def _display(self):
+        if self.mfd_host is None:
+            import mfd
+            host=mfd.Display(self.center.telemetry)
+            host.voice=self.pilot_voice
+            host.squad=self.squad.client
+            self.mfd_host=host
+        return self.mfd_host
+
+    def open_mobile(self):
+        if self.mobile_dialog is not None and self.mobile_dialog.w.winfo_exists():
+            self.mobile_dialog.w.lift()
+            return
+        from mobile_dialog import MobileDialog
+        try:
+            share=self._display().share
+        except Exception:
+            messagebox.showerror('手机 / 平板','无法启动仪表服务，请检查星桥文件是否完整。',parent=self.root)
+            return
+        self.mobile_dialog=MobileDialog(self.root,share)
+
     def open_mfd(self):
         try:
-            import mfd
-            if self.mfd_host is None:
-                self.mfd_host = mfd.Display(self.center.telemetry)
-                self.mfd_host.voice = self.pilot_voice
-                self.mfd_host.squad = self.squad.client
-            if not self.show_existing_mfd():self.mfd_host.open()
+            host=self._display()
+            if not self.show_existing_mfd():host.open()
         except Exception as exc:
             self.show()
             messagebox.showerror('舰载仪表','无法打开仪表，请检查星桥文件和浏览器。'+type(exc).__name__,parent=self.root)
@@ -571,6 +609,12 @@ class HubApp:
             if host:
                 now=time.monotonic()
                 self.follow_poll(host,now)
+                # Also reflect pairing, closure and idle expiry initiated by the desktop MFD.
+                count=len(host.share.clients) if host.share.listener else None
+                if count!=self._mobile_count:
+                    self._mobile_count=count
+                    self.hero.itemconfigure(self._mobile_state,text=(
+                        '' if count is None else f'·  局域网共享中   {count} / 6 台'))
             snap = self.center.snapshot()
             self._update(snap)
         except Exception as e:

@@ -240,36 +240,115 @@ $('demo').onclick=()=>{demo=!demo;cockpitUI.modeChanged();setScene(0);show(demo?
 $('scene').onclick=()=>{setScene((scenario+1)%4);show(sample)};
 $('dim').onclick=()=>{const flag=document.body.classList.toggle('dim');$('dim').setAttribute('aria-pressed',flag);try{localStorage.setItem('dim',flag?'1':'0')}catch(_){}};
 try{if(localStorage.getItem('dim')==='1')$('dim').click()}catch(_){}
-$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>put('ann','请在浏览器菜单里选择全屏'))};
-if(!document.documentElement.requestFullscreen||!document.fullscreenEnabled)$('full').hidden=true;
-document.onfullscreenchange=()=>{const t=document.fullscreenElement?'退出全屏':'全屏';put('full',t);$('full').title=t;$('full').setAttribute('aria-label',t)};
+// Fullscreen is feature-detected. A regular iPhone tab can condense the bridge,
+// but only Safari or a Home Screen launch can hide Safari's own controls.
+(function bridgeScreen(){
+ const root=document.documentElement, btn=$('full'), info=$('screenTip'), panel=$('console');
+ const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+ const appleTouch=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
+ const active=()=>!!(document.fullscreenElement||document.webkitFullscreenElement||document.webkitCurrentFullScreenElement||document.webkitIsFullScreen);
+ const request=()=>{
+  if(typeof root.requestFullscreen==='function'&&document.fullscreenEnabled!==false)return root.requestFullscreen;
+  const old=root.webkitRequestFullscreen||root.webkitRequestFullScreen;
+  return typeof old==='function'&&document.webkitFullscreenEnabled!==false?old:null
+ };
+ const compact=()=>panel.classList.contains('immersive');
+ let attempt=0,waiting=false,limit,notice;
+ const hideInfo=()=>{clearTimeout(notice);info.hidden=true};
+ function sync(){
+  const native=active();
+  if(native){panel.classList.remove('immersive');hideInfo()}
+  const label=native?'退出全屏':compact()?'退出沉浸模式':request()?'全屏':'全屏显示（沉浸模式）';
+  btn.title=label;btn.setAttribute('aria-label',label);btn.setAttribute('aria-pressed',String(native||compact()));
+  btn.textContent=label;
+ }
+ function reset(){
+  ++attempt;waiting=false;clearTimeout(limit);hideInfo();
+  panel.classList.remove('immersive');sync()
+ }
+ function immersive(id){
+  if(id!==attempt||!waiting)return;
+  waiting=false;clearTimeout(limit);
+  if(active()||panel.hidden){sync();return}
+  panel.classList.add('immersive');sync();
+  if(standalone())return;
+  const safari=appleTouch();
+  $('screenHelp').textContent=safari?
+   '点右上角可恢复。要隐藏浏览器工具栏，请在 Safari 页面菜单选「隐藏工具栏」，或从「共享」添加到主屏幕。首次打开可能需要重新配对。':
+   '浏览器未提供全屏。已收起仪表工具栏，再点右上角的按钮即可恢复。';
+  info.hidden=false;notice=setTimeout(hideInfo,safari?15000:6000)
+ }
+ function changed(){
+  if(active()){waiting=false;clearTimeout(limit)}
+  sync()
+ }
+ for(const name of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(name,changed);
+ for(const name of ['fullscreenerror','webkitfullscreenerror'])document.addEventListener(name,()=>immersive(attempt));
+ window.addEventListener('pageshow',changed);
+ window.addEventListener('mfd-pairing-locked',reset);
+ $('screenGotIt').onclick=hideInfo;
+ btn.onclick=()=>{
+  if(active()){
+   const legacy=document.webkitExitFullscreen||document.webkitCancelFullScreen;
+   const exit=(document.fullscreenElement?document.exitFullscreen:legacy)||document.exitFullscreen||legacy;
+   if(exit)try{Promise.resolve(exit.call(document)).then(changed,changed)}catch(_){changed()}
+   return
+  }
+  if(compact()||waiting){reset();return}
+  const id=++attempt,open=request();
+  waiting=true;
+  if(!open){immersive(id);return}
+  limit=setTimeout(()=>immersive(id),1800);
+  // Invoke in the same tap handler, including WebKit implementations returning void.
+  try{Promise.resolve(open.call(root)).then(()=>{if(active())changed()},()=>immersive(id))}
+  catch(_){immersive(id)}
+ };
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&compact()&&!document.querySelector('dialog[open]')&&!e.defaultPrevented){
+   e.preventDefault();e.stopImmediatePropagation();reset()
+  }
+ },true);
+ sync()
+})();
 document.onkeydown=e=>{if(e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.target.closest?.('input,select,textarea,[contenteditable]')||document.querySelector('dialog[open]')||!$('gate').hidden||!$('cockpit').hidden||!$('ops').hidden||pane==='task')return;if(e.key==='ArrowLeft')change(-1);if(e.key==='ArrowRight')change(1)};
 async function poll(){
- if(lanMode&&!key)return;
- const activeKey=key;
- let ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),2000);
+ if(lanMode&&(!key||inactive()))return;
+ const epoch=frameEpoch,headers={'X-Bridge':key||''},ctl=new AbortController();
+ if(!lanMode&&pane==='squad'&&!demo)headers['X-Squad-Page']='1';
+ frameRequest=ctl;
+ let failed=false;
  try{
-  const headers={'X-Bridge':key||''};
-  if(!lanMode&&pane==='squad'&&!demo)headers['X-Squad-Page']='1';
-  let r=await fetch('/frame',{headers,signal:ctl.signal,cache:'no-store'});
-  if(activeKey!==key)return;
-  if(lanMode&&r.status===403)return lockView('此设备已断开，请在电脑上重新配对。');
-  if(!r.ok)throw Error();
-  const data=await r.json();if(activeKey!==key)return;last=data;
-  connected=last.status==='CONNECTED'&&!!last.ship
- }catch(_){if(activeKey!==key)return;last={status:'OFFLINE'};connected=false}
- finally{clearTimeout(timeout)}
- if(activeKey!==key)return;
+  const data=await timedJson('/frame',{headers},lanMode?3000:2000,ctl);
+  if(epoch!==frameEpoch)return;
+  if(typeof data?.status!=='string')throw Error('frame');
+  last=data;connected=data.status==='CONNECTED'&&!!data.ship
+ }catch(err){
+  if(epoch!==frameEpoch)return;
+  if(lanMode&&err.status===403)return lockView('此设备已断开或配对已过期，请在电脑上重新配对。');
+  failed=true;last={status:'OFFLINE'};connected=false
+ }finally{if(frameRequest===ctl)frameRequest=null}
+ if(epoch!==frameEpoch)return;
  if(!lanMode)globalThis.XQSquadPins?.update(demo?[]:last.squad);
- if(!demo)show(last);else if(pane==='flight')instruments(sample,'演示');
- if(lanMode&&!connected&&last.status==='OFFLINE'){
-  if(++misses>=5)return lockView('电脑暂不可达，请检查共享与无线网络。',true)
- }else misses=0;
- pollTimer=setTimeout(poll,document.hidden?1500:last.status==='CONNECTED'?100:800)
+ if(lanMode){
+  // A valid OFFLINE frame still proves that the PC and our session are reachable.
+  misses=failed?misses+1:0;
+  $('linkNote').hidden=!failed;
+  if(misses>=5)return lockView('连接暂时中断，正在自动重试。请检查共享和无线网络。',true)
+ }
+ const delay=lanMode&&failed?[400,800,1600,3000][misses-1]:document.hidden?1500:last.status==='CONNECTED'?100:800;
+ // A malformed instrument value or a stopped page must not leave polling orphaned.
+ try{
+  if(!demo)show(last);else if(pane==='flight')instruments(sample,'演示')
+ }finally{
+  if(epoch===frameEpoch&&!inactive())pollTimer=setTimeout(poll,delay)
+ }
 }
+if(typeof kit==='undefined'||typeof initTactics!=='function'||typeof startView!=='function')
+ throw Error('仪表资源加载不完整，请重新打开。');
 initInstruments();
 function utc(){put('clock',new Date().toISOString().slice(11,19))}
 utc();setInterval(utc,1000);startView();
+$('bridgeBoot').hidden=true;
 
 // Keep button names as text nodes. Telemetry may replace the text at any time.
 function dressBridge(){

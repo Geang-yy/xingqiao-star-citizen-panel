@@ -49,6 +49,12 @@ def symbol(name, size, color=BLUE):
     elif name == 'mfd':
         box(2,3,22,17,2.5)
         line(7,21,17,21);line(12,17,12,21);line(5,10,8,10,10,7,13,13,15,10,19,10)
+    elif name == 'mobile':
+        box(2,3,16,18,2)
+        d.rectangle(tuple(map(p,(9.5,7,17,19))),fill=(0,0,0,0))
+        box(11,8,22,22,2)
+        line(15,19,18,19,width=1.4)
+        line(5,15,8,15,width=1.4)
     elif name == 'locate':
         circle(4,4,20,20)
         for q in ((12,1,12,6),(12,18,12,23),(1,12,6,12),(18,12,23,12)):

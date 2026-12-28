@@ -183,3 +183,46 @@ html:has(#way[open]),body:has(#way[open]){overflow:hidden;height:100dvh;overscro
 @media(max-width:905px) and (orientation:portrait){
  body:has(#way[open]) #console{max-height:100dvh;overflow:clip}
 }
+
+#login:not(.resuming) .resumeTitle,#login.resuming h1 span:first-child,#login.resuming>p,#login.resuming>small{display:none}
+#login.resuming #feedback{min-height:3.2em}
+#bridgeBoot{display:none}
+html[data-lan=true] #bridgeBoot{display:grid;position:fixed;inset:0;z-index:900;place-items:center;background:#070e1c;color:#edf5ff;padding:16px;font:16px/1.6 var(--ui);overflow:auto}
+#bridgeBoot>div{width:min(100%,420px);padding:22px;border-radius:16px;border:1px solid #46678b;background:#101e35}
+#bridgeBoot strong{color:var(--gold);font-size:19px}
+#bootRetry{display:inline-block;color:#a7d7ff;padding:8px 0}
+#bridgeBoot .bootHelp{animation:pairHelp 0s 6s backwards}
+@keyframes pairHelp{from{visibility:hidden}to{visibility:visible}}
+html[data-lan=true] #bridgeBoot:not([hidden])~#console{visibility:hidden}
+/* A separate, reversible instrument layout for tabs without element fullscreen. */
+[data-symbol]::before{-webkit-mask:var(--symbol) no-repeat 50% 50%/contain}
+#bridgeActions #full{touch-action:manipulation}
+#bridgeActions #full[aria-pressed=true]{color:var(--gold);background:#ffca5c1a}
+#bridgeActions #full[aria-pressed=true]::before{transform:scale(.83);outline:1px solid transparent;--symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 9h7V2m6 0v7h7M2 15h7v7m6 0v-7h7' stroke='white' stroke-width='2.1' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#screenTip,#linkNote{position:fixed;z-index:95;right:max(12px,env(safe-area-inset-right,0px));top:max(54px,calc(env(safe-area-inset-top,0px) + 50px));width:min(376px,calc(100% - 24px));font:15px/1.6 var(--ui);color:var(--cy);background:#0b1b31fa;border:1px solid #50739c;border-radius:13px;box-shadow:0 12px 46px #0008;padding:15px 17px}
+#screenTip strong{color:var(--gold);font-size:17px}
+#screenHelp{margin:7px 0 10px}
+#screenGotIt{display:block;margin-left:auto;height:40px;background:var(--gold);color:var(--ink)}
+#screenTip{max-height:calc(100vh - 72px);max-height:calc(100dvh - 72px);overflow:auto}
+#linkNote{width:auto;max-width:calc(100% - 24px);top:max(10px,env(safe-area-inset-top,0px));left:50%;right:auto;transform:translateX(-50%);padding:7px 14px;color:var(--gold);border-color:#826437;white-space:nowrap;pointer-events:none}
+#console.immersive #bridgeBar{flex-wrap:nowrap;padding-block:0;gap:4px;min-height:42px;position:sticky;top:0;z-index:24;background:#0b182c}
+#console.immersive #bridgeBar :is(.mark,#live),#console.immersive #bridgeActions>button:not(#full){display:none}
+#console.immersive #views{order:initial;flex:1 1 0;min-width:0;height:42px}
+#console.immersive #bridgeActions{margin:0;border:0;padding:0}
+#console.immersive #full{min-width:42px;height:40px}
+@media(min-width:871px) and (min-aspect-ratio:11/10) and (min-height:486px){
+ #console.immersive{grid-template-rows:42px minmax(0,1fr) clamp(75px,13.8vh,152px) clamp(32px,5.1vh,64px)}
+ #console.immersive:is(.inDeck,.operating){grid-template-rows:42px minmax(0,1fr) clamp(32px,5.1vh,64px)}
+}
+@media(max-width:620px){
+ #bridgeActions #full{min-width:38px;min-height:38px}
+ #console.immersive #views button{padding-inline:clamp(3px,1.25vw,7px)}
+}
+@media(display-mode:standalone){
+ #bridgeBar{padding-top:env(safe-area-inset-top,0px)}
+ #console.immersive #bridgeBar{top:env(safe-area-inset-top,0px)}
+}
+@media(max-height:485px){#gate{align-items:start}#login{margin-block:auto}}
+#login #forgetLink{margin-top:8px;background:none;border-color:transparent;color:var(--soft)}
+#login #retry{margin-right:8px}
+#login #feedback{overflow-wrap:anywhere}

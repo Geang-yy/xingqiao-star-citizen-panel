@@ -51,6 +51,7 @@ class Share:
         self.app=app;self.handler=handler
         self.lock=threading.RLock();self.control=threading.Lock()
         self.listener=None;self.clients={};self.interfaces={};self.fails={}
+        self.closed=False
         self.clear()
     def clear(self):
         self.pin=self.ticket='';self.expiry=0;self.qr=[];self.fails.clear()
@@ -114,10 +115,36 @@ class Share:
             c=self.clients.get(token)
             if not c or self.listener is not srv or c['ip']!=ip:return None,None
             return c['id'],c['grant']
-    def manage(self,op,arg):
+    def close(self):
+        # An outstanding adapter query must not start a listener after application exit.
+        with self.lock:
+            self.closed=True
+            self.stop()
+
+    def _snapshot(self):
+        now=time.monotonic()
+        return dict(active=bool(self.listener),address=self.address if self.listener else None,
+                    options=[dict(ip=k,public=v[1]) for k,v in self.interfaces.items()],
+                    pin=self.pin,qr=self.qr,seconds=max(0,int(self.expiry-now)),
+                    devices=[dict(ip=c['ip'],id=c['id'],control=bool(c['grant']),online=now-c['seen']<20)
+                             for c in self.clients.values()])
+
+    def poll_local(self):
+        # Never stall the Tk event loop behind an adapter check or listener shutdown.
+        if not self.lock.acquire(blocking=False):return None
+        try:
+            self.prune()
+            return self._snapshot()
+        finally:
+            self.lock.release()
+
+    def manage(self,op,arg,cancel=None):
         with self.control:
-            if op in ('info','open') and not self.listener:self.interfaces=networks()
+            refresh=op in ('info','open') and not self.listener
+            choices=networks() if refresh else None
             with self.lock:
+                if self.closed or (cancel and cancel.is_set()):raise ValueError()
+                if refresh:self.interfaces=choices
                 self.prune()
                 if op=='open':
                     if arg not in self.interfaces or self.listener:raise ValueError()
@@ -135,7 +162,4 @@ class Share:
                     for t,c in list(self.clients.items()):
                         if c['id']==arg:self.clients.pop(t)
                 elif op not in ('info','status'):raise ValueError()
-                return dict(active=bool(self.listener),address=self.address if self.listener else None,
-                            options=[dict(ip=k,public=v[1]) for k,v in self.interfaces.items()],
-                            pin=self.pin,qr=self.qr,seconds=max(0,int(self.expiry-time.monotonic())),
-                            devices=[dict(ip=c['ip'],id=c['id'],control=bool(c['grant']),online=time.monotonic()-c['seen']<20) for c in self.clients.values()])
+                return self._snapshot()

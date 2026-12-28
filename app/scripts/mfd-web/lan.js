@@ -1,5 +1,6 @@
 'use strict';
 const lanMode=document.documentElement.dataset.lan==='true';
+if(lanMode)document.getElementById('bootRetry').onclick=e=>{e.preventDefault();location.reload()};
 let key='',pollTimer,misses=0,sharingTimer,requestSeq=0,qrStamp='',currentArt='',lastClients='';
 let linkSerial=0,retryKey='';
 const smallBtn=(id,title,click)=>{const e=document.createElement('button');e.type='button';e.textContent=title;e.id=id;e.onclick=click;return e};
@@ -15,12 +16,12 @@ async function loadArt(path,img){
  }catch(e){if(serial===linkSerial&&path===shownArt&&session===key){img.hidden=true;$('unmapped').hidden=false;shownArt=''}}
 }
 function store(value){
- key=value||'';
- try{if(key)sessionStorage.setItem('mfd',key);else sessionStorage.removeItem('mfd')}catch(_){}
+ key=value||'';remember(key)
 }
 function lockView(text,retry=false){
  linkSerial++;
- clearTimeout(pollTimer);misses=0;
+ stopFrames();clearTimeout(navTimer);misses=0;
+ if(!retry)retryStep=lostAt=0;
  // Modal layers live outside #console. Close nested dialogs first so a
  // disconnected device can never cover the pairing gate with the old chart.
  $('console').hidden=true;
@@ -37,72 +38,170 @@ function lockView(text,retry=false){
  for(const id of ['alternate','mission','outside','portable']){$(id).replaceChildren();$(id)._value=null}
  lastGraphic='';recordKey='';
  $('digitsInput').value='';$('gate').hidden=false;
- $('feedback').textContent=text;$('retry').hidden=!retryKey;
+ $('feedback').textContent=text;
+ $('codeForm').hidden=!!retryKey;
+ $('login').classList.toggle('resuming',!!retryKey);
+ $('retry').hidden=$('forgetLink').hidden=!retryKey;
  $('connect').disabled=$('retry').disabled=false;
- $(retryKey?'retry':'digitsInput').focus()
+ if(retryKey)scheduleRetry();else $('digitsInput').focus()
 }
-let navLoading;
+// Sessions belong to this tab. Never retry a PIN, a control action or a denied session.
+// The protected views use the same timeout API as newer browsers.
+if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout!=='function'&&typeof AbortController==='function'){
+ try{Object.defineProperty(AbortSignal,'timeout',{configurable:true,writable:true,value:function(ms){
+  const controller=new AbortController();
+  setTimeout(()=>controller.abort(),ms);
+  return controller.signal
+ }})}catch(_){}
+}
+let frameEpoch=0,frameRequest=null,retryTimer,retryStep=0,lostAt=0,suspended=false;
+function remember(token){
+ try{if(token)sessionStorage.setItem('mfd',token);else sessionStorage.removeItem('mfd')}catch(_){}
+}
+function stopFrames(){
+ ++frameEpoch;clearTimeout(pollTimer);clearTimeout(retryTimer);
+ if(frameRequest)frameRequest.abort();frameRequest=null;
+ $('linkNote').hidden=true
+}
+function inactive(){return lanMode&&(suspended||document.hidden)}
+async function timedJson(url,options,ms,ctl=new AbortController()){
+ // Older iPads lack AbortSignal.timeout. A hung response body must time out too.
+ let timer;
+ const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{reject(Error('timeout'));ctl.abort()},ms)});
+ const task=async()=>{
+  const response=await fetch(url,{...options,cache:'no-store',signal:ctl.signal});
+  if(!response.ok)throw Object.assign(Error('http'),{status:response.status});
+  return response.json()
+ };
+ try{return await Promise.race([task(),timeout])}finally{clearTimeout(timer)}
+}
+function scheduleRetry(){
+ if(!retryKey||inactive())return;
+ if(!lostAt)lostAt=Date.now();
+ if(Date.now()-lostAt>=600000){
+  $('feedback').textContent='连接已中断较久。可重试或在电脑上生成新配对码。';return
+ }
+ const delay=[1800,3000,5000,10000][Math.min(retryStep++,3)];
+ clearTimeout(retryTimer);
+ retryTimer=setTimeout(()=>{if(retryKey&&!inactive())enter(retryKey)},delay)
+}
+// Navigation may take longer than telemetry. Run each script at most once,
+// in dependency order. After a network error, continue at the first missing script.
+let navNext=0,navTask=null,navReady=false,navTimer,navTries=0,navStuck=false;
+const navTitle=title=>{put('navOpen',title);$('navOpen').title=title};
 async function loadNavigation(token){
- const r=await fetch('/navigation/scripts',{headers:{'X-Bridge':token},signal:AbortSignal.timeout(6000)});
- if(!r.ok)throw Error('pair');
- const {ticket}=await r.json();
- if(!/^[a-zA-Z0-9_-]{32}$/.test(ticket))throw Error('ticket');
- // Download in parallel, preserving the script order from index.html.
- await Promise.all(Array.from(document.querySelectorAll('script[data-nav]'),el=>new Promise((ok,fail)=>{
-  const script=document.createElement('script');script.async=false;
-  script.src='/navfiles/'+ticket+'/'+el.dataset.nav;
-  script.onload=ok;script.onerror=fail;document.body.append(script)
- })))
-}
-async function enter(token,serial=++linkSerial){
- if(serial!==linkSerial||!token)return;
- if(lanMode){
-  $('connect').disabled=$('retry').disabled=true;
-  if(token===retryKey){
-   // Keep the gate in front while checking a saved session after a timeout.
-   try{
-    const r=await fetch('/frame',{headers:{'X-Bridge':token},cache:'no-store',signal:AbortSignal.timeout(3000)});
-    if(serial!==linkSerial)return;
-    if(r.status===403)return lockView('此设备已断开，请在电脑上重新配对。');
-    if(!r.ok)throw Error()
-   }catch{
-    if(serial===linkSerial)lockView('电脑暂不可达，请检查共享与无线网络。',true);
-    return
-   }
+ if(document.readyState==='loading')await new Promise(done=>document.addEventListener('DOMContentLoaded',done,{once:true}));
+ const scripts=document.querySelectorAll('script[data-nav]');
+ if(!scripts.length)throw Error('empty navigation');
+ let ticket,expires=0;
+ while(navNext<scripts.length){
+  if(key!==token||inactive())return;
+  if(Date.now()>=expires){
+   const data=await timedJson('/navigation/scripts',{headers:{'X-Bridge':token}},6000);
+   if(!/^[a-zA-Z0-9_-]{32}$/.test(data.ticket))throw Error('ticket');
+   if(key!==token||inactive())return;
+   ticket=data.ticket;expires=Date.now()+24000
   }
-  try{await (navLoading??=loadNavigation(token))}
-  catch(e){
+  const file=scripts[navNext].dataset.nav;
+  await new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   // Removing a running <script> does not cancel execution in all engines.
+   // Give the user a reload action, never append a second copy on timeout.
+   const slow=setTimeout(()=>{navStuck=true;navTitle('重载导航')},10000);
+   function finish(){clearTimeout(slow);navStuck=false;script.onload=script.onerror=null}
+   script.async=false;script.src='/navfiles/'+ticket+'/'+file;
+   script.onload=()=>{finish();resolve()};
+   script.onerror=()=>{finish();script.remove();reject(Error('download'))};
+   document.body.append(script)
+  });
+  ++navNext
+ }
+ if(typeof $('navOpen').onclick!=='function'){navStuck=true;throw Error('navigation unavailable')}
+ navReady=true;navTitle('导航')
+}
+function prepareNavigation(){
+ if(!lanMode||navReady||navTask||navStuck||!key||inactive())return;
+ clearTimeout(navTimer);navTitle('导航…');
+ const token=key;
+ navTask=loadNavigation(token).catch(err=>{
+  if(token!==key)return;
+  if(err.status===403){lockView('此设备已断开，请在电脑上重新配对。');return}
+  navTitle(navStuck?'重载导航':'重试导航');
+  if(!navStuck&&navTries<3)navTimer=setTimeout(prepareNavigation,[900,2500,6000][navTries++])
+ }).finally(()=>{
+  navTask=null;
+  if(!navReady&&key&&key!==token)prepareNavigation()
+ })
+}
+function watchLink(){
+ $('navOpen').addEventListener('click',e=>{
+  if(navReady)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(navStuck){location.reload();return}
+  navTries=0;prepareNavigation()
+ },true);
+ function pause(){
+  suspended=true;stopFrames();clearTimeout(navTimer);
+  // A pending session check will be restarted in the foreground.
+  if(retryKey)++linkSerial
+ }
+ function resume(){
+  if(document.hidden)return;
+  suspended=false;
+  if(key){stopFrames();misses=0;poll();navTries=0;prepareNavigation()}
+  else if(retryKey)enter(retryKey)
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else resume()});
+ window.addEventListener('pagehide',pause);
+ window.addEventListener('pageshow',e=>{if(e.persisted||suspended)resume()});
+ window.addEventListener('online',resume)
+}
+async function enter(token,serial=++linkSerial,paired=false){
+ if(serial!==linkSerial||!token)return;
+ stopFrames();
+ $('connect').disabled=$('retry').disabled=true;
+ $('login').classList.add('resuming');
+ $('retry').hidden=$('codeForm').hidden=true;
+ $('forgetLink').hidden=false;
+ $('feedback').textContent=paired?'配对成功，正在打开仪表…':'正在验证上一次配对…';
+ retryKey=token;remember(token);
+ if(inactive())return;
+ if(!paired){
+  try{
+   const data=await timedJson('/frame',{headers:{'X-Bridge':token}},3500);
+   if(typeof data?.status!=='string')throw Error('frame')
+  }catch(err){
    if(serial!==linkSerial)return;
-   if(e.message==='pair'){navLoading=null;lockView('请重新配对。')}
-   else lockView('导航资源未加载完成，请刷新页面再连接。');
+   if(err.status===403)return lockView('此设备已断开或配对已过期，请在电脑上重新配对。');
+   lockView('暂时连不上电脑，正在自动重试。请检查共享和无线网络。',true);
    return
   }
-  if(serial!==linkSerial)return;
-  $('connect').disabled=$('retry').disabled=false;
-  retryKey='';$('retry').hidden=true
  }
+ if(serial!==linkSerial)return;
+ $('connect').disabled=$('retry').disabled=false;
+ retryKey='';retryStep=lostAt=misses=navTries=0;
+ $('retry').hidden=$('forgetLink').hidden=true;
  store(token);$('digitsInput').value='';$('console').hidden=false;$('gate').hidden=true;
- $('feedback').textContent='';misses=0;clearTimeout(pollTimer);poll()
+ $('feedback').textContent='';
+ poll();prepareNavigation()
 }
 async function pair(ticket){
- if($('connect').disabled)return;
+ if($('connect').disabled||retryKey||key)return;
  const serial=++linkSerial;
  $('connect').disabled=$('retry').disabled=true;$('feedback').textContent='正在连接…';
- const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),6000);
  try{
-  const res=await fetch('/pair',{method:'POST',headers:{'X-Pair':ticket},signal:ctl.signal});
+  const data=await timedJson('/pair',{method:'POST',headers:{'X-Pair':ticket}},7000);
   if(serial!==linkSerial)return;
-  if(!res.ok){
-   $('feedback').textContent=({410:'配对码已用过或已过期，请在电脑上生成新码。',429:'尝试次数过多，请在电脑上生成新码。',409:'连接已满，请在电脑端断开一台设备。'})[res.status]||'配对码不正确，请核对后重试。';
-   return
-  }
-  const data=await res.json();if(!data.token)throw Error();await enter(data.token,serial)
- }catch(_){if(serial===linkSerial)$('feedback').textContent='连接失败。请确认电脑仍在共享、设备在同一局域网。'}
- finally{clearTimeout(timeout);if(serial===linkSerial)$('connect').disabled=$('retry').disabled=false}
+  if(!data.token)throw Error('pair');
+  await enter(data.token,serial,true)
+ }catch(err){
+  if(serial!==linkSerial)return;
+  $('feedback').textContent=({403:'配对码不正确，请核对后重试。',410:'配对码已用过或已过期，请在电脑上生成新码。',429:'尝试次数过多，请在电脑上生成新码。',409:'连接已满，请在电脑端断开一台设备。'})[err.status]||'连接失败。请确认电脑仍在共享、设备在同一局域网。'
+ }finally{if(serial===linkSerial)$('connect').disabled=$('retry').disabled=false}
 }
 async function leave(){
- const prev=key;lockView('已退出仪表。');
- try{await fetch('/leave',{method:'POST',headers:{'X-Bridge':prev}})}catch(_){}
+ const prev=key||retryKey;lockView('已断开，可输入新的配对码。');
+ if(prev)try{await fetch('/leave',{method:'POST',headers:{'X-Bridge':prev}})}catch(_){}
 }
 function drawQr(lines){
  const canvas=$('qr');canvas.hidden=!lines?.length;
@@ -113,12 +212,18 @@ function drawQr(lines){
  ctx.fillStyle='#03151b';lines.forEach((line,y)=>[...line].forEach((bit,x)=>{if(bit==='1')ctx.fillRect((x+4)*9,(y+4)*9,9,9)}))
 }
 function stateUI(s){
+ $('notice').textContent='';
  $('setup').hidden=s.active;$('running').hidden=!s.active;
  if(!s.active){
   drawQr([]);put('digits','');
-  $('interface').replaceChildren(...s.options.map(opt=>new Option(opt.ip+(opt.public?'　·　Windows 公用网络':'　·　局域网'),opt.ip)));
+  const choices=JSON.stringify(s.options);
+  if($('interface').dataset.choices!==choices||!$('interface').options.length){
+   $('interface').replaceChildren(...s.options.map(opt=>new Option(opt.ip+(opt.public?'　·　Windows 公用网络':'　·　局域网'),opt.ip)));
+   $('interface').dataset.choices=choices
+  }
   $('enable').disabled=!s.options.length;
   if(!s.options.length)$('notice').textContent='未找到有网关的内网网卡。请连接家里的路由器后重试。';
+  if($('sharing').open)sharingTimer=setTimeout(()=>manage('status'),1200);
   return
  }
  drawQr(s.qr);
@@ -174,9 +279,11 @@ function startView(){
  $('demo').hidden=true;$('scene').hidden=true;
  header.append(smallBtn('leave','断开',leave));
  const retry=smallBtn('retry','重试连接',()=>enter(retryKey));$('login').append(retry);retry.hidden=true;
+ const forget=smallBtn('forgetLink','重新配对',leave);$('login').append(forget);forget.hidden=true;
+ watchLink();
  $('codeForm').onsubmit=e=>{e.preventDefault();let code=$('digitsInput').value.trim();if(/^\d{6}$/.test(code))pair(code);else put('feedback','请输入六位数字')};
  const invite=/^join=[a-zA-Z0-9_-]{27}$/.test(fragment);
  $('console').hidden=true;$('gate').hidden=false;
- if(saved&&!invite){retryKey=saved;enter(saved);return}
- if(invite)pair(fragment.slice(5))
+ if(saved&&!invite){enter(saved);return}
+ if(invite){remember('');pair(fragment.slice(5))}
 }

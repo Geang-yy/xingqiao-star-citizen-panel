@@ -243,7 +243,7 @@ function asGauge(name,v,color,vital=false){
 }
 function pathPoints(arr,scale){
  if(!arr.length)return '';
- const t=arr.at(-1)[0],x=v=>(598-(t-v[0])*.0198).toFixed(2),y=v=>(145-v[1]/scale*133).toFixed(2);
+ const t=arr[arr.length-1][0],x=v=>(598-(t-v[0])*.0198).toFixed(2),y=v=>(145-v[1]/scale*133).toFixed(2);
  return arr.map(p=>x(p)+','+y(p)).join(' ')
 }
 function flight(d){
@@ -266,7 +266,10 @@ function report(d){
 // Some localized objectives arrive with unexpanded format tokens. The SDK's
 // completed/total counts refer to objectives, never the parameters of their text.
 function missionText(text){
- return text.replace(/(?<!%)%(?:\d+\$)?(?:l{0,2}[sdiu]|S)(?![A-Za-z0-9_])/g,'—')
+ // Check the previous character in the callback. A lookbehind literal prevents
+ // the entire instrument script from parsing on iPadOS versions before 16.4.
+ return text.replace(/%(?:\d+\$)?(?:l{0,2}[sdiu]|S)(?![A-Za-z0-9_])/g,
+  (match,offset)=>text[offset-1]==='%'?match:'—')
 }
 let journalTab='now';
 function journalNav(j){

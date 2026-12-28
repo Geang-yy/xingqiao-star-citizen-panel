@@ -667,6 +667,6 @@ class Display:
         os.startfile(self.url)
     def close(self):
         self.game_capture.stop()
-        self.share.stop()
+        self.share.close()
         self.navigation.close()
         self.server.shutdown();self.server.server_close()
