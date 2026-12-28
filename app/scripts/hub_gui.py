@@ -426,7 +426,7 @@ class HubApp:
                     return
                 note='下一跳 · '+p[0]+'   按镜头指向'
             if self.hud_label.get()!=note:self.hud_label.set(note)
-            delay=55 if sel else 200
+            delay=25 if p and rect else 55 if sel else 200
         self.hud_job=self.root.after(delay,self.hud_tick)
 
     def follow_agree(self):

@@ -32,10 +32,10 @@ function lockView(text,retry=false){
  if(retryKey)key='';else store('');
  demo=false;connected=false;last={status:'OFFLINE'};
  window.dispatchEvent(new Event('mfd-pairing-locked'));
- events.length=0;liveArchive=[];currentWarnings.clear();series.length=0;pane='hull';tab=0;
+ events.length=0;liveArchive=[];currentWarnings.clear();series.length=0;pane=taskReturn='status';taskFromDeck=false;tab=0;
  show(last);clearArt();
  for(const id of ['alternate','mission','outside','portable']){$(id).replaceChildren();$(id)._value=null}
- lastGraphic='';previousContext=null;recordKey='';
+ lastGraphic='';recordKey='';
  $('digitsInput').value='';$('gate').hidden=false;
  $('feedback').textContent=text;$('retry').hidden=!retryKey;
  $('connect').disabled=$('retry').disabled=false;

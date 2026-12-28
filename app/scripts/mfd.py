@@ -215,6 +215,7 @@ class Host(http.server.ThreadingHTTPServer):
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'
     NYX_SUN='X-Nyx-Subsolar-Mdeg'
+    PLANET_SUN='X-Planet-Subsolar-Mdeg'
     def setup(self):
         super().setup();self.connection.settimeout(6)
         self.remote=hasattr(self.server,'share')
@@ -293,9 +294,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 i,lon,lat=map(int,raw.split(','))
                 if i>=32 or abs(lon)>180000000 or abs(lat)>90000000:return self.send_error(400)
                 raw=f'{i},{lon},{lat}'
-            # Atlas slot 28 is NYX I. Store one snapshot, never combine separate fixes.
-            sun=self.headers.get_all(self.NYX_SUN,[])
-            if sun and (len(sun)!=1 or not raw or i!=28 or len(self.headers.get_all('X-Position'))!=1
+            # Keep NYX I (slot 28) compatible with existing paired readers. Slots
+            # 0..27 have known axes. Never combine angles from different fixes.
+            nyx=self.headers.get_all(self.NYX_SUN,[])
+            other=self.headers.get_all(self.PLANET_SUN,[])
+            sun=nyx+other
+            if sun and (len(sun)!=1 or not raw or (i!=28 if nyx else i>=28) or len(self.headers.get_all('X-Position'))!=1
                         or not re.fullmatch(r'0|-?[1-9][0-9]{0,5}',sun[0]) or abs(int(sun[0]))>180000):
                 return self.send_error(400)
             self.server.app.planet_fix=(time.monotonic(),('['+raw+']').encode(),*sun)
@@ -446,7 +450,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not self.allowed():return self.send_error(403)
             stamp,data,*sun=app.planet_fix
             if time.monotonic()-stamp>=1.6:return self.reply('application/json',b'[]')
-            return self.reply('application/json',data,headers={self.NYX_SUN:sun[0]} if sun else None)
+            field=self.NYX_SUN if data.startswith(b'[28,') else self.PLANET_SUN
+            return self.reply('application/json',data,headers={field:sun[0]} if sun else None)
         if self.path=='/frame':
             if not self.allowed():return self.send_error(403)
             data=app.frame();typ='application/json'

@@ -75,7 +75,7 @@ body.dim :is(#way,#waySpace,#wayPlanet,#rail,#course,#wayAtlas,#omSurvey,#wayMar
  #console #bridgeBar{background:linear-gradient(115deg,#0d203a,#091323 63%,#101e36)}
  #console #craft{background:radial-gradient(ellipse at 50% 52%,#163964,#0c203c 54%,#091628)}
 }
-#craft,#mid,.taskView #mission{touch-action:pan-y}
+#craft,#alternate,#alternate .history,#mid,.taskView #mission,.taskView #mission article{touch-action:pan-y}
 #craft{grid-column:2;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);
  background:radial-gradient(ellipse at 50% 52%,#1a549159 0%,#0a1a3557 48%,#08142ad6 100%);
  border-color:#6388bb63;isolation:isolate;container-type:size}
@@ -187,7 +187,7 @@ body.dim :is(#way,#waySpace,#wayPlanet,#rail,#course,#wayAtlas,#omSurvey,#wayMar
 .stat b{color:#c9dcf6;font-size:.85rem;font-weight:500}
 /* Personnel, flight history, objectives and session events */
 #alternate{display:flex;flex-direction:column;gap:1rem;position:absolute;inset:0;padding:1.25rem;background:linear-gradient(135deg,#132848f7,#0a172dfc);overflow:auto}
-#console:not([data-focus-view=hull]) #craft:has(#alternate:not([hidden])) :is(.craftHead,.orbit){visibility:hidden}
+#console:not([data-focus-view=status]) #craft:has(#alternate:not([hidden])) :is(.craftHead,.orbit){visibility:hidden}
 .cap{display:flex;align-items:center;gap:.88rem;min-height:1.9rem;color:var(--txt);font-size:1.05rem}
 .cap span{margin-left:auto;color:var(--cy);font-size:.85rem}
 .cap button{height:2.05rem;font-size:.8rem}

@@ -173,7 +173,7 @@ const kit=(()=>{
     for(let i=1;i<=max;i++){
      no++;const port=prefix+'_attach_'+i,it=byPort.get(port);
      if(it){
-      const nm=title(it.name||it.label||it.code,it.label||it.code);
+   const nm=title(it.name||it.label||it.code,it.label||it.code);
       const at=good(it.time)?'最近挂载 '+wall(it.time):'最近挂载';
       rows.push('<button type="button" class="kitSlotRow has-item" data-supply="'+esc(it.port)+'" data-code="'+esc(it.code)+'" title="'+esc(nm+' · '+port+' · '+at)+'" aria-label="'+esc(no+' 号位，'+nm+'，挂点 '+port+'，'+at)+'" aria-haspopup="dialog"><span class="kitSlotNo">'+no+':</span><span class="kitSlotName">'+esc(nm)+'</span></button>')
      }else{
@@ -184,8 +184,13 @@ const kit=(()=>{
    return '<section class="kitSupGroup" data-location="'+key+'"><div class="kitSupCat">'+label+'</div><div class="kitSlotList">'+rows.join('')+'</div></section>'
   }).join('');
   const at=good(f?.supplies?.observed_at)?'截至 '+wall(f.supplies.observed_at):'最近观测';
-  return '<aside class="kitSupplies" role="group" aria-label="随身挂载点，最近观测"><div class="kitSupHead"><span>随身挂载点</span><small>'+at+'</small></div>'+sections+
-   '<small class="kitSupNote">空位显示 -；仅列最近日志挂载，不代表当前仍在或余量。</small></aside>'
+  const worn=['helmet','core','arms','legs','suit','pack'].map(id=>{
+   const item=gear[id],txt=title(item,f.pack?.removed?.[id]?'已卸下':'未记录');
+   return '<button class="kitWear" data-kit="'+id+'" '+(item?'aria-haspopup="dialog"':'disabled')+'><span>'+slots[id]+(item&&!item.art?' · 仅文字':'')+'</span><b>'+esc(txt)+'</b></button>'
+  }).join('');
+  return '<aside class="kitSupplies" role="group" aria-label="随身挂载和穿戴"><div class="kitSupHead">'+
+   tab('ports','','随身挂载',!wear)+tab('wear','','穿戴',wear)+'</div><div class="kitSupList" tabindex="0">'+
+   (wear?worn:sections)+'</div><small class="kitSupNote">'+(wear?'点名称查看装备详情':at+' · 挂载记录不含余量')+'</small></aside>'
  }
  function portLabel(port){
   const m=/^(magazine|grenade|medpen|oxypen)_attach_(\d+)$/.exec(port||'');
@@ -214,13 +219,13 @@ const kit=(()=>{
    ['正面','背面'].map((n,i)=>'<button data-kit="view'+i+'" aria-pressed="'+(Number(back)===i)+'">'+n+'</button>').join('')+'</span></span></h3>'+
    '<div class="kitMain">'+(layers.length||Object.keys(removed).length||tints?shape(gear,removed,tints):'<div class="kitEmpty">'+ico('shield')+'等待装备挂载记录</div>')+side+'</div>'+
    '<div class="kitCaption">'+(demo?'演示搭配':time?'装备更新 · '+wall(time):'仅显示本人日志')+
-   (unmapped.length?' · '+unmapped.length+' 件仅文字':time?layers.length&&(!gear.helmet&&!removed.helmet||!gear.suit)?' · 缺失部位用体模':' · 点部位查看':'')+'</div>'+
+    (unmapped.length?' <button data-kit="wear" class="kitMissing">'+unmapped.map(k=>slots[k]).join('、')+'仅文字 ›</button>':time?layers.length&&(!gear.helmet&&!removed.helmet||!gear.suit)?' · 缺失部位用体模':' · 点部位查看':'')+'</div>'+
    injuryNote(f)+
-   '<div class="kitBelt">'+belt.map(k=>'<button data-kit="'+k+'" aria-haspopup="dialog"><span>'+slots[k]+'</span><b>'+esc(title(gear[k]))+'</b></button>').join('')+'</div>'+'</div>'
+   '<div class="kitBelt">'+belt.map(k=>'<button data-kit="'+k+'" title="'+esc(title(gear[k]))+'" aria-haspopup="dialog"><span>'+slots[k]+'</span><b>'+esc(title(gear[k]))+'</b></button>').join('')+'</div>'+'</div>'
  }
  function handheld(h){
   const labels=['瞄具','枪口','下挂','模块','弹匣'].filter(n=>n!=='模块'||h?.parts?.[n]);
-  return '<h3>'+ico('gun')+'手持装备'+language()+'</h3>'+
+  return ''+
    '<button class="heldTitle" data-kit="held" aria-haspopup="dialog" '+(h?.item?'':'disabled')+'>'+esc(title(h?.item,h?.name||'暂无手持记录'))+'</button>'+
    (h&&good(h.time)?'<small>最近挂载　'+wall(h.time)+'</small>':'')+
    labels.map(n=>'<button class="opLine kitPart" data-kit="'+n+'" '+(h?.addons?.[n]?'':'disabled')+'><span>'+n+'</span><b>'+esc(title(h?.addons?.[n],h?.parts?.[n]||'—'))+'</b></button>').join('')+
@@ -246,71 +251,95 @@ const kit=(()=>{
   return '<div class="kitRowsHead"><span>当前席位遥测</span>'+language()+'</div>'+
    (rows.map(([n,v,,,size,color],i)=>'<button class="kitWeapon" data-kit="gun'+i+'"><span>'+esc(size||'武器')+' · ×'+weapons[i].length+'</span><b>'+esc(n)+'</b><strong style="color:'+color+'">'+esc(v)+'</strong></button>').join('')||'<p>暂无武器数据</p>')
  }
- let drawer='',serial=0,seen='',lastData;
- const dlg=document.getElementById('kitDialog');
  const bagIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true"><path d="M9 5V3h6v2M4 20V10a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v10q0 1-1 1H5q-1 0-1-1Z"/><path d="M8 21v-8h8v8M9 9h6M1 12v6h3m16 0h3v-6"/></svg>';
+ let section='contents',handKey='',historyOpen=false,serial=0,seen='',lastData=null,failed=false,active=false;
+ let rendered=null,renderLang=-1,bagHtml='',logHtml='',wear=false,packSession='';
+ function resetList(){
+  section='contents';handKey='';historyOpen=false;serial++;seen='';lastData=null;failed=false;active=false;
+  rendered=null;bagHtml=logHtml='';wear=false;packSession=''
+ }
+ function tab(id,icon,label,on){
+  return '<button type="button" data-kit="'+id+'" aria-pressed="'+on+'">'+icon+label+'</button>'
+ }
+ function list(items){
+  if(!lastData)return '<div class="kitWait">'+(failed?'同步失败 <button data-kit="retry">重试</button>':'正在同步…')+'</div>';
+  if(rendered!==lastData||renderLang!==lang){
+   rendered=lastData;renderLang=lang;
+   const row=e=>'<div class="kitItem"><b>'+esc(title(e.item))+'</b><strong>× '+esc(String(e.qty))+'</strong></div>';
+   bagHtml=lastData.items.map(row).join('');
+   logHtml=lastData.history.map(e=>'<div class="kitMove"><div><time>'+wall(e.time)+'</time><em>'+esc(e.action)+'</em><span>'+esc(e.place)+'</span></div>'+row(e)+'</div>').join('')
+  }
+  return (items?bagHtml:logHtml)||'<div class="kitWait">'+(items?(lastData.linked?'暂无已确认的物品':'未识别到当前背包'):'暂无存取记录')+'</div>'
+ }
  function packCard(f){
-  const p=f.pack||{},e=p.latest;
-  if(!f.pack||demo)return '<div class="kitPending">'+bagIcon+'<span>'+(demo?'演示模式不读取个人存取记录':'等待个人存取记录')+'</span></div>';
-  return '<div class="packBar"><button data-kit="contents">'+bagIcon+'背包'+(p.linked&&p.count?' · '+p.count+' 件':'')+'</button>'+
-   '<button data-kit="history">存取历史 ›</button></div>'+
-   (e?'<button class="packRecent" data-kit="history"><span>'+wall(e.time)+'　'+esc(e.action)+' · '+esc(e.place)+'</span><b>'+esc(title(e.item))+' × '+e.qty+'</b></button>':
-    '<small>'+(p.linked?'只统计日志中确认的物品':'等待背包挂载记录')+'</small>')
+  const p=f.pack,bag=section==='contents',name=title(f.gear?.pack,'随身背包');
+  const top='<div class="kitCardTabs" role="group" aria-label="随身装备">'+
+   tab('contents',bagIcon,'背包',!historyOpen&&bag)+tab('inHand',ico('gun'),'手持装备',!historyOpen&&!bag)+
+   '<button type="button" data-kit="history" aria-pressed="'+historyOpen+'" '+(demo||!p?'disabled':'')+'>'+ico('replay')+'存取历史</button>'+language()+'</div>';
+  if(historyOpen)return top+'<div class="kitList" data-section="history" tabindex="0" aria-label="存取历史">'+list(false)+'</div>'+
+   '<div class="kitStorage"><small>最近 80 条 · 仅统计日志记录</small><button type="button" data-kit="collapse" aria-label="收起存取历史，返回任务目标">收起</button></div>';
+  const panel=bag?'<div class="kitBagName"><b>'+esc(name)+'</b><span>'+(p?.linked?esc(String(p.count||0))+' 件':'')+'</span></div>'+
+   (demo||!p?'<div class="kitWait">'+(demo?'演示模式不读取个人物品':'等待背包记录')+'</div>':list(true)):
+    handKey?handheld(f.hand):'<div class="kitWait">当前未手持装备</div>';
+  return top+'<div class="kitList" data-section="'+section+'" tabindex="0" aria-label="'+(bag?'背包物品':'手持装备')+'">'+panel+'</div>'+
+   '<div class="kitStorage"><small>'+(bag?'仅统计日志已确认的物品':'根据最近手持记录切换')+'</small></div>'
  }
- function renderList(data){
-  lastData=data;
-  const showItems=drawer==='contents',rows=showItems?data.items:data.history;
-  const area=dlg.querySelector('.packScroll');
-  if(!area)return;
-  dlg.querySelectorAll('.packTabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kit===drawer)));
-  const caption=dlg.querySelector('.packNote');
-  caption.textContent=showItems?'仅列出本次日志追踪到的物品，数量可能与游戏库存不同。':'本次游戏最近 80 条记录，按时间倒序显示。';
-  const empty=showItems?(data.linked?'暂无已确认的背包物品':'未识别到当前背包'):'暂无存取记录';
-  const list=rows.map(e=>'<div class="packEvent"><div><time>'+wall(e.time)+'</time>'+
-   (showItems?'':('<strong>'+esc(e.action)+'</strong><span>'+esc(e.place)+'</span>'))+
-   '</div><div><b>'+esc(title(e.item))+'</b><em>× '+e.qty+'</em></div></div>').join('');
-  area.innerHTML=list||'<p>'+empty+'</p>';
-  area.setAttribute('aria-label',showItems?'背包物品':'存取历史')
- }
- async function refreshPack(d){
-  if(!drawer||!dlg.open)return;
-  if(demo||!d.field?.pack||d.status!=='CONNECTED'){dlg.close();return}
-  const stamp=JSON.stringify([d.field.pack,d.field.gear?.pack,d.field.gear?.helmet]);
+ // Request once per inventory revision, only while an inventory surface is visible.
+ // Never apply a late response to a new session, backpack, demo or hidden page.
+ async function refreshPack(d,visible){
+  if(!visible||d.status!=='CONNECTED'){if(active)resetList();return}
+  if(packSession!==key){resetList();packSession=key}
+  active=true;
+  const f=d.field||{},h=f.hand,now=h?.item?.code||h?.name||h?.item?.zh||'';
+  if(handKey!==now){handKey=now;section=now?'inHand':'contents'}
+  if(demo||!f.pack){
+   if(seen||lastData){serial++;seen='';lastData=rendered=null;bagHtml=logHtml='';failed=false}
+   historyOpen=false;return
+  }
+  const stamp=JSON.stringify([f.pack,f.gear?.pack?.code,f.gear?.pack?.time]);
   if(stamp===seen)return;
-  seen=stamp;
+  if(section!=='contents'&&!historyOpen){
+   if(seen){serial++;seen='';lastData=rendered=null;failed=false}
+   return
+  }
+  seen=stamp;lastData=null;failed=false;
   const token=++serial,session=key;
   try{
    const res=await fetch('/inventory',{method:'POST',headers:{'X-Bridge':session},cache:'no-store',signal:AbortSignal.timeout(4000)});
    if(!res.ok)throw Error();
    const data=await res.json();
-   if(serial!==token||session!==key||!drawer||!dlg.open)return;
-   dlg.querySelector('.packName').textContent=title(d.field.gear?.pack,'当前未确认背包');
-   renderList(data)
+   if(serial!==token||session!==key||!active||demo)return;
+   if(!Array.isArray(data.items)||!Array.isArray(data.history))throw Error();
+   lastData=data
   }catch(_){
-   if(serial===token&&drawer&&dlg.open){
-    lastData=null;
-    dlg.querySelector('.packScroll').textContent='未能同步，请重新打开。'
-   }
+   if(serial!==token||session!==key||!active||demo)return;
+   failed=true
+  }
+  redraw()
+ }
+ function switchPanel(id){
+  if(!active)return;
+  if(id==='retry'){seen='';failed=false}
+  else if(id==='history'||id==='collapse'){
+   if(demo||!last?.field?.pack)return;
+   historyOpen=id==='history'&&!historyOpen;
+   if(historyOpen&&failed)seen=''
+  }else{
+   if($('kitDialog').open)$('kitDialog').close();
+   historyOpen=false;section=id;if(failed)seen=''
+  }
+  redraw();
+  if(id==='collapse')$('ops').querySelector('[data-kit="history"]')?.focus({preventScroll:true});
+  if(historyOpen&&id==='history'){
+   const region=$('ops').querySelector('[data-section="history"]');
+   if(region){region.scrollTop=0;region.focus({preventScroll:true})}
   }
  }
- function resetList(){drawer='';seen='';lastData=null;serial++}
- dlg.addEventListener('close',()=>{if(!dlg.open)resetList()});
- function openPack(id){
-  if(demo||!last?.field?.pack)return;
-  if(!dlg.open||!drawer){
-   resetList();
-   dlg.setAttribute('aria-label','随身物资');
-   dlg.innerHTML='<form method="dialog" class="packWindow"><header>'+bagIcon+'<strong>随身物资</strong><button>返回</button></header>'+
-    '<div class="packName"></div><div class="packTabs"><button type="button" data-kit="contents">背包物品</button>'+
-    '<button type="button" data-kit="history">存取历史</button></div><section class="packScroll" tabindex="0">正在同步…</section><small class="packNote"></small></form>';
-   if(!dlg.open)dlg.showModal()
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!e.defaultPrevented&&historyOpen&&!document.querySelector('dialog[open]')){
+   e.preventDefault();switchPanel('collapse')
   }
-  drawer=id;
-  dlg.querySelectorAll('.packTabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kit===drawer)));
-  dlg.querySelector('.packScroll').scrollTop=0;
-  if(lastData)renderList(lastData);
-  refreshPack(last)
- }
+ });
  function inspectSupply(port){
   const it=supplyRows.find(x=>x.port===port)||supplyRows.find(x=>x.code===port);if(!it)return;
   const dlg=$('kitDialog');
@@ -347,7 +376,8 @@ const kit=(()=>{
   if(sup){inspectSupply(sup.dataset.supply);return}
   const btn=e.target.closest('[data-kit]');if(!btn||btn.disabled)return;
   const id=btn.dataset.kit;
-  if(id==='contents'||id==='history')return openPack(id);
+  if(['contents','inHand','history','collapse','retry'].includes(id))return switchPanel(id);
+  if(id==='ports'||id==='wear'){wear=id==='wear';redraw();return}
   if(id==='lang'){
    lang=(lang+1)%3;
    try{localStorage.setItem('kitLanguage',String(lang))}catch(_){}
@@ -360,5 +390,5 @@ const kit=(()=>{
   const fig=e.target.closest('.kitShape');if(!fig)return;
   const slot=hitSlot(fig,e.clientX,e.clientY);if(slot)inspect(slot)
  });
- return {body,mount,clear,packCard,refreshPack,title,language,handheld,groups,weaponRows,get lang(){return lang}}
+ return {body,mount,clear,packCard,refreshPack,title,language,groups,weaponRows,get historyOpen(){return historyOpen},get lang(){return lang}}
 })();

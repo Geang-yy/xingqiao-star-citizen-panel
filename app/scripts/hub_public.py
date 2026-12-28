@@ -16,8 +16,8 @@ import hub_style as ui
 REPO='Geang-yy/xingqiao-star-citizen-panel'
 HOME='https://github.com/'+REPO
 LATEST='https://api.github.com/repos/'+REPO+'/releases/latest'
-BASE='v2.5.1'
-QQ='344716567'
+BASE='v2.6.0'
+QQ='1141956528'
 NOTICE=USER_DIR/'free-notice-v1'
 CHECK=USER_DIR/'release-check-v1'
 QR=Path(__file__).with_name('sponsor.jpg')
@@ -75,7 +75,7 @@ def confirm(root):
     ui.flow(body,'所有功能均可免费使用，没有任何收费项目。',size=17,bold=True).pack(fill='x',pady=(4,16))
     box=ui.card(body,16)
     box.pack(fill='x')
-    ui.flow(box.panel,'无需购买、激活或付费解锁。如果有人向你售卖星桥，请停止付款，保留交易记录并联系 QQ '+QQ+'。').pack(fill='x')
+    ui.flow(box.panel,'无需购买、激活或付费解锁。如果有人向你售卖星桥，请停止付款，保留交易记录，并加入 QQ 群 '+QQ+' 联系管理员。').pack(fill='x')
     ui.rule(box.panel).pack(fill='x',pady=12)
     ui.flow(box.panel,'赞助完全自愿，仅用于维持后续开发。是否赞助都不影响任何功能。',color=DIM).pack(fill='x')
     auto=tk.BooleanVar(win,True)
@@ -153,7 +153,7 @@ class Footer:
         self.check.pack(side='left',padx=(0,ui.px(root,12)))
         self.auto=tk.BooleanVar(root,setting()=='free-v1:auto')
         ui.switch(left,self.auto,self.toggle,'自动检查').pack(side='left')
-        self.copy=ui.btn(right,'QQ  '+QQ,self.copy_qq,'Plain','copy')
+        self.copy=ui.btn(right,'QQ群 '+QQ,self.copy_qq,'Plain','copy')
         self.copy.pack(side='left')
         ui.btn(right,'GitHub 项目',lambda:webbrowser.open(HOME),'Plain','external').pack(side='left',padx=4)
         ui.btn(right,'自愿赞助',lambda:sponsor(root),'Plain','heart').pack(side='left')
@@ -182,10 +182,10 @@ class Footer:
             self.root.clipboard_clear()
             self.root.clipboard_append(QQ)
         except tk.TclError:
-            messagebox.showwarning('星桥','剪贴板暂时不可用，请手动复制 QQ '+QQ+'。',parent=self.root)
+            messagebox.showwarning('星桥','剪贴板暂时不可用，请手动复制 QQ 群号 '+QQ+'。',parent=self.root)
             return
-        self.copy.configure(text='  已复制 QQ')
-        self.root.after(1800,lambda:self.copy.configure(text='  QQ  '+QQ))
+        self.copy.configure(text='  已复制群号')
+        self.root.after(1800,lambda:self.copy.configure(text='  QQ群 '+QQ))
     def startup(self):
         if not self.auto.get() or self.pending:return
         try:

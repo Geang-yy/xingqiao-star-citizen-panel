@@ -104,20 +104,99 @@
 #ops :is(.kitPart,.heldTitle):enabled:after{content:"›";font-size:1.1em;line-height:1;float:right;color:var(--xq-pale)}
 #ops .kitPart:enabled b{margin-left:auto}
 #ops :is(.kitPart,.heldTitle):enabled:hover{background:#26588e40}
-#ops .packBar,#kitDialog .packTabs{display:flex;gap:6px}
-#ops .packBar,#ops .kitPending{margin-top:auto;border-top:1px solid var(--xq-line);padding-top:9px}
-#ops .packBar button,#kitDialog .packTabs button{
- flex:1;display:flex;gap:6px;align-items:center;justify-content:center;
- padding:.42em .28em;color:var(--xq-pale);font-size:.92em;line-height:1.3;min-height:35px
+#kitDialog .packTabs{display:flex;margin-top:12px}
+#kitDialog .packTabs button{flex:1;min-height:40px}
+#ops .kitCardTabs,#ops .kitStorage,#ops .kitBagName{display:flex;align-items:center;gap:.75em}
+#ops .opHand{container-type:inline-size;container-name:equipment}
+#ops .kitCardTabs{border-bottom:1px solid var(--xq-line);gap:clamp(.55em,3cqw,1.2em);white-space:nowrap}
+#ops .kitCardTabs [aria-pressed],#ops .kitSupHead button,#ops .kitStorage button,#ops [data-kit="collapse"],#ops .kitMissing{
+ display:inline-flex;align-items:center;gap:.4em;border:0;border-radius:0;background:transparent;color:var(--xq-sub);
+ padding:.35em 0;min-height:0;font-weight:600;font-size:1em;line-height:1.32
 }
-#ops .packBar svg,#ops .kitPending svg{height:1.2em;width:1.2em;flex:none}
-#ops .kitPending{display:flex;gap:8px;align-items:center;font-size:.86em;color:var(--xq-sub)}
-#ops .packRecent{
- width:100%;min-height:0;display:grid;gap:3px;font-size:.87em;background:transparent;
- border:0;text-align:left;padding:2px;white-space:normal
+#ops .kitCardTabs svg{height:1.16em;width:1.16em}
+#ops .kitCardTabs [aria-pressed]{position:relative;padding:.2em 0 .55em}
+#ops .kitCardTabs .kitLang{align-self:start}
+#ops .kitCardTabs [aria-pressed=true],#ops .kitSupHead [aria-pressed=true]{color:var(--xq-amber)}
+#ops .kitCardTabs button:disabled{opacity:.55}
+#ops .kitCardTabs [aria-pressed=true]::after{content:"";height:2px;position:absolute;bottom:-1px;left:0;right:0;background:currentColor;border-radius:2px}
+#ops .kitBagName{justify-content:space-between;font-size:1.05em;padding:.27em 0 .45em}
+#ops .kitBagName span{color:var(--xq-blue);font-size:.89em;flex:none}
+#ops .kitList{min-height:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#ops .kitWait{color:var(--xq-sub);font-size:.91em;padding:.65em 0}
+#ops .kitStorage{justify-content:space-between;gap:.38em;border-top:1px solid var(--xq-line);padding-top:.27em}
+#ops .kitStorage small{font-size:.76em}
+#ops .kitStorage button,#ops [data-kit="collapse"],#ops .kitMissing{color:var(--xq-pale);flex:none;font-size:.88em}
+#ops .kitStorage button:disabled{opacity:.57}
+#ops .kitMissing{padding:0 .2em;color:var(--xq-amber);white-space:normal}
+@media(min-width:975px){#ops .opHand.kitHistory{grid-area:1/3/3/4}}
+@media(min-width:641px) and (max-width:974px){#ops .opHand.kitHistory{grid-area:3/1/4/3}}
+@container equipment (max-width:22em){
+ #ops .kitCardTabs [aria-pressed]{gap:.23em}
+ #ops .kitCardTabs .kitLang{padding-inline:.46em}
 }
-#ops .packRecent span{color:var(--xq-sub);font-weight:400}
-#ops .packRecent b{font:600 1.08em/1.34 var(--ui)}
+@container equipment (max-width:19.5em){
+ #ops .kitCardTabs svg{display:none}
+ #ops .kitCardTabs{gap:.55em;font-size:.86em}
+}
+@container equipment (max-width:15.5em){
+ #ops .kitCardTabs{font-size:.8em;gap:.4em}
+ #ops .kitCardTabs .kitLang{padding-inline:.2em}
+}
+#ops .opObjective h3 small{font-size:.75em}
+#ops .kitItem,#ops .kitMove{padding:.51em 0;border-bottom:1px solid var(--xq-line)}
+#ops .kitItem{display:flex;align-items:baseline;justify-content:space-between;gap:.7em;font-size:.93em;line-height:1.3}
+#ops .kitItem b{font-weight:500;color:var(--xq-fg)}
+#ops .kitItem strong{flex:none;color:var(--xq-pale);font:600 1.05em/1.35 var(--xq-digit)}
+#ops .kitMove .kitItem{border:0;padding:.23em 0 0}
+#ops .kitMove>div:first-child{display:flex;color:var(--xq-sub);gap:.72em;font-size:.78em;flex-wrap:wrap}
+#ops .kitMove em{font-style:normal;color:var(--xq-blue)}
+#ops .kitMove time{font-family:var(--xq-digit)}
+#ops .kitSupHead{justify-content:flex-start;gap:1.15em}
+#ops .kitSupHead button{font-size:.88em;padding:0 0 .19em}
+#ops .kitSupList{display:flex;flex-flow:column;gap:.44em;min-height:0;overflow:auto;scrollbar-width:thin}
+#ops .kitSupList>*{flex:none}
+#ops .kitSupplies .kitSupNote{font-size:.7em;line-height:1.22}
+#ops .kitWear{font-size:.82em;line-height:1.3;width:100%;text-align:left;border:0;border-radius:0;background:none;display:grid;gap:.13em;padding:.23em 0;min-height:0;white-space:normal}
+#ops .kitWear span{color:var(--xq-sub);font-size:.91em;font-weight:400}
+#ops :is(.kitCardTabs,.kitStorage,.kitSupHead,.kitSupList,.opObjective) button:enabled:hover{color:var(--xq-amber)}
+@media(min-width:975px){
+ #ops .kitBody{gap:clamp(4px,.55vh,10px)}
+ #ops .kitMain{flex:1 1 0;min-height:0;gap:1em}
+ #ops .kitSupplies{flex:0 0 40%;min-width:0;max-width:none;gap:.43em;padding:0 0 0 .86em}
+ #ops .kitSupList{flex:1 1 auto;container:mounts / size;gap:.29em}
+ #ops .kitShape,#ops .kitEmpty{min-height:0}
+ #ops .kitBelt{grid-template-columns:repeat(3,minmax(0,1fr));gap:.36em}
+ #ops .kitBelt button{min-width:0;min-height:0;gap:1px;padding:.3em .52em}
+ #ops .kitBelt b{font-size:.89em}
+ #ops .kitBelt span{font-size:.74em}
+ #ops .kitCaption{font-size:.73em;line-height:1.28}
+ #ops .kitInjuryNote.unknown{padding:0}
+ #ops .kitSlotRow{line-height:1.2;font-size:clamp(11px,min(.81em,4.16cqh),20px)}
+ #ops .kitSlotName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #ops .kitSupCat{font-size:.73em}
+ #ops .kitSupGroup{gap:.16em}
+ #ops .kitWear b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(min-width:975px) and (max-height:890px){
+ #ops .kitSlotRow{font-size:clamp(11px,min(.8em,4.16cqh),18px)}
+ #ops .kitSupList{gap:.2em}
+ #ops .kitSupGroup{gap:1px}
+ #ops .kitSupplies{gap:.27em}
+}
+@container mounts (max-height:258px){
+ #ops .kitSlotRow.empty{display:none}
+ #ops .kitSupGroup:not(:has(.has-item)) .kitSupCat::after{content:"　—"}
+}
+@media(max-width:1150px){
+ #ops .kitCardTabs{font-size:.87em;gap:.7em}
+ #ops .kitTools{gap:.25em}
+ #ops .kitCardTabs .kitLang{padding-inline:.43em}
+}
+@media(max-width:974px){
+ #ops .kitList{max-height:min(46vh,380px)}
+ #ops .kitHistory .kitList{max-height:min(66vh,610px)}
+ #ops .kitSupList{overflow:visible}
+}
 @media(max-width:640px){
  #ops .kitMain{flex-direction:column;gap:6px}
  #ops .opBlock .kitShape{height:min(70vw,360px);min-height:220px;flex:none;width:100%}
@@ -125,17 +204,14 @@
  #ops .kitBelt button{min-height:54px}
  #ops .kitFlip button,#ops .kitLang{min-height:36px}
  #ops .kitCrime{min-height:36px}
- #ops .kitPart,#ops .packBar button,#ops .heldTitle{min-height:40px}
+ #ops .kitPart,#ops .kitStorage button,#ops .heldTitle{min-height:40px}
 }
 @media(min-width:975px) and (max-height:1250px){
  #ops .opHand{gap:clamp(4px,.5vh,8px)}
- #ops .opHand .packRecent{grid-template-columns:minmax(0,1fr) auto;align-items:center}
  #ops .kitPart{min-height:3.83vh}
 }
 @media(min-width:975px) and (max-height:890px){
- #ops .kitBelt button{min-height:40px;padding-block:.25em}
  #ops .kitPart{min-height:25px}
- #ops .packBar{padding-top:5px}
 }
 #rows.weaponList{display:flex;flex-direction:column;align-items:stretch;gap:7px;overflow:auto;padding:0 2px 7px}
 #rows .kitRowsHead{display:flex;flex:none;align-items:center;gap:.45em;color:var(--xq-sub);font-size:.87rem}
@@ -159,23 +235,3 @@
 #kitDialog .kitCode{border-top:1px solid var(--xq-edge);padding-top:11px;font:1em/1.42 var(--xq-digit);user-select:text;overflow-wrap:anywhere}
 #kitDialog .kitUnit{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--xq-line)}
 #kitDialog .kitUnit b{font-size:1.07em}
-#kitDialog .packWindow{max-height:min(650px,89dvh);gap:12px}
-#kitDialog .packWindow :is(.packTabs,.packName,.packNote){margin:0 18px}
-#kitDialog .packName{font-size:1.17em;line-height:1.4;font-weight:600}
-#kitDialog .packTabs button{min-height:40px}
-#kitDialog .packTabs button[aria-pressed=true]{background:#ffca5c15;border-color:#ffca5c6b;color:var(--xq-amber)}
-#kitDialog .packScroll{overflow-y:auto;min-height:70px;flex:0 1 auto;padding:0 18px}
-#kitDialog .packEvent{padding:12px 0;display:grid;gap:4px;border-top:1px solid var(--xq-line)}
-#kitDialog .packEvent>div{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-#kitDialog .packEvent>div:first-child{color:var(--xq-sub);font-size:.9em}
-#kitDialog .packEvent time{font-family:var(--xq-digit)}
-#kitDialog .packEvent strong{color:var(--xq-pale)}
-#kitDialog .packEvent b{flex:1;min-width:0;font-size:1.07em}
-#kitDialog .packEvent em{color:var(--xq-pale);font-weight:bold;font-style:normal}
-#kitDialog .packNote{line-height:1.45;padding:12px 0;border-top:1px solid var(--xq-edge)}
-@media(max-height:460px){
- #kitDialog .packWindow{gap:6px}
- #kitDialog .packName{display:none}
- #kitDialog .packTabs button{min-height:32px;padding:4px 0}
- #kitDialog .packNote{padding-block:7px}
-}

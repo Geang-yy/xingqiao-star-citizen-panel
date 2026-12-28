@@ -7,10 +7,9 @@
 <header id="bridgeBar">
  <div class="mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 40 40 24 32 8 40 24 3Z" fill="currentColor"/><path d="M24 16 31 32 24 28 17 32Z" fill="#101e35"/><path d="M14 22C-8 39 10 41 30 29 42 22 50 11 33 16" stroke="currentColor" stroke-width="2.5" fill="none"/></svg><span>星桥</span></div>
  <nav id="views" aria-label="仪表页面">
-  <button data-pane="hull" data-symbol="hull">舰况</button>
+  <button data-pane="status" data-symbol="status" aria-controls="upper lower ops" title="载具内查看舰况，步行或舱外活动时查看战术">状态</button>
   <button data-pane="flight" data-symbol="speed">飞行</button>
   <button id="navOpen" data-symbol="route" aria-haspopup="dialog">导航</button>
-  <button data-pane="crew" data-symbol="pilot">人员</button>
   <button data-pane="task" data-symbol="journal" aria-controls="mission">任务</button>
   <button id="bookOpen" data-symbol="archive" aria-haspopup="dialog">档案</button>
   <button id="replayOpen" data-symbol="replay" aria-haspopup="dialog" hidden>复盘</button>
@@ -33,7 +32,7 @@
   <div id="deckBar"><span id="receipt" role="status"></span><span id="deckInfo"></span></div>
  </div>
 </section>
-<section id="ops" hidden aria-label="战术与导航"></section>
+<section id="ops" hidden aria-label="步行与舱外状态"></section>
 <div id="upper">
 <section id="craft" class="field">
 <div class="craftHead">
@@ -55,7 +54,7 @@
 </g>
 <g id="systemPins" role="group" aria-label="系统告警"></g>
 </svg>
-<img id="ship" alt="舰船俯视图" hidden><span id="sketch" hidden>轮廓示意</span>
+<img id="ship" alt="舰船俯视图" draggable="false" hidden><span id="sketch" hidden>轮廓示意</span>
 <div id="unmapped"><span id="noIcon"></span><strong id="reason">等待遥测</strong><small id="hint">启动游戏并进入驾驶席</small><button id="tryDemo" hidden>查看演示</button></div>
 <div id="mountBox"><div id="mountMap" hidden></div></div><div id="mountJump" hidden></div>
 <div class="total" hidden>总护盾 <b id="shieldTotal">—</b></div>

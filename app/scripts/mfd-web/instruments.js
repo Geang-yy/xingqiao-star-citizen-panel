@@ -1,9 +1,9 @@
 'use strict';
 // Local instrument views. No actions, persistence of game data or network access.
-let pane='hull',scenario=0,baseDemo,previousContext,recordKey='',currentWarnings=new Map();
+let pane='status',scenario=0,baseDemo,recordKey='',currentWarnings=new Map();
 const events=[],series=[];
 let liveArchive=[];
-let taskReturn='hull',taskFromDeck=false;
+let taskReturn='status',taskFromDeck=false;
 let sampled=0,seriesEpoch='',lastGraphic='',frameView={},shownArt='',lastDemo=false;
 function shipImage(path){
  const src=/^(fighter\.svg|f8c\.svg|ships\/[a-f0-9]{64}\.png)$/.test(path)?path:'';
@@ -30,7 +30,7 @@ function setScene(n){
    suit:['base','TCS-4 基底服','TCS-4 Undersuit'],pack:['pack','彭布罗克背包','Pembroke Backpack'],
    w2:['','P8-AR 步枪','P8-AR Rifle'],tool:['','多功能工具','Multi-Tool']
   }).map(([k,[art,zh,en]])=>[k,{art,zh,en,time:1}]))};
- pane=n===3?'crew':'hull';tab=0;previousContext=null;
+ pane=taskReturn='status';taskFromDeck=false;tab=0;
 }
 function initInstruments(){
  // Prefer the browser's trusted activation for window and permission controls.
@@ -75,7 +75,7 @@ function initInstruments(){
   crew:{task:{title:'补给运输',description:'把剩余两箱补给送到空间站货运中心。',done:2,total:4},vitals:[.97,.98,.72,.65],temp:36.7,heart:78,pressure:1.01,gravity:1,outside:21.2,air:true,radiation:0,movement:3,role:1}};
  setScene(0);
  document.querySelectorAll('[data-pane]').forEach(el=>el.onclick=()=>choose(el.dataset.pane));
- $('ann').onclick=()=>choose(pane==='log'?(frameView.ship?'hull':frameView.crew?'crew':'hull'):'log');
+ $('ann').onclick=()=>choose(pane==='log'?'status':'log');
  $('mission').addEventListener('click',e=>{
   const tab=e.target.closest('[data-journal]');
   if(tab){
@@ -92,7 +92,7 @@ function initInstruments(){
   }
  });
  initTactics();
- const panes=['hull','flight','crew','task','log'];
+ const panes=['status','flight','task','log'];
  for(const node of [$('mid'),$('craft'),$('mission')]){
   let start;
   node.addEventListener('pointerdown',e=>{if(e.target.closest('button')||(node.id==='mission'&&pane!=='task'))return;start=[e.clientX,e.clientY]});
@@ -110,7 +110,7 @@ function initInstruments(){
  });
 }
 function choose(next){
- autoReturn='';
+ if(next==='hull'||next==='crew')next='status';
  if(next==='task'&&pane!=='task'){
   journalTab='now';
   taskReturn=pane;
@@ -150,20 +150,15 @@ function logWarnings(d,context){
  const alertText='告警'+(hot.length?' '+hot.length:'');if(badge.textContent!==alertText)badge.textContent=alertText;
  return {list,state,hit:issues.has('受击')};
 }
+// 载具帧优先。只切换状态页内容，任务、告警和飞行页保留用户的选择。
+function onFoot(d){
+ return !d.ship&&d.status==='CONNECTED'&&d.game===3&&[1,2].includes(d.crew?.movement)
+}
 function instruments(d,msg){
  frameView=d;
- const foot=!d.ship&&d.game===3&&[1,2].includes(d.crew?.movement);
+ const foot=onFoot(d);
  const context=foot?'foot':d.ship?'ship':'wait';
- if(previousContext!==context){
-  if(pane==='task'){
-   if(foot)taskReturn='crew';
-   else if(previousContext==='foot'||context==='wait')taskReturn='hull'
-  }else if(foot)pane='crew';
-  else if(context==='ship'&&previousContext==='foot')pane='hull';
-  else if(context==='wait'&&pane!=='log')pane='hull';
-  previousContext=context;
- }
- navigateOps(d,foot);
+ navigateOps(d);
  $('scene').hidden=!demo;
  if(demo)put('live',['演示 · 短剑','演示 · F8C','演示 · 受损','演示 · 步行'][scenario]);
  else if(foot)put('live',d.crew.movement===2?'舱外活动':'步行中');
@@ -245,13 +240,6 @@ function asGauge(name,v,color,vital=false){
  let bar=good(v)?Math.round(clip(v)*1000)/10:0;
  return '<div class="life"><div class="row">'+esc(name)+'<b'+(vital?' style="color:'+color+'"':'')+'>'+pct(v)+'</b></div><div class="bar"><i style="width:'+bar+'%;background:'+color+'"></i></div></div>'
 }
-function person(d){
- const a=d.crew||{},v=a.vitals||[],state=['','驾驶员','炮手','舰员'][a.role]||['未报告','地面步行','舱外活动','在座'][a.movement]||'等待遥测';
- const info=a.air==null?'未知':a.air?'可呼吸':'不可呼吸';
- return caption('人员状态',state)+'<div class="vitals">'+['生命值','血氧','饱食度','水分'].map((n,i)=>asGauge(n,v[i],vitalColor(v[i]),true)).join('')+'</div><div class="kv">'+
- cell('心率',fix(a.heart,0,' bpm'),'',heartBand(a.heart).tone)+cell('核心体温',fix(a.temp,1,' °C'))+cell('环境温度',fix(a.outside,1,' °C'))+
- cell('重力',fix(a.gravity,2,' G'))+cell('气压',fix(a.pressure,2,' atm'))+cell('环境空气',info,a.air===false?'bad':'')+'</div>'
-}
 function pathPoints(arr,scale){
  if(!arr.length)return '';
  const t=arr.at(-1)[0],x=v=>(598-(t-v[0])*.0198).toFixed(2),y=v=>(145-v[1]/scale*133).toFixed(2);
@@ -315,7 +303,7 @@ function missionCard(d,expanded){
  const missing=shownGoal!==objective||shownTitle!==title;
  const note=missing?(shownGoal!==objective&&/波次/.test(objective)?
   '游戏未传回波次数，请在游戏内查看。':'部分任务信息未传回，请在游戏内查看。'):'';
- const dest=taskFromDeck?'操控台':({hull:'舰况',crew:'人员',flight:'飞行',qt:'量子',log:'告警'}[taskReturn]||'仪表');
+ const dest=taskFromDeck?'操控台':({status:'状态',flight:'飞行',qt:'量子',log:'告警'}[taskReturn]||'仪表');
  const back=expanded?'<button id="taskBack">‹ 返回'+dest+'</button>':'';
  const j=d.journal;
  if(!j)journalTab='now';
@@ -333,7 +321,7 @@ function missionCard(d,expanded){
 }
 function walkPanel(d){
  const expanded=pane==='task';
- const walk=!d.ship&&d.game===3&&[1,2].includes(d.crew?.movement)&&(expanded||['crew','log'].includes(pane));
+ const walk=onFoot(d)&&(expanded||pane==='log');
  document.body.classList.toggle('walking',walk);
  document.body.classList.toggle('taskView',expanded);
  for(const id of ['outside','portable'])$(id).hidden=!walk;
@@ -358,9 +346,9 @@ function drawAlternate(d){
  drawOps(d);
  document.querySelectorAll('[data-pane]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.pane===pane&&!$('console').classList.contains('inDeck'))));
  if($('console').dataset.focusView!==pane)$('console').dataset.focusView=pane;
- const el=$('alternate');el.hidden=pane==='hull'||pane==='task';
+ const el=$('alternate');el.hidden=pane==='status'||pane==='task';
  if(el.hidden){lastGraphic='';return}
- const html=pane==='log'?report(d):pane==='flight'?flight(d):person(d);
+ const html=pane==='log'?report(d):flight(d);
  if(html===lastGraphic)return;
  const old=el.querySelector('.history')?.scrollTop||0;
  lastGraphic=html;el.dataset.type=pane;el.innerHTML=html;

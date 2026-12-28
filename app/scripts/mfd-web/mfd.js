@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id),put=(id,v)=>{let t=v??'—';if($(id).textContent!==String(t))$(id).textContent=t};
 const iconPaths={
 route:'M12 3 21 21 12 17 3 21 12 3ZM12 9v6',
+status:'M2 12h5l3-8 4 16 3-8h5',
 pilot:'M5 21v-2a7 5 0 0 1 14 0v2M12 3a4.4 4.4 0 1 1 0 8.8 4.4 4.4 0 1 1 0-8.8',
 journal:'M8 5H5v16h14V5h-3M9 3h6v4H9ZM9 12h6m-6 4h5',
 archive:'M12 7Q8 4 3 5v14q5-1 9 2 4-3 9-2V5q-5-1-9 2v14',
@@ -186,7 +187,6 @@ function panel(d){
 const statusText={CONNECTING:'连接中',NO_GAME:'等待游戏启动',NEED_PASS:'请在控制中心填写连接代码',BAD_PASS:'请在控制中心更新连接代码',COOLDOWN:'遥测限流，正在重连',ERROR:'遥测暂不可用',STALE:'遥测已暂停',OFFLINE:'控制中心已断开'};
 function onOff(v){return v==null?'—':v?'开启':'关闭'}
 function show(d){
- kit.refreshPack(d);
  const active=d.status==='CONNECTED';let msg=active?(d.ship?'遥测在线':d.game===1?'游戏菜单':d.game===2?'游戏载入中':'等待进入载具'):(statusText[d.status]||'等待游戏');
  put('live',demo?'演示数据':msg);$('live').className=demo?'warn':active?'ok':'';
  put('demo',demo?'返回实时':'演示模式');

@@ -2,6 +2,7 @@
 import ctypes as C
 from ctypes import wintypes as W
 import math
+import time
 
 def project(cam,fov,vector,w,h,edge=False):
     # XYZ Euler angles, positive Y forward. Invert the camera rotation,
@@ -16,8 +17,10 @@ def project(cam,fov,vector,w,h,edge=False):
     angle=math.degrees(math.atan2(math.hypot(a,up),front))
     size=max(.80,min(h/1000,w/1000,1.55))
     xlim,ylim=w*.5-36*size,h*.5-36*size
-    margin=12*size if edge else 0
     lens=h*.5/math.tan(math.radians(fov)*.5)
+    # A one-degree CamDir step at a screen edge can span many pixels in 4K.
+    # Keep the arrow at the rim until the target is comfortably back in view.
+    margin=min(.09*h,max(12*size,lens*math.tan(math.radians(1.4))*(1+(max(xlim,ylim)/lens)**2))) if edge else 0
     if front>0:
         u,v=a*lens/front,-up*lens/front
         if abs(u)<=xlim-margin and abs(v)<=ylim-margin:
@@ -126,16 +129,79 @@ def present(handle,x,y,size,pixels):
         if bitmap:delete(bitmap)
         deleteDC(dc)
 
+class Aim:
+    """Stabilise the display only. Never change a navigation vector or distance."""
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.packet=self.last_time=self.goal=self.smooth=self.target=None
+        self.rect=self.raw=self.previous=self.heading=None
+        self.edge=self.pending=False
+
+    def position(self,rect,packet,now):
+        left,top,w,h=rect
+        title,cam,fov,vector,_,via=packet
+        target=(title,via)
+        reset=(self.target!=target or self.rect!=rect or
+               self.last_time is None or now-self.last_time>.48)
+        dt=.03 if reset else min(.12,max(0,now-self.last_time))
+        self.last_time=now
+        s=max(.80,min(h/1000,w/1000,1.55))
+        if reset or packet is not self.packet:
+            # Repaints may outnumber captures. Count a measurement only once.
+            self.packet=packet
+            x,y,d,angle,s=project(cam,fov,vector,w,h,self.edge and not reset)
+            lens=h*.5/math.tan(math.radians(fov)*.5)
+            offset=math.hypot(x-w*.5,y-h*.5)
+            unit=min(.055*h,max(3*s,lens*math.radians(1)*(1+(offset/lens)**2)))
+            point=(x,y)
+            jump=math.inf if reset else math.dist(self.raw,point)
+            # Suppress a single bad OCR frame. A confirmed turn snaps to the
+            # second sample instead of sweeping the icon across the screen.
+            if not reset and not self.pending and jump>max(9*unit,.19*h):
+                self.pending=True
+            else:
+                self.pending=False
+                self.target=target
+                self.rect=rect
+                self.edge=d is not None
+                direction=None if d is None else math.degrees(d)%360
+                if reset or direction is None or self.heading is None or abs((direction-self.heading+180)%360-180)>4:
+                    self.heading=None if direction is None else round(direction/5)*5%360
+                if reset or jump>4*unit:
+                    self.goal=self.smooth=point
+                    self.previous=None
+                else:
+                    # When CamDir alternates between two adjacent whole angles,
+                    # stabilise at their midpoint. Sustained motion stays live.
+                    if (self.previous and .25*unit<jump<1.9*unit and
+                            math.dist(self.previous,point)<.25*unit):
+                        point=tuple((a+b)*.5 for a,b in zip(self.raw,point))
+                    error=math.dist(self.goal,point)
+                    if error>max(1.2*s,.07*unit):
+                        gain=min(1,.26+.29*max(0,error/unit-.9))
+                        self.goal=tuple(a+(b-a)*gain for a,b in zip(self.goal,point))
+                    self.previous=self.raw
+                self.raw=(x,y)
+        gap=math.dist(self.goal,self.smooth)
+        tau=.035 if gap>35*s else .075
+        gain=1-math.exp(-dt/tau)
+        self.smooth=self.goal if gap<.6 else tuple(a+(b-a)*gain for a,b in zip(self.smooth,self.goal))
+        size=2*round(29*s)
+        xy=(left+round(self.smooth[0])-size//2,top+round(self.smooth[1])-size//2)
+        return xy,size,self.heading
+
 class Overlay:
     def __init__(self,root):
         self.handle=None
         self.shown=False
+        self.aim=Aim()
         self.reset()
 
     def reset(self):
-        self.last=self.goal=self.smooth=self.target=None
-        self.rect=None
-        self.edge=False
+        self.last=None
+        self.aim.reset()
 
     def hide(self):
         if self.shown:
@@ -150,25 +216,8 @@ class Overlay:
             self.handle=None
 
     def paint(self,rect,packet):
-        left,top,w,h=rect
-        title,cam,fov,vector,_,_=packet
-        reset=title!=self.target or rect!=self.rect
-        x,y,d,angle,s=project(cam,fov,vector,w,h,self.edge and not reset)
-        self.edge=d is not None
-        self.target=title
-        self.rect=rect
-        # CamDir is quantised to degrees. Suppress subpixel noise, ease small
-        # steps and snap on large moves. Never interpolate between two legs.
-        if reset or math.hypot(x-self.goal[0],y-self.goal[1])>2*s:self.goal=(x,y)
-        x,y=self.goal
-        if reset or math.hypot(x-self.smooth[0],y-self.smooth[1])>65*s:
-            self.smooth=(x,y)
-        else:
-            self.smooth=tuple(a+.56*(b-a) if abs(a-b)>1 else b for a,b in zip(self.smooth,self.goal))
-        size=2*round(29*s)
-        heading=None if d is None else round(math.degrees(d)/5)*5%360
-        xy=(left+round(self.smooth[0])-size//2,top+round(self.smooth[1])-size//2)
-        sig=(xy,size,heading)
+        sig=self.aim.position(rect,packet,time.monotonic())
+        xy,size,heading=sig
         if sig==self.last:return
         if not self.handle:
             # NOACTIVATE | LAYERED | TOOLWINDOW | TRANSPARENT | TOPMOST

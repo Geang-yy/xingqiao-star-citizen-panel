@@ -5,6 +5,33 @@
 .spModes{display:flex;gap:.24em;margin-right:auto}
 #way .spModes button[aria-pressed=true]{color:#ffcf65;border-color:#ffca5c66;background:#ffca5c16}
 #spMap,#pgMap{isolation:isolate}
+#spMap{container-type:inline-size}
+#pgRelief:not([hidden]){grid-column:1/-1;min-height:2.1em;font-size:.9em;color:var(--accent,#a8d6ff)}
+#pgRelief[hidden],.mapSolar[hidden]{display:none!important}
+#wayPlanet.nyxActive .pgDetail{display:none!important}
+#wayPlanet.nyxActive .pgFilters #pgEnter{grid-column:auto;grid-row:auto;min-width:0;font-size:.9em;padding:.32em .42em}
+#wayPlanet.nyxActive .pgFilters #pgEnter[hidden]{display:none!important}
+#wayPlanet.nyxActive #pgRelief:not([hidden]):has(+#pgEnter:not([hidden])){grid-column:auto}
+#wayPlanet.nyxActive #pgRelief[hidden]+#pgEnter{grid-column:1/-1}
+#wayPlanet.nyxActive .pgFilters #pgEnter:enabled{color:#ffda87;background:#ffcd6614;border-color:#ffcd6661}
+#wayPlanet.nyxActive .pgFilters #pgEnter:enabled:hover{background:#ffcd6624}
+.mapSolar{position:absolute;left:50%;top:.8em;transform:translateX(-50%);z-index:2;
+ display:flex;flex-direction:column;gap:3px;align-items:center;max-width:96%;pointer-events:none;
+ font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 4px #041021,0 0 8px #041021}
+.mapSolar>div{display:flex;align-items:center;gap:.62em;font-size:clamp(12px,1.34cqw,19px);color:#bbddfa}
+.mapSolar strong{font-size:1.65em;line-height:1.13;font-weight:600;letter-spacing:.04em;color:#f3f9ff}
+.mapSolar>div+div strong{font-size:1.1em}
+.mapSolar span:last-child{color:#91c9ff}
+.mapSolar .lit span:last-child{color:#ffd27c}
+@container (max-width:780px){
+ .mapSolar{top:8px;gap:0}
+ .mapSolar>div{font-size:12px;gap:.4em}
+ .mapSolar strong{font-size:1.43em}
+}
+@container (max-width:580px){
+ .mapSolar{top:4.65em}
+ .mapSolar>div{font-size:11px}
+}
 .spLegend,#spXYZ,.pgName,#pgCoords{position:absolute;left:1.1em;pointer-events:none;text-shadow:0 1px 5px #050b15,0 0 12px #020814;color:#b5cdea;line-height:1.4}
 .spLegend,.pgName{top:1em;display:grid;gap:.23em;font-size:.94em}
 .spLegend b,.pgName strong{color:var(--txt);font-size:1.52em;letter-spacing:.02em}
@@ -71,6 +98,18 @@
  #way :is(#waySpace,#wayPlanet)>header button{padding-inline:.4em}
  #waySpace[open],#wayPlanet[open]{grid-template-rows:3.05em minmax(0,1fr) 2.54em}
  .spActions{font-size:.78em}
+}
+/* A short landscape viewport cannot fit the map above a 14em panel. */
+@media(max-width:600px) and (orientation:landscape){
+ #way #wayPlanet[open]>header{flex-wrap:nowrap;align-items:center;align-content:center;gap:.42em}
+ #way #wayPlanet[open]>header #pgStatus{order:initial;flex:1 1 0;padding:0}
+ #wayPlanet[open] .pgView{grid-template-columns:minmax(0,1fr) clamp(218px,42vw,252px);grid-template-rows:minmax(0,1fr)}
+ #wayPlanet[open] .pgView>aside{padding:.52em;gap:.52em}
+ #wayPlanet[open] .pgFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #wayPlanet[open] .pgFilters :is(label,select){min-width:0}
+ #wayPlanet.nyxActive .nxFind button svg{display:none}
+ #wayPlanet.nyxActive .nxFind .nxInput{min-width:0}
+ #wayPlanet.nyxActive #nxCursor{display:none}
 }
 
 

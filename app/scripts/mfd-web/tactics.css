@@ -4,7 +4,7 @@
  --op-gap:clamp(7px,.85vw,18px);
  --op-pad:clamp(12px,1.1vw,24px);
  display:grid;grid-row:2;min-height:0;height:100%;overflow:auto;gap:var(--op-gap);
- grid-template-columns:minmax(0,.97fr) minmax(0,1.24fr) minmax(0,1.09fr);
+ grid-template-columns:minmax(0,.76fr) minmax(0,1.48fr) minmax(0,1fr);
  grid-template-rows:minmax(0,1.92fr) minmax(0,1fr) auto;
  grid-template-areas:"vitals suit held" "action suit objective" "ambient ambient ambient";
  font-size:clamp(14px,min(1.16vw,2.04vh),23px);line-height:1.45;overflow-wrap:anywhere
@@ -81,7 +81,7 @@
 #ops .opObjective .life b{color:var(--xq-amber)}
 @media(min-width:975px) and (min-height:940px){
  #ops .opBlock{gap:1.12vh}
- #ops .opVitals .opMini{display:flex;justify-content:space-between}
+ #ops .opVitals .opMini{display:flex;flex-wrap:wrap;justify-content:space-between}
 }
 @media(min-width:975px) and (min-height:821px) and (max-height:1220px){
  #ops .opAction{gap:.57vh}
@@ -96,7 +96,7 @@
 }
 @media(max-width:974px) and (min-width:641px){
  #ops{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,max-content);
-  grid-template-areas:"vitals suit" "objective suit" "held action" "ambient ambient";align-content:start}
+  grid-template-areas:"vitals suit" "action suit" "held objective" "ambient ambient";align-content:start}
  #ops :is(.opBlock,.opBottom){min-height:min-content;overflow:visible}
  #ops .opVitals .pulsePlot{flex:0 0 88px;min-height:88px}
  #ops .opAction .opMini{align-content:start;gap:20px}
@@ -106,10 +106,10 @@
 @media(max-width:640px){
  #ops{--op-pad:13px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;font-size:15px}
  #ops .opVitals{order:1}
- #ops .opObjective{order:2}
+ #ops .opObjective{order:5}
  #ops .kitBody{order:3}
  #ops .opHand{order:4}
- #ops .opAction{order:5}
+ #ops .opAction{order:2}
  #ops .opBottom{order:6}
  #ops :is(.opBlock,.opBottom){flex:0 0 auto;min-height:auto;overflow:visible}
  #ops .opBlock{gap:8px}

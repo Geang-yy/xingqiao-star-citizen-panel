@@ -1,5 +1,5 @@
 'use strict';
-let autoReturn='',lastTransit=false,navIdentity='',rpTimer,rpSelection='',rpData=null;
+let rpTimer,rpSelection='',rpData=null;
 function duration(s){
  if(!Number.isFinite(s)||s<0)return '—';
  s=Math.round(s);return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].slice(s>=3600?0:1).map(x=>String(x).padStart(2,'0')).join(':')
@@ -118,12 +118,14 @@ function groundPanel(d){
  const action=opsMark('radar','当前行动')+'<div class="opMini">'+cell('记录时长',duration(f.seconds))+cell('倒地次数',valOr(f.downs))+
    cell('最低生命',valOr(f.low,'%'),'',percentTone(f.low))+cell('任务用时',duration(f.missionSeconds))+'</div>'+
    '<small class="opRecording'+(f.error?' bad':'')+'">'+(f.error?'写入异常 · 查看复盘':f.active?'● 正在记录':f.enabled===false?'记录已暂停':demo?'演示数据':'等待采样')+'</small>';
- const equipment=kit.handheld(h)+kit.packCard(f);
+ const equipment=kit.packCard(f);
  const task='<h3>'+ico('pin')+'任务目标<small>'+esc(t?'追踪合约':a?'日志合约':j.state||'等待同步')+'</small></h3>'+
    '<h2>'+esc(compact(title))+'</h2><div class="tObjective">'+esc(compact(target))+'</div>'+
    (t?.total?asGauge('目标 '+t.done+' / '+t.total,t.done/t.total,'var(--xq-amber)'):'');
-  return '<div class="opBlock opVitals">'+vital+'</div>'+kit.body(f,d)+'<div class="opBlock opHand">'+equipment+'</div>'+
-   '<div class="opBlock opObjective">'+task+'</div><div class="opBlock opAction">'+action+'</div><div class="opBottom">'+
+ const right=kit.historyOpen?'<div class="opBlock opHand kitHistory">'+equipment+'</div><div hidden></div>':
+  '<div class="opBlock opHand">'+equipment+'</div><div class="opBlock opObjective">'+task+'</div>';
+ return '<div class="opBlock opVitals">'+vital+'</div>'+kit.body(f,d)+right+
+  '<div class="opBlock opAction">'+action+'</div><div class="opBottom">'+
    cell('位置',compact(d.place)||'—')+cell('外部温度',fix(c.outside,1,' °C'))+cell('气压',fix(c.pressure,2,' atm'))+cell('重力',fix(c.gravity,2,' G'))+cell('辐射',fix(c.radiation,3))+cell('停火区',d.safe==null?'—':d.safe?'是':'否')+'</div>'
 }
 function kilometers(m){
@@ -137,9 +139,8 @@ function hasQuantum(d){
   (!d.status||d.status==='CONNECTED')&&(!d.game||d.game===3)&&
   (d.quantum>=2&&d.quantum<=5||d.qf>0||d.cal>0||d.spool>0||d.systems?.[5]>=3)
 }
-function navigateOps(d,foot){
+function navigateOps(d){
  const text=(btn,s)=>{const el=btn.querySelector('[data-label]')||btn;if(el.textContent!==s)el.textContent=s};
- text(document.querySelector('[data-pane="crew"]'),foot?'战术':'人员');
  const ready=hasQuantum(d);
  text($('navOpen'),ready&&d.quantum===4?'导航 · 量子中':document.body.classList.contains('routeLive')?'导航中':'导航');
  for(const dock of qtDocks){
@@ -177,8 +178,10 @@ function navigateOps(d,foot){
  }
 }
 function drawOps(d){
- const el=$('ops'),field=pane==='crew'&&!d.ship&&d.game===3&&[1,2].includes(d.crew?.movement);
+ const el=$('ops'),walking=onFoot(d),field=pane==='status'&&walking;
+ if(!walking)el._resetOnFoot=true;
  el.hidden=!field;
+ kit.refreshPack(d,field);
  $('console').classList.toggle('operating',!el.hidden);
  if(el.hidden){pulseTrace(null);if(el._html){el.replaceChildren();el._html=''}return}
  const html=groundPanel(d);
@@ -190,13 +193,21 @@ function drawOps(d){
   kids.forEach((child,i)=>{
    const old=el.children[i],raw=child.outerHTML;
    if(old?._static===raw)return;
+     const scroll=old?.querySelector('.kitList'),next=child.querySelector('.kitList');
+     const focus=old?.contains(document.activeElement)?document.activeElement.dataset.kit:null;
    child._static=raw;
    if(old)old.replaceWith(child);else el.append(child);
+     if(scroll&&next&&scroll.dataset.section===next.dataset.section)next.scrollTop=scroll.scrollTop;
+     if(focus)[...child.querySelectorAll('[data-kit]')].find(btn=>btn.dataset.kit===focus)?.focus({preventScroll:true});
    if(child.classList.contains('kitBody'))kit.mount(child)
   });
   while(el.childElementCount>kids.length)el.lastElementChild.remove();
   el._html=html;
   el.querySelectorAll('.opBlock').forEach((n,i)=>n.scrollTop=positions[i]||0)
+ }
+ if(el._resetOnFoot&&el.clientHeight){
+  el.scrollTop=0;
+  el._resetOnFoot=false
  }
  pulseTrace(el.querySelector('.pulsePlot'),d.crew?.heart,demo)
 }

@@ -81,12 +81,17 @@
 #way #wayInspiration[hidden]{display:none}
 .mapMinor{display:flex;align-items:center;justify-content:space-between;font-weight:600;color:var(--cy);font-size:.95em}
 .mapMinor small{font-weight:400;color:var(--soft)}
-#waySpotList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em;max-height:10.2em;overflow:auto;scroll-padding:4px}
+#waySpotList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em;scroll-padding:4px}
 #way #waySpotList button{text-align:left;background:#2e4e721f;color:#c8ddf7;border:1px solid #9abded26;font-size:.88em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:.52em .63em;font-weight:500}
 #way #waySpotList button:before{content:"";display:inline-block;width:.52em;height:.52em;border:1.5px solid #7ac0ff;border-radius:50%;margin:0 .58em 0 .1em;vertical-align:.1em}
 #way #waySpotList button[data-access]{color:#8beae4;background:#1d6b7d21;border-color:#67cfd345}
 #way #waySpotList button[data-access]:before{border-radius:1px;border-color:#78e4e4;box-shadow:inset 0 0 0 2px #0c2539;background:#78e4e4}
 #way #waySpotList button[data-access=lift]:before{background:transparent}
+#way #waySpotList button[data-access=stairs]{color:#c4e4ff;background:#2e4e721f;border-color:#9abded26}
+#way #waySpotList button[data-access=stairs]:before{
+ width:.79em;height:.71em;box-shadow:none;border:0;background:currentColor;
+ clip-path:polygon(0 100%,0 78%,26% 78%,26% 50%,52% 50%,52% 22%,78% 22%,78% 0,100% 0,100% 43%,74% 43%,74% 71%,48% 71%,48% 100%)
+}
 #way #waySpotList button:hover{background-color:#25486c;border-color:#59b5ff80}
 #way #waySpotList button[aria-pressed=true]{color:#ffdb87;background:#ffca5c16;border-color:#ffca5c92}
 #way #waySpotList button[aria-pressed=true]:before{border-color:var(--gold);background:var(--gold)}
@@ -209,6 +214,31 @@
 
 
 #way #waySpotList{grid-auto-rows:max-content;align-content:start}
+#way #waySpotFilter{flex:1;width:auto;max-width:15em;margin:0 .72em;padding:.36em .64em;min-height:2.45em;font-size:.96em}
+#way #waySpotFilter:focus-visible{outline:2px solid #84deda;outline-offset:1px}
+#way #waySpotList button[hidden],#way #waySpotFilter[hidden]{display:none}
+/* Keep the physical layer control next to its region in both layouts.
+   A fixed width prevents the map from moving when the measured level changes. */
+#way .wayBar .wayPair #wayLayer{
+ flex:0 0 7.6em;width:7.6em;color:#a1efed;background-color:#10333f;border-color:#73d3d866;
+ text-align:center;font-variant-numeric:tabular-nums;padding-left:.38em
+}
+#way .wayBar .wayPair #wayLayer[hidden]{display:none}
+#way .wayBar .wayPair #wayLayer:focus-visible{outline:2px solid #a1efed;outline-offset:2px}
+@media(max-width:1120px){
+ #way .wayBar .wayPair #wayLayer{flex-basis:7.45em;width:7.45em}
+}
+@media(max-width:720px){
+ #way .wayBar .wayPair #wayLayer{font-size:.9em}
+ #way .wayBar .wayPair:has(#wayLayer:not([hidden])) #wayDeck{flex:1.17}
+ #way .wayBar .wayPair:has(#wayLayer:not([hidden])) select{padding-inline-start:.42em}
+}
+@media(max-width:920px),(pointer:coarse){
+ #way .wayMap :is(.wayModes,.wayScale) button{min-height:32px}
+ #way .wayMap :is(#wayPlus,#wayMinus){min-width:35px}
+ #way .wayBar .wayPair select,#way #waySpotList button{min-height:36px}
+ #way .wayMap :is(.wayModes,.wayScale) button,#way .wayBar button{touch-action:manipulation}
+}
 #way #waySpotList button{white-space:normal;overflow-wrap:anywhere;line-height:1.45;height:auto;min-height:2.65em;text-wrap:balance}
 #way .wayMap{container-type:inline-size}
 @container (max-width:560px){
