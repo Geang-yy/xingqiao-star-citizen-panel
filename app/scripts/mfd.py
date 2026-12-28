@@ -233,6 +233,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.safe(True) or self.headers.get('Transfer-Encoding') or self.headers.get('Content-Length','0')!='0':
             self.close_connection=True;return self.send_error(403)
+        if self.path=='/squad/hud':
+            if self.remote or not self.allowed():return self.send_error(403)
+            client=self.server.app.squad
+            items=self.headers.get_all('X-Squad-HUD',[])
+            if client is None or len(items)!=1 or not re.fullmatch('[01][01]',items[0]):
+                return self.send_error(400)
+            client.set_hud(items[0][0]=='1',items[0][1]=='1')
+            return self.reply('application/json',b'{}')
         if self.path=='/navigation/hud':
             if self.remote or not self.allowed():return self.send_error(403)
             token=self.headers.get('X-Window-Session','')
@@ -388,7 +396,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply('application/json',json.dumps({'ticket':ticket}).encode())
         if self.remote and self.path.startswith('/navfiles/'):
             parts=self.path.split('/')
-            if len(parts)!=4 or not nav_store.protected(parts[3]):return self.send_error(404)
+            if len(parts)!=4 or not parts[3].endswith('.js') or parts[3][:-3] not in nav_store.SCRIPTS:return self.send_error(404)
             app=self.server.app
             with app.lock:expiry,token=app.nav_grants.get(parts[2],(0,''))
             if time.monotonic()>expiry or not self.server.share.valid(self.server,self.client_address[0],token):
@@ -454,7 +462,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply('application/json',data,headers={field:sun[0]} if sun else None)
         if self.path=='/frame':
             if not self.allowed():return self.send_error(403)
-            data=app.frame();typ='application/json'
+            data=app.frame(with_squad=not self.remote,with_page=not self.remote and self.headers.get('X-Squad-Page')=='1');typ='application/json'
         elif (re.fullmatch(r'/ordnance/[a-z0-9_]{3,96}\.bin',self.path) or
               re.fullmatch(r'/gear/(?:[a-z0-9]{2,16})-[fb]\.png',self.path)):
             if not self.allowed():return self.send_error(403)
@@ -485,6 +493,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             typ,data=app.files[self.path]
             if self.remote and typ.startswith('image/') and not self.allowed():return self.send_error(403)
             if self.remote and nav_store.protected(self.path[1:]):return self.send_error(403)
+            if not self.remote and self.path=='/':
+                data=data.replace(b'</head>',b'<link rel="stylesheet" href="squad.css"></head>',1)
+                data=data.replace(b'</body>',b'<script src="squad.js"></script></body>',1)
             if not self.remote and self.path=='/' and app.nav_pref:
                 data=data.replace(b'<html ',b'<html data-nav-voice="'+app.nav_pref.encode('ascii')+b'" ',1)
             if self.remote and self.path=='/':
@@ -535,6 +546,7 @@ class Display:
     def __init__(self,hub):
         self.hub=hub
         self.cockpit=None
+        self.squad=None
         self.navigation=nav_store.Assets(ASSETS)
         self.om=OrbitSurvey()
         self.nav_grants={}
@@ -564,6 +576,7 @@ class Display:
             name=script+'.js'
             self.files['/'+name]=('text/javascript',self.navigation.read(name))
         for name,t in [
+            ('squad.js','text/javascript'),('squad.css','text/css'),
             ('course.css','text/css'),('metro.css','text/css'),('space.css','text/css'),('planets.css','text/css'),
             ('navigator.css','text/css'),('ordnance.js','text/javascript'),('mount_data.js','text/javascript'),('mounts.js','text/javascript'),
             ('mounts.css','text/css'),('kit.js','text/javascript'),('kit.css','text/css'),('tactics.js','text/javascript'),
@@ -590,7 +603,7 @@ class Display:
         self.server.app=self
         threading.Thread(target=self.server.serve_forever,args=(.15,),daemon=True,name='mfd-local').start()
         self.url='http://127.0.0.1:%d/#%s'%(self.server.server_port,self.key)
-    def frame(self):
+    def frame(self,with_squad=False,with_page=False):
         with self.lock:
             snap=self.hub.snapshot()
             clock=time.monotonic()
@@ -604,6 +617,9 @@ class Display:
                     self.sequence=seq;self.progress=clock
                 elif clock-self.progress>5:
                     self.rate=self.sample=None
+                    if with_squad and with_page and self.squad is not None:
+                        page=self.squad.page(self,dict(snap,fresh=False),clock)
+                        return json.dumps(dict(status='STALE',squadPage=page),ensure_ascii=False).encode()
                     return b'{"status":"STALE"}'
                 now=snap['last_frame']
                 if self.sample is None or seq<self.sample[0]:
@@ -613,6 +629,10 @@ class Display:
                     self.sample=seq,now
             else:self.sample=self.rate=self.sequence=None
             d=encode(snap,self.rate)
+            if with_squad and self.squad is not None:
+                marks=self.squad.map_marks()
+                if marks:d['squad']=marks
+                if with_page:d['squadPage']=self.squad.page(self,snap,clock)
             d["omRings"]=self.om.snapshot
             for w in d.get('weapons') or []:
                 w['title']=outfit.describe(w['name'])

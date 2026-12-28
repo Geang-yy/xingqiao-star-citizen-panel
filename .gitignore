@@ -69,3 +69,10 @@ app/scripts/mfd-web/ships.json
 /app/scripts/mfd-web/nyx_terrain.js
 /app/scripts/mfd-web/items/
 *.xqv
+
+# Local squad map bundle and relay
+/app/scripts/mfd-web/squad.js
+/app/scripts/mfd-web/squad.css
+/app/scripts/mfd-web/squad_index.json
+/app/scripts/mfd-web/pins.js
+/app/scripts/squad_relay.py

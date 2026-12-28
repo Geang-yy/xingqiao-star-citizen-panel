@@ -15,7 +15,7 @@ SCRIPTS = frozenset((
 ).split())
 
 def protected(name):
-    return name.startswith(('stations/','nyx/')) or name.endswith('.js') and name[:-3] in SCRIPTS
+    return name in ('squad_index.json','squad.js','squad.css') or name.startswith(('stations/','nyx/')) or name.endswith('.js') and name[:-3] in SCRIPTS
 
 def _api():
     # Use exactly the OpenSSL 3 DLL from the packaged Python runtime.

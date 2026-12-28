@@ -30,7 +30,7 @@ function setScene(n){
    suit:['base','TCS-4 基底服','TCS-4 Undersuit'],pack:['pack','彭布罗克背包','Pembroke Backpack'],
    w2:['','P8-AR 步枪','P8-AR Rifle'],tool:['','多功能工具','Multi-Tool']
   }).map(([k,[art,zh,en]])=>[k,{art,zh,en,time:1}]))};
- pane=taskReturn='status';taskFromDeck=false;tab=0;
+ taskReturn='status';if(pane!=='squad')pane='status';taskFromDeck=false;tab=0;
 }
 function initInstruments(){
  // Prefer the browser's trusted activation for window and permission controls.
@@ -111,6 +111,7 @@ function initInstruments(){
 }
 function choose(next){
  if(next==='hull'||next==='crew')next='status';
+ if(next==='squad'&&(lanMode||!globalThis.XQTeam))return;
  if(next==='task'&&pane!=='task'){
   journalTab='now';
   taskReturn=pane;
@@ -346,7 +347,10 @@ function drawAlternate(d){
  drawOps(d);
  document.querySelectorAll('[data-pane]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.pane===pane&&!$('console').classList.contains('inDeck'))));
  if($('console').dataset.focusView!==pane)$('console').dataset.focusView=pane;
- const el=$('alternate');el.hidden=pane==='status'||pane==='task';
+ const team=pane==='squad'&&!lanMode;
+ $('sqPanel').hidden=!team;
+ if(!lanMode)globalThis.XQTeam?.update(team&&!$('console').classList.contains('inDeck'),demo,d);
+ const el=$('alternate');el.hidden=team||pane==='status'||pane==='task';
  if(el.hidden){lastGraphic='';return}
  const html=pane==='log'?report(d):flight(d);
  if(html===lastGraphic)return;

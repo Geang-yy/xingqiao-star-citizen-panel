@@ -54,6 +54,11 @@ def symbol(name, size, color=BLUE):
         for q in ((12,1,12,6),(12,18,12,23),(1,12,6,12),(18,12,23,12)):
             line(*q)
         circle(10,10,14,14,True)
+    elif name == 'squad':
+        circle(7.4,3.4,14.6,10.6)
+        d.arc(tuple(map(p,(2.8,13,19.2,26))),180,360,fill=color,width=p(1.75))
+        d.arc(tuple(map(p,(12,4.3,19.2,11.5))),-74,80,fill=color,width=p(1.75))
+        d.arc(tuple(map(p,(11.5,13.2,23,25))),280,357,fill=color,width=p(1.75))
     elif name == 'voice':
         for x,y in [(3,4),(7.5,10),(12,18),(16.5,12),(21,6)]:
             line(x,12-y/2,x,12+y/2,width=2)

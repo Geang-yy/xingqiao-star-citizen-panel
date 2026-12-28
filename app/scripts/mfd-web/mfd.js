@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id),put=(id,v)=>{let t=v??'—';if($(id).tex
 const iconPaths={
 route:'M12 3 21 21 12 17 3 21 12 3ZM12 9v6',
 status:'M2 12h5l3-8 4 16 3-8h5',
+squad:'M14 7.5a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2.5 21v-2c0-3 2.6-4.7 7.5-4.7s7.5 1.7 7.5 4.7v2M17 4.4a3.4 3.4 0 0 1 0 6.5M18.5 14.3c1.8.6 3 2 3 4.1v1.4',
 pilot:'M5 21v-2a7 5 0 0 1 14 0v2M12 3a4.4 4.4 0 1 1 0 8.8 4.4 4.4 0 1 1 0-8.8',
 journal:'M8 5H5v16h14V5h-3M9 3h6v4H9ZM9 12h6m-6 4h5',
 archive:'M12 7Q8 4 3 5v14q5-1 9 2 4-3 9-2V5q-5-1-9 2v14',
@@ -248,7 +249,9 @@ async function poll(){
  const activeKey=key;
  let ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),2000);
  try{
-  let r=await fetch('/frame',{headers:{'X-Bridge':key||''},signal:ctl.signal,cache:'no-store'});
+  const headers={'X-Bridge':key||''};
+  if(!lanMode&&pane==='squad'&&!demo)headers['X-Squad-Page']='1';
+  let r=await fetch('/frame',{headers,signal:ctl.signal,cache:'no-store'});
   if(activeKey!==key)return;
   if(lanMode&&r.status===403)return lockView('此设备已断开，请在电脑上重新配对。');
   if(!r.ok)throw Error();
@@ -257,6 +260,7 @@ async function poll(){
  }catch(_){if(activeKey!==key)return;last={status:'OFFLINE'};connected=false}
  finally{clearTimeout(timeout)}
  if(activeKey!==key)return;
+ if(!lanMode)globalThis.XQSquadPins?.update(demo?[]:last.squad);
  if(!demo)show(last);else if(pane==='flight')instruments(sample,'演示');
  if(lanMode&&!connected&&last.status==='OFFLINE'){
   if(++misses>=5)return lockView('电脑暂不可达，请检查共享与无线网络。',true)

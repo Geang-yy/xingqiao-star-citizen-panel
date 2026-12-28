@@ -1,6 +1,6 @@
 # 星桥 · 星际公民遥测组件多平台中文支持版
 
-**[下载 v2.6.0 · Windows x64 便携版](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.6.0/XingQiao-StarCitizen-Panel-v2.6.0.zip)**　·　[可选离线语音包](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.6.0/XingQiao-Optional-Offline-Speech-v2.6.0.zip)　·　[SHA-256 校验值](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.6.0/SHA256.txt)　·　[上一版 v2.5.1](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/tag/v2.5.1)　·　[所有公开版本](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases)
+**[下载 v2.7.0 · Windows x64 便携版](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.7.0/XingQiao-StarCitizen-Panel-v2.7.0.zip)**　·　[可选离线语音包](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.7.0/XingQiao-Optional-Offline-Speech-v2.7.0.zip)　·　[SHA-256 校验值](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.7.0/SHA256.txt)　·　[上一版 v2.6.0](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/tag/v2.6.0)　·　[所有公开版本](https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases)
 
 星桥完全免费，没有任何收费项目。首次运行请阅读提示，点「我已完全了解，星桥没有任何付费项目」继续，点「退出」不启动服务。赞助完全自愿，仅用于维持后续开发，是否赞助都不影响任何功能。如果有人向你售卖星桥，请停止付款，保留交易记录，并加入 QQ 群 1141956528 联系管理员。
 
@@ -18,7 +18,17 @@
 
 ---
 
-## v2.6.0 更新
+## v2.7.0 小队协同
+
+在控制中心点「创建小队」，把六位小队码私发给队友。队友点「加入小队」并填写完整的六位数。每队最多 8 人。**绝不要把游戏遥测连接代码发给别人。** 单人预览可在本机舰载仪表点「演示模式 → 小队」。
+
+- **看队员状态**　在本机 MFD 打开「小队」。左侧显示生命、氧气、饱食、水分和心率。人体按部位标出轻伤、中伤和重伤，药物浓度按游戏提供的清醒、轻度、中毒、过量四档显示，缺少读数时显示「—」。
+- **切换地图**　右侧默认显示自己的地图。点已共享位置的队友可查看他的楼层、行星或星系，点「回到我」返回。切换视角保留自己的导航目标。定位需要启用「游戏随动」。
+- **在游戏里查看**　在小队成员列表上方打开小队 HUD，可调整左右位置。量子导航 HUD 单独开关。
+
+**共享范围**　创建或加入小队后，星桥通过 sc.aogeang.com.cn 中转呼号、行动、体征、伤情和短时事件。「共享位置」默认关闭，打开后才会发送坐标等定位信息。传输使用加密连接，服务器可读取中转内容。退出小队可停止共享。小队只在本机仪表显示，未开放公共网页入口。详见[小队使用说明](小队使用说明.txt)。
+
+## v2.6.0 状态与导航
 
 - **打开「状态」看当前信息**　乘车或驾驶时查看舰况，步行或舱外活动时查看生命体征和装备。上下车不会打断正在查看的任务或地图。
 - **沿楼梯走到下一层**　221 个分区的 703 个楼层入口合成 383 组视图。已确认直达的楼梯、坡道和走道可在同一张图上查看。当前层高亮，点「只看本层」可暂时隐藏邻层。补齐列夫斯基仁慈医院通道的地面和宿舍电梯标记，改善三维图拖动与旋转的流畅度。
@@ -77,7 +87,7 @@
 - **快捷键/工作流限制**　不提供跨设备自动场景“脚本编排”。场景跟随只按无载具/角色操作模式自动切页，且可逐台关闭。手动选页时如果开着跟随，场景变化仍会被跟随覆盖。
 - **H1 Pro**　12 键 4×3，没有匹配的官方多场景布局，只提供单页常用模式。`plus`、`plus-xl`、`galleon`、`neo` 只有汉化/预览，不能在真实设备上绑定控制。
 - **表情/图标**　表情图标依赖 Windows 的 Segoe UI Emoji 字体。不同 Windows 版本的彩色 emoji 外观可能不同。不含游戏原始模型和贴图。地图、舰影、装备轮廓为简化衍生图，详见许可与来源。
-- **凭据/隐私**　不提供云端账号、同步或公网控制。连接代码只保存在当前 Windows 用户的数据保护存储（`%LOCALAPPDATA%\XingQiaoPanel\share\connection.dat`），**不在本仓库或 ZIP 中**。请只转发原始 ZIP，不要转发个人数据目录。用完建议清空剪贴板。代码泄露请在游戏内 Regenerate。
+- **凭据/隐私**　无需云端账号，不提供公网控制。小队仅在创建或加入后中转队内信息，详见[小队使用说明](小队使用说明.txt)。连接代码只保存在当前 Windows 用户的数据保护存储（`%LOCALAPPDATA%\XingQiaoPanel\share\connection.dat`），**不在本仓库或 ZIP 中**。请只转发原始 ZIP，不要转发个人数据目录。用完建议清空剪贴板。代码泄露请在游戏内 Regenerate。
 - **系统/架构**　Windows x64 only。不支持 ARM Windows、Linux、macOS。需管理员权限的环境/受限权限用户目录可能影响设备或 DPAPI 保存。
 - **许可/内容**　仅限免费非商业分享。不得移除 `许可与来源/` 中的 LICENSE / NOTICE / 第三方声明。内含由实际船体几何生成的社区仪表图，未附原始模型、贴图、官方图标或提取工具。与 RSI / CIG 无隶属关系，未获背书。
 

@@ -135,6 +135,9 @@ class HubApp:
         hero.bind('<Configure>',self._panorama)
         area.canvas.bind('<Configure>',self._viewport,add='+')
 
+        from squad_ui import Section
+        self.squad = Section(self,content)
+
         body = tk.Frame(content,bg=ui.BG)
         body.pack(fill='x',pady=(p(16),0))
         self._home = body
@@ -200,7 +203,7 @@ class HubApp:
         self.note = ui.flow(content,var=self.unsup_var,color=ui.AMBER,size=13)
         self.note.pack(fill='x',pady=(p(7),0))
         self.public = hub_public.Footer(root,content)
-        ui.place(root,None,1040,581,minimum=(680,380))
+        ui.place(root,None,1040,705,minimum=(680,380))
 
     def _viewport(self,event):
         p=lambda n:ui.px(self.root,n)
@@ -208,7 +211,7 @@ class HubApp:
         # controls together, without sacrificing the scrolling area on laptops.
         gutter=max(p(24),(event.width-p(1300))//2)
         self.content.pack_configure(padx=gutter)
-        height=min(p(290),max(p(204),event.height-p(367)))
+        height=min(p(290),max(p(204),event.height-p(505)))
         self.hero.configure(height=height)
         shift=(height-p(214))//2
         self.hero.move('hero_info',0,shift-self._hero_shift)
@@ -348,7 +351,8 @@ class HubApp:
                 self.nav_controls.pack(side='left',fill='x',expand=True)
                 self.nav_text.set('星桥将持续读取所选游戏窗口的屏幕内容，切换应用后仍会读取。\n'
                                   '请开启 r_displayinfo 3。只分析窗口右上角最多 680 × 400 像素。\n'
-                                  '画面仅在本机处理，不保存、不上传、不录音。开启局域网共享后，配对设备可查看位置。\n'
+                                  '画面仅在本机处理，不保存、不上传、不录音。局域网共享开启后，配对设备可查看位置。\n'
+                                  '入队并开启「共享位置」后，星桥服务器会把位置转发给队友。\n'
                                   '点「停止随动」或关闭仪表即可结束。')
             else:
                 self.privacy_title.configure(text='请再次确认所选窗口')
@@ -515,6 +519,7 @@ class HubApp:
             if self.mfd_host is None:
                 self.mfd_host = mfd.Display(self.center.telemetry)
                 self.mfd_host.voice = self.pilot_voice
+                self.mfd_host.squad = self.squad.client
             if not self.show_existing_mfd():self.mfd_host.open()
         except Exception as exc:
             self.show()
@@ -699,6 +704,7 @@ class HubApp:
         self._closed = True
         if self._art_job:self.root.after_cancel(self._art_job)
         self.root.after_cancel(self.hud_job)
+        self.squad.close()
         self.hud_display.close()
         self.pilot_voice.close()
         if self.tray:

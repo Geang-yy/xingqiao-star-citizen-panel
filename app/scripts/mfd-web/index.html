@@ -10,6 +10,7 @@
   <button data-pane="status" data-symbol="status" aria-controls="upper lower ops" title="载具内查看舰况，步行或舱外活动时查看战术">状态</button>
   <button data-pane="flight" data-symbol="speed">飞行</button>
   <button id="navOpen" data-symbol="route" aria-haspopup="dialog">导航</button>
+  <button data-pane="squad" id="sqTab" data-symbol="squad" aria-controls="sqPanel" hidden>小队</button>
   <button data-pane="task" data-symbol="journal" aria-controls="mission">任务</button>
   <button id="bookOpen" data-symbol="archive" aria-haspopup="dialog">档案</button>
   <button id="replayOpen" data-symbol="replay" aria-haspopup="dialog" hidden>复盘</button>
@@ -32,6 +33,7 @@
   <div id="deckBar"><span id="receipt" role="status"></span><span id="deckInfo"></span></div>
  </div>
 </section>
+<section id="sqPanel" aria-label="小队" hidden></section>
 <section id="ops" hidden aria-label="步行与舱外状态"></section>
 <div id="upper">
 <section id="craft" class="field">

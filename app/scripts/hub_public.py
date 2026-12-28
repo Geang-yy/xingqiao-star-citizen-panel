@@ -16,7 +16,7 @@ import hub_style as ui
 REPO='Geang-yy/xingqiao-star-citizen-panel'
 HOME='https://github.com/'+REPO
 LATEST='https://api.github.com/repos/'+REPO+'/releases/latest'
-BASE='v2.6.0'
+BASE='v2.7.0'
 QQ='1141956528'
 NOTICE=USER_DIR/'free-notice-v1'
 CHECK=USER_DIR/'release-check-v1'

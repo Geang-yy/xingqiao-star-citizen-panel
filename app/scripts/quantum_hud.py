@@ -108,10 +108,13 @@ def icon(size,heading):
     return image.resize((size,size),Image.Resampling.LANCZOS).convert('RGBa').tobytes('raw','BGRa')
 
 def present(handle,x,y,size,pixels):
+    width,height=size if isinstance(size,tuple) else (size,size)
+    if not (0 < width <= 4096 and 0 < height <= 4096 and len(pixels)==4*width*height):
+        raise ValueError('invalid HUD bitmap')
     dc=createDC(None)
     if not dc:raise OSError('HUD memory DC')
     buf=P()
-    info=struct.pack('<IiiHHIIiiII',40,size,-size,1,32,0,0,0,0,0,0)
+    info=struct.pack('<IiiHHIIiiII',40,width,-height,1,32,0,0,0,0,0,0)
     bitmap=dib(dc,info,0,C.byref(buf),None,0)
     try:
         if not bitmap or not buf.value:raise OSError('HUD bitmap')
@@ -119,7 +122,7 @@ def present(handle,x,y,size,pixels):
         previous=select(dc,bitmap)
         try:
             dst=W.POINT(x,y)
-            extent=W.SIZE(size,size)
+            extent=W.SIZE(width,height)
             src=W.POINT(0,0)
             blend=(C.c_ubyte*4)(0,0,255,1)
             if not update(handle,None,C.byref(dst),C.byref(extent),dc,C.byref(src),0,C.byref(blend),2):

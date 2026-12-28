@@ -1,12 +1,15 @@
-星桥 · 多屏中文控制中心　v2.6.0
+星桥 · 多屏中文控制中心　v2.7.0
 
-Windows x64 便携版　https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.6.0/XingQiao-StarCitizen-Panel-v2.6.0.zip
-可选离线语音包　https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.6.0/XingQiao-Optional-Offline-Speech-v2.6.0.zip
-校验值　https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.6.0/SHA256.txt
+Windows x64 便携版　https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.7.0/XingQiao-StarCitizen-Panel-v2.7.0.zip
+可选离线语音包　https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.7.0/XingQiao-Optional-Offline-Speech-v2.7.0.zip
+校验值　https://github.com/Geang-yy/xingqiao-star-citizen-panel/releases/download/v2.7.0/SHA256.txt
 
 升级前请取消旧版开机自启，从托盘彻底退出，将便携包完整解压到新目录。不要混用不同版本的程序、导航资源和读取器。已导入 v2.0.0 离线语音模型的用户无需重复下载。
 
 新版快速入门
+• 在控制中心创建或加入小队，最多 8 人。只分享六位小队码，切勿把游戏连接代码发给别人。
+• 在电脑仪表点「小队」查看成员体征、伤情、四档药物影响和队友地图。可在这里开启小队 HUD。单人预览可选「演示模式 → 小队」。
+• 建队或入队后，呼号、行动、体征和伤情等通过 sc.aogeang.com.cn 加密中转。位置默认不共享。停止共享全部小队信息请点「退出小队」。详见「小队使用说明.txt」。
 • 在「状态」查看舰况或步行装备，详见第四、十节。
 • 在「导航 → 搜地图」查看相连的楼层，详见第十二节。
 • 在「导航 → 星球」选点、查看当地时间和开启 HUD 指引，详见第十四、十五节。
