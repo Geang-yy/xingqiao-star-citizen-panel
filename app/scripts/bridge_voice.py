@@ -15,6 +15,7 @@ from bridge_commands import Alerts, ALERTS, Pilot, vocabulary, DANGER
 from connection_code import USER_DIR
 import pilot_models as pm
 import pilot_sound
+import custom_voice
 from pilot_input import Microphone
 
 PREFS=Path(USER_DIR)/'pilot-voice.json'
@@ -134,17 +135,21 @@ class Voice:
         self.audio=None
         self.stop=None
         self.preview=None
+        self.testing=False
         self.status='已关闭'
     def apply(self,cfg,test=''):
         cfg=checked(cfg)
         self.close()
-        self.cfg=cfg
+        self.testing=bool(test)
+        if not test:
+            self.cfg=cfg
+            self.retry_recordings=False
         if not (cfg['mode'] or cfg['alerts'] or test):return
         self.status='启动中'
         self.stop=threading.Event()
         threading.Thread(target=self.work,args=(self.stop,cfg,test),daemon=True).start()
     def preview_line(self,txt,cfg):
-        if self.audio:
+        if not self.testing and (self.audio or self.status=='启动中'):
             self.preview=(txt,cfg)
         else:
             self.apply(dict(cfg,mode=0,alerts=False),txt)
@@ -201,7 +206,9 @@ class Voice:
                 elif words:self.status+=' · Windows'
 
             if stop.is_set():return
-            audio=Audio(dict(words=list(words),offline=offline,listen=listening and not offline,voice=cfg['voice'],volume=cfg['volume'],rate=cfg['rate'],audio=bool(model)))
+            audio=Audio(dict(words=list(words),offline=offline,listen=listening and not offline,
+                             voice=cfg['voice'],volume=cfg['volume'],rate=cfg['rate'],audio=bool(model),
+                             allowRecorded=isinstance(test,bytes) or custom_voice.status()[0]))
             if stop.is_set():return
             self.audio=audio
             while not stop.wait(.045):
@@ -217,18 +224,32 @@ class Voice:
                 except queue.Empty:event={}
                 if event.get('error'):
                     self.status=event['error']
+                    if not test and cfg['alerts'] and not cfg['mode'] and self.status=='缺少 Windows 中文朗读语音':
+                        self.retry_recordings=True
                     self.note(self.status)
                     return
                 if 'ready' in event:
                     ready=True
+                    if event.get('recordedOnly'):
+                        # Keep the existing command lockout if emergency confirmations cannot be read.
+                        if words:blocked='缺少 Windows 中文朗读'
+                        words={}
+                        ctrl=listening=offline=False
+                        if not (cfg['alerts'] or test):
+                            self.status='指令暂停 · '+blocked
+                            self.note(self.status)
+                            return
                     update_status()
+                    if event.get('recordedOnly'):self.status+=' · 缺句静音'
                     self.note(self.status+' · '+event['ready'])
                     if test:line=test
                 if not ready:continue
                 if 'done' in event:
                     speaking=False
+                    if event.get('missing'):
+                        self.note('无对应录音，缺少 Windows 中文朗读')
                     if test and not (cfg['mode'] or cfg['alerts']):
-                        self.status='已关闭'
+                        self.status='无录音，缺少中文朗读' if event.get('missing') else '已关闭'
                         return
                 if test and not words and not cfg['alerts']:
                     if line:audio.send(say=line)

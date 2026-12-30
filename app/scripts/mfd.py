@@ -250,6 +250,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except (ValueError,TypeError,OverflowError,RecursionError):return self.send_error(400)
             if not self.server.app.game_capture.update_hud(token,seq,packet):return self.send_error(403)
             return self.reply('application/json',b'{}')
+        if self.path=='/navigation/marks':
+            if self.remote or not self.allowed():return self.send_error(403)
+            values=self.headers.get_all('X-Surface-Marks',[])
+            if len(values)!=1:return self.send_error(400)
+            try:self.server.app.marks.write(values[0])
+            except (ValueError,TypeError,OverflowError,RecursionError):return self.send_error(400)
+            except OSError:return self.send_error(503)
+            return self.reply('application/json',b'{}')
         if self.path=='/navigation/voice-pref':
             if self.remote or not self.allowed():return self.send_error(403)
             app=self.server.app
@@ -415,6 +423,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             sound=prompt(cue)
             return self.reply('audio/wav',sound or b'',200 if sound else 204)
         app=self.server.app
+        if self.path=='/navigation/marks':
+            if self.remote or not self.allowed():return self.send_error(403)
+            try:points=app.marks.read()
+            except (OSError,ValueError,TypeError,OverflowError,RecursionError):return self.send_error(503)
+            return self.reply('application/json',points)
         if self.path=='/navigation/window':
             if self.remote or not self.allowed():return self.send_error(403)
             token=self.headers.get('X-Window-Session','')
@@ -459,7 +472,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             stamp,data,*sun=app.planet_fix
             if time.monotonic()-stamp>=1.6:return self.reply('application/json',b'[]')
             field=self.NYX_SUN if data.startswith(b'[28,') else self.PLANET_SUN
-            return self.reply('application/json',data,headers={field:sun[0]} if sun else None)
+            extra={field:sun[0]} if sun else {}
+            extra['X-Planet-Age-Ms']=str(max(0,int((time.monotonic()-stamp)*1000)))
+            return self.reply('application/json',data,headers=extra)
         if self.path=='/frame':
             if not self.allowed():return self.send_error(403)
             data=app.frame(with_squad=not self.remote,with_page=not self.remote and self.headers.get('X-Squad-Page')=='1');typ='application/json'
@@ -551,6 +566,8 @@ class Display:
         self.om=OrbitSurvey()
         self.nav_grants={}
         self.key=secrets.token_hex(24)
+        from mark_store import MarkStore
+        self.marks=MarkStore()
         self.nav_lock=threading.Lock()
         from game_window import Capture
         self.game_capture=Capture()
@@ -575,6 +592,15 @@ class Display:
         for script in nav_store.SCRIPTS:
             name=script+'.js'
             self.files['/'+name]=('text/javascript',self.navigation.read(name))
+        # Small protected chart overlay. Keep access to it behind the same
+        # authenticated navigator loader as the base atlas. No new script URL.
+        mark_root=ROOT/'mark_data'
+        if mark_root.is_dir():
+            revision=nav_store.Assets(mark_root/'scripts'/'mfd-web')
+            try:
+                for name in ('nyx_flight.js','planet_ui.js','navigator.js'):
+                    self.files['/'+name]=('text/javascript',revision.read(name))
+            finally:revision.close()
         for name,t in [
             ('squad.js','text/javascript'),('squad.css','text/css'),
             ('course.css','text/css'),('metro.css','text/css'),('space.css','text/css'),('planets.css','text/css'),
@@ -584,6 +610,8 @@ class Display:
         ]:
             self.files['/'+name]=(t,self.navigation.read(name))
         self.files['/cockpit.js']=('text/javascript',(ASSETS/'cockpit.js').read_bytes())
+        for name in ('marks.css','marks_bar.css'):
+            self.files['/'+name]=('text/css',(ASSETS/name).read_bytes())
         self.files['/cockpit.css']=('text/css',(ASSETS/'cockpit.css').read_bytes())
         self.rate=self.sample=self.sequence=None
         self.progress=self.next_check=0

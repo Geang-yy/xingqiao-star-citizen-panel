@@ -211,6 +211,21 @@ function drawQr(lines){
  canvas.width=canvas.height=(n+8)*9;ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
  ctx.fillStyle='#03151b';lines.forEach((line,y)=>[...line].forEach((bit,x)=>{if(bit==='1')ctx.fillRect((x+4)*9,(y+4)*9,9,9)}))
 }
+function setManualMode(on){
+ const view=$('manualIp');
+ view.hidden=!on;
+ $('interface').hidden=on;
+ $('manualToggle').textContent=on?'选网卡':'手填 IP';
+ $('refreshNetworks').disabled=on;
+ $('enable').disabled=on?!view.value.trim():!$('interface').options.length;
+ if(on){
+  $('notice').textContent='请输入这台电脑的内网 IPv4 地址，不带端口。';
+  view.focus();view.select()
+ }else{
+  $('notice').textContent=$('interface').options.length?'':$('interface').dataset.note||'';
+  view.value=''
+ }
+}
 function stateUI(s){
  $('notice').textContent='';
  $('setup').hidden=s.active;$('running').hidden=!s.active;
@@ -218,14 +233,22 @@ function stateUI(s){
   drawQr([]);put('digits','');
   const choices=JSON.stringify(s.options);
   if($('interface').dataset.choices!==choices||!$('interface').options.length){
-   $('interface').replaceChildren(...s.options.map(opt=>new Option(opt.ip+(opt.public?'　·　Windows 公用网络':'　·　局域网'),opt.ip)));
+   const prior=$('interface').value;
+   $('interface').replaceChildren(...s.options.map(opt=>{
+    const choice=new Option(opt.label,opt.ip);
+    choice.dataset.caution=opt.caution;
+    return choice
+   }));
+   if(s.options.some(o=>o.ip===prior))$('interface').value=prior;
    $('interface').dataset.choices=choices
   }
+  $('interface').dataset.note=s.networkNote||'';
   $('enable').disabled=!s.options.length;
-  if(!s.options.length)$('notice').textContent='未找到有网关的内网网卡。请连接家里的路由器后重试。';
+  if(!s.options.length)$('notice').textContent=s.networkNote||'未找到可用的局域网 IPv4 地址。请连接 Wi-Fi 或网线后刷新。';
   if($('sharing').open)sharingTimer=setTimeout(()=>manage('status'),1200);
   return
  }
+ if(!$('manualIp').hidden)setManualMode(false);
  drawQr(s.qr);
  $('invite').hidden=!s.pin;
  $('invite').querySelector('h3').textContent=s.qr.length?'用相机扫码连接':'手动连接';
@@ -247,15 +270,23 @@ function stateUI(s){
 async function manage(op,arg=''){
  const id=++requestSeq;clearTimeout(sharingTimer);
  $('notice').textContent=op==='info'?'正在读取网卡…':op==='open'?'正在开启共享…':'';
- const buttons=['enable','disable','renew'];if(op!=='status')buttons.forEach(x=>$(x).disabled=true);
+ const buttons=['enable','disable','renew','refreshNetworks','manualToggle'];if(op!=='status')buttons.forEach(x=>$(x).disabled=true);
  try{
   const res=await fetch('/lan/'+op,{method:'POST',headers:{'X-Bridge':key,'X-Option':arg}});
   if(!res.ok)throw Error();const s=await res.json();if(requestSeq!==id)return;
-  $('disable').disabled=false;stateUI(s)
+  $('manualToggle').disabled=$('disable').disabled=$('refreshNetworks').disabled=false;stateUI(s)
  }catch(_){
   if(requestSeq!==id)return;
-  $('notice').textContent='无法更新共享。请检查网卡、星桥及 TCP 29640 是否被占用。';
-  buttons.forEach(x=>$(x).disabled=false)
+  $('notice').textContent=op==='info'?'读取网卡失败，请检查网络连接并刷新。':'无法更新共享。请刷新网卡，检查 TCP 29640 是否被占用。';
+  buttons.forEach(x=>$(x).disabled=false);
+  if(op==='manual'){
+   $('notice').textContent='请核对本机内网 IPv4，并检查 TCP 29640 端口是否已被占用。';
+   $('refreshNetworks').disabled=true
+  }
+  if(op==='info'||op==='open'){
+   $('interface').replaceChildren();
+   $('enable').disabled=true
+  }
  }
 }
 function startView(){
@@ -268,11 +299,45 @@ function startView(){
   const dlg=$('sharing');
   const pairing=smallBtn('share','手机 / 平板',()=>{
    $('setup').hidden=false;$('running').hidden=true;$('enable').disabled=true;
-   $('interface').replaceChildren();dlg.showModal();manage('info')
+   setManualMode(false);$('interface').replaceChildren();dlg.showModal();manage('info')
   });pairing.dataset.symbol='devices';pairing.title='手机 / 平板';pairing.setAttribute('aria-label',pairing.title);header.insertBefore(pairing,$('scene'));
   $('dismiss').onclick=()=>dlg.close();
   dlg.onclose=()=>{requestSeq++;clearTimeout(sharingTimer);drawQr([]);put('digits','')};
-  $('enable').onclick=()=>manage('open',$('interface').value);
+  const networkRow=document.createElement('div'), refresh=smallBtn('refreshNetworks','刷新',()=>manage('info'));
+  networkRow.className='actions';
+  refresh.style.flex='none';
+  refresh.setAttribute('aria-label','刷新网卡');
+  $('interface').style.margin='0';
+  $('interface').before(networkRow);
+  const manual=document.createElement('input');
+  manual.id='manualIp';manual.placeholder='本机 IPv4 地址';manual.hidden=true;
+  manual.maxLength=15;manual.autocomplete='off';manual.spellcheck=false;
+  manual.setAttribute('aria-label','手动填写电脑 IPv4 地址');
+  manual.style.cssText='flex:1;min-width:0;color:var(--txt);background:#0b162a;padding:0 12px;border-radius:8px;border:1px solid #41628e;height:44px;font-size:15px';
+  manual.oninput=()=>{$('notice').textContent='请输入这台电脑的内网 IPv4 地址，不带端口。';$('enable').disabled=!manual.value.trim()||toggle.disabled};
+  const toggle=smallBtn('manualToggle','手填 IP',()=>{
+   clearTimeout(sharingTimer);requestSeq++;
+   const entering=manual.hidden;
+   setManualMode(entering);
+   if(!entering)manage('info')
+  });
+  toggle.style.flex='none';
+  $('interface').style.minWidth='0';
+  networkRow.append($('interface'),manual,refresh,toggle);
+  $('enable').onclick=()=>{
+   if(!manual.hidden){
+    const value=manual.value.trim();
+    if(!/^[0-9]{1,3}(?:[.][0-9]{1,3}){3}$/.test(value)||value.split('.').some(n=>Number(n)>255||String(Number(n))!==n)){
+     $('notice').textContent='请填写电脑的 IPv4 地址，不含端口或网址。';return
+    }
+    if(window.confirm('只在 '+value+' 开启共享。请确认这是本机可信内网地址。共享内容未加密，是否继续？'))manage('manual',value);
+    return
+   }
+   const opt=$('interface').selectedOptions[0];
+   if(!opt)return;
+   if(opt.dataset.caution&&!window.confirm(opt.dataset.caution+'共享内容未加密，确认信任并开启共享？'))return;
+   manage('open',opt.value)
+  };
   $('renew').onclick=()=>manage('new');$('disable').onclick=()=>manage('stop');
   poll();return
  }

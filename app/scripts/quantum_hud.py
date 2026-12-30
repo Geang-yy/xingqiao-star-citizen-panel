@@ -132,6 +132,49 @@ def present(handle,x,y,size,pixels):
         if bitmap:delete(bitmap)
         deleteDC(dc)
 
+# Only these two predefined actions can replace a direction ring. Text and
+# size are chosen here so a browser cannot draw arbitrary content in-game.
+MARK_LABELS={'near':'接近轰炸点', 'arrive':'已到达轰炸点'}
+
+@lru_cache(maxsize=12)
+def mark_icon(size,kind):
+    from PIL import ImageFont
+    from pathlib import Path
+    import os
+    w,h=size
+    s=h/52
+    color=(104,237,214,255) if kind=='near' else (255,209,108,255)
+    img=Image.new('RGBA',(w,h))
+    ink=ImageDraw.Draw(img)
+    fonts=Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts'
+    label=MARK_LABELS[kind]
+    try:font=ImageFont.truetype(str(fonts/'msyhbd.ttc'),round(20*s))
+    except OSError:
+        label='NEAR MARK' if kind=='near' else 'MARK REACHED'
+        font=ImageFont.load_default(size=round(17*s))
+    ink.rounded_rectangle((1,1,w-2,h-2),radius=round(9*s),fill=(5,19,33,215),
+                          outline=color[:3]+(208,),width=max(1,round(1.25*s)))
+    left=(w-ink.textlength(label,font=font)-34*s)*.5
+    x=left+11*s
+    y=h/2
+    def line(pts):
+        ink.line([(round(x+dx*s),round(y+dy*s)) for dx,dy in pts],fill=color,
+                 width=max(2,round(2.1*s)),joint='curve')
+    if kind=='near':
+        line([(0,-10),(10,0),(0,10),(-10,0),(0,-10)])
+        ink.ellipse((x-2*s,y-2*s,x+2*s,y+2*s),fill=color)
+    else:
+        line([(-9,0),(-3,6),(9,-7)])
+    box=ink.textbbox((0,0),label,font=font)
+    ink.text((round(left+34*s),round((h-box[1]-box[3])/2)),label,fill=color,font=font)
+    return img.convert('RGBa').tobytes('raw','BGRa')
+
+def mark_box(rect):
+    left,top,w,h=rect
+    height=round(max(40,min(88,h*.049,w*.073)))
+    width=round(height*4.2)
+    return (left+(w-width)//2,top+round(h*.165)),(width,height)
+
 class Aim:
     """Stabilise the display only. Never change a navigation vector or distance."""
     def __init__(self):
@@ -219,16 +262,23 @@ class Overlay:
             self.handle=None
 
     def paint(self,rect,packet):
-        sig=self.aim.position(rect,packet,time.monotonic())
+        marker=len(packet)==2 and packet[0]=='surface-mark'
+        if marker:
+            self.aim.reset()
+            sig=(*mark_box(rect),packet[1])
+        else:
+            sig=self.aim.position(rect,packet,time.monotonic())
         xy,size,heading=sig
         if sig==self.last:return
         if not self.handle:
             # NOACTIVATE | LAYERED | TOOLWINDOW | TRANSPARENT | TOPMOST
-            hnd=create(0x80800a8,'STATIC','',0x80000000,*xy,size,size,None,None,None,None)
+            extent=size if marker else (size,size)
+            hnd=create(0x80800a8,'STATIC','',0x80000000,*xy,*extent,None,None,None,None)
             if not hnd:raise OSError('HUD window')
             self.handle=W.HWND(hnd)
         if not self.last or sig[1:]!=self.last[1:]:
-            present(self.handle,*xy,size,icon(size,heading))
+            pixels=mark_icon(size,heading) if marker else icon(size,heading)
+            present(self.handle,*xy,size,pixels)
         elif not user.SetWindowPos(self.handle,None,*xy,0,0,0x15):
             raise OSError('HUD move')
         if not self.shown:
@@ -244,6 +294,9 @@ def parse(row):
     seq,data=json.loads(urllib.parse.unquote(row))
     if type(seq)!=int or seq<=0:raise ValueError()
     if data is None:return seq,None
+    if type(data) is not list:raise ValueError()
+    if len(data)==2 and data[0]=='surface-mark' and isinstance(data[1],str) and data[1] in MARK_LABELS:
+        return seq,data
     title,cam,fov,vec,meters,via=data
     def finite(v):return type(v) in (int,float) and math.isfinite(v)
     if not isinstance(title,str) or not title.isprintable() or not 0<len(title)<=54:raise ValueError()

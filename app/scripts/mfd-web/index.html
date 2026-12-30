@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="星桥">
 <meta name="theme-color" content="#070e1c"><title>星桥 · 舰载多功能显示器</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="mfd.css"><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="cockpit.css"><link rel="stylesheet" href="book.css"><link rel="stylesheet" href="tactics.css"><link rel="stylesheet" href="kit.css"><link rel="stylesheet" href="mounts.css"><link rel="stylesheet" href="navigator.css"><link rel="stylesheet" href="planets.css"><link rel="stylesheet" href="space.css"><link rel="stylesheet" href="metro.css"><link rel="stylesheet" href="course.css"><link rel="stylesheet" href="nyx.css"></head>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="mfd.css"><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="cockpit.css"><link rel="stylesheet" href="book.css"><link rel="stylesheet" href="tactics.css"><link rel="stylesheet" href="kit.css"><link rel="stylesheet" href="mounts.css"><link rel="stylesheet" href="navigator.css"><link rel="stylesheet" href="planets.css"><link rel="stylesheet" href="space.css"><link rel="stylesheet" href="metro.css"><link rel="stylesheet" href="course.css"><link rel="stylesheet" href="nyx.css"><link rel="stylesheet" href="marks_bar.css"></head>
 <body>
 <canvas id="skyfield" aria-hidden="true"></canvas>
 <section id="bridgeBoot" role="status"><div>
@@ -17,6 +17,7 @@
   <button data-pane="status" data-symbol="status" aria-controls="upper lower ops" title="载具内查看舰况，步行或舱外活动时查看战术">状态</button>
   <button data-pane="flight" data-symbol="speed">飞行</button>
   <button id="navOpen" data-symbol="route" aria-haspopup="dialog">导航</button>
+  <button id="markOpen" data-symbol="mark" aria-haspopup="dialog" title="地表标记与到点提醒" hidden>轰炸</button>
   <button data-pane="squad" id="sqTab" data-symbol="squad" aria-controls="sqPanel" hidden>小队</button>
   <button data-pane="task" data-symbol="journal" aria-controls="mission">任务</button>
   <button id="bookOpen" data-symbol="archive" aria-haspopup="dialog">档案</button>

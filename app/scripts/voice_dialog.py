@@ -1,10 +1,11 @@
 """Desktop-only settings for the local flight assistant."""
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 import threading
 import queue
 import pilot_models as pm
 import pilot_sound
+import custom_voice
 from pilot_enroll import Enrollment
 
 from bridge_voice import MODES, TRIGGERS, save_settings, checked
@@ -17,6 +18,7 @@ import hub_style as ui
 MUTED=ui.DIM
 BG=ui.BG
 _pack_install=threading.Lock()
+_wav_install=threading.Lock()
 
 class VoiceDialog:
     def __init__(self,root,voice):
@@ -48,6 +50,7 @@ class VoiceDialog:
         w.bind('<Destroy>',self.dispose,add='+')
         self.detection=None
         self.import_results=queue.SimpleQueue()
+        self.wav_results=queue.SimpleQueue()
         self.pack_ready=pm.available()
         self._layout()
         fields=(self.mode,self.trigger,self.wake,self.speaker,self.alerts,self.engine,self.auth,
@@ -74,7 +77,7 @@ class VoiceDialog:
         self.apply_btn.pack(side='right')
         self.off_btn=ui.btn(bottom,'关闭副驾语音',self.off,'Danger')
         self.off_btn.pack(side='right',padx=p(10))
-        self.feedback=tk.StringVar(w,value='保存后生效，仅保留在本机。导航语音在地图中单独设置。')
+        self.feedback=tk.StringVar(w,value='驾驶设置保存后生效。播报录音可单独启用或恢复。')
         ui.flow(bottom,var=self.feedback,color=MUTED,size=13).pack(side='left',fill='x',expand=True)
         style=ttk.Style(w)
         style.configure('Pilot.TNotebook',background=BG,borderwidth=0,bordercolor=BG,
@@ -118,9 +121,9 @@ class VoiceDialog:
         basic=tab('驾驶设置')
         if not self.pack_ready:
             info=panel(basic,13)
-            self.import_btn=ui.btn(info,'导入语音包',self.install_pack,'Secondary')
+            self.import_btn=ui.btn(info,'导入识别包 ZIP',self.install_pack,'Secondary')
             self.import_btn.pack(side='right',padx=(p(10),0))
-            self.pack_message=tk.StringVar(w,value='增强语音指令和声纹需要离线模型。可直接导入语音包，或将包内的 app 文件夹合并到星桥目录，再打开此页。导航播报和自动提醒可单独使用。')
+            self.pack_message=tk.StringVar(w,value='增强识别和声纹需要可选的离线语音包。更换声音请到「播报录音」导入 WAV，无需识别模型。')
             self.pack_note=ui.flow(info,var=self.pack_message,color=ui.AMBER,size=13)
             self.pack_note.pack(side='left',expand=True,fill='x')
         general=panel(basic)
@@ -146,7 +149,7 @@ class VoiceDialog:
         sound=panel(basic)
         ui.label(sound,'播报与复核',bold=True,size=16).pack(anchor='w')
         r=row(sound,9)
-        ui.label(r,'朗读声音',width=10).pack(side='left')
+        ui.label(r,'默认声音',width=10).pack(side='left')
         ui.btn(r,'试听提醒',self.listen).pack(side='right',padx=(p(8),0))
         self.voices=combo(r,self.speaker,['系统中文语音']+pilot_sound.voices())
         for title,var,start,end in [('朗读音量',self.vol,1,100),('朗读语速',self.rate,-4,5),
@@ -161,6 +164,49 @@ class VoiceDialog:
                      side='left',fill='x',expand=True)
         tip(sound,'门槛用于 Windows 识别和应急复核。应急操作须在九秒内说对应确认词，如“星桥确认弹射”，也可说“星桥取消”。')
         ui.flow(sound,var=self.device,color=ui.BLUE,size=13).pack(fill='x',pady=(p(8),0))
+
+        recordings=tab('播报录音')
+        make=panel(recordings)
+        r=row(make)
+        ui.label(r,'制作自定义声音',bold=True,size=16).pack(side='left')
+        ui.btn(r,'导出台词和 AI 说明',self.export_lines,'Secondary').pack(side='right')
+        tip(make,'把制作说明交给能离线配音的 AI 工具，也可自行录制。先试听三句，满意后按常用表或完整表挑选。只用获授权的声音。')
+        tip(make,'每句一个 WAV，建议 24 kHz、16 位 PCM、单声道。按清单命名，放在同一文件夹。')
+        bank=panel(recordings)
+        r=row(bank)
+        self.wav_state=tk.StringVar(w)
+        self.wav_import=ui.btn(r,'导入 WAV 文件夹',self.install_recordings,'Secondary')
+        self.wav_import.pack(side='right',padx=(p(10),0))
+        self.wav_add=ui.btn(r,'添加或替换 WAV',lambda:self.install_recordings(True))
+        self.wav_add.pack(side='right',padx=(p(10),0))
+        ui.flow(r,var=self.wav_state,color=ui.BLUE,bold=True,size=15).pack(side='left',fill='x',expand=True)
+        r=row(bank,10)
+        self.wav_find=tk.StringVar(w)
+        ui.label(r,'查找录音').pack(side='left',padx=(0,p(12)))
+        ttk.Entry(r,textvariable=self.wav_find,width=12,font=ui.font(w)).pack(side='left',fill='x',expand=True)
+        self.wav_find.trace_add('write',self.show_recordings)
+        r=row(bank,9)
+        self.wav_table=t=ttk.Treeview(r,columns=('group','line','file'),show='headings',height=5,
+                                    style='Pilot.Treeview',selectmode='browse')
+        for col,title,width in [('group','用途',87),('line','完整台词',260),('file','文件名',210)]:
+            t.heading(col,text=title)
+            t.column(col,width=p(width),minwidth=p(74),anchor='w',stretch=col!='group')
+        sb=ttk.Scrollbar(r,command=t.yview)
+        t.configure(yscrollcommand=sb.set)
+        sb.pack(side='right',fill='y')
+        t.pack(fill='both',expand=True)
+        t.bind('<Double-1>',self.preview_recording)
+        r=row(bank,12)
+        self.wav_preview=ui.btn(r,'试听选中',self.preview_recording)
+        self.wav_preview.pack(side='left')
+        self.wav_enable=ui.btn(r,'启用这组录音',lambda:self.enable_recordings(True),'Primary')
+        self.wav_enable.pack(side='right')
+        self.wav_reset=ui.btn(r,'恢复默认',lambda:self.enable_recordings(False))
+        self.wav_reset.pack(side='right',padx=p(10))
+        self.wav_note=tk.StringVar(w,value='这里的启用和恢复立即生效。未录的句子使用原来的声音。')
+        ui.flow(bank,var=self.wav_note,color=ui.AMBER,size=13).pack(fill='x',pady=(p(10),0))
+        tip(bank,'启用后，配对设备可能收到导航录音。地图选系统语音或静音时仍按原设置。副驾音量和语速可在驾驶设置中调整。')
+        self.load_recordings()
 
         commands=tab('指令与别名')
         r=row(commands,3)
@@ -250,10 +296,97 @@ class VoiceDialog:
             item.state(['!disabled' if self.alerts.get() else 'disabled'])
 
     def auth_hint(self):
-        return ('已找到 CAM++ 声纹模型。' if self.pack_ready else '请先在驾驶设置中导入语音包。')+'声纹在本机逐句验证，切换识别引擎无需重新录入。'
+        return ('已找到 CAM++ 声纹模型。' if self.pack_ready else '请先在驾驶设置中导入识别包 ZIP。')+'声纹在本机逐句验证，切换识别引擎无需重新录入。'
+
+    def load_recordings(self):
+        self.wav_active,self.wav_files=custom_voice.status()
+        self.wav_busy=_wav_install.locked()
+        total=len(self.wav_files)
+        nav=sum(name.startswith('nav_') for name in self.wav_files)
+        state='自定义声音已启用' if self.wav_active else '使用默认声音'
+        self.wav_state.set(f'{state}    ·    导航 {nav} 句    副驾 {total-nav} 句' if total else '尚未导入    ·    下表为三句示例')
+        self.wav_import.state(['disabled' if self.wav_busy else '!disabled'])
+        self.wav_add.state(['disabled' if self.wav_busy else '!disabled'])
+        self.wav_enable.state(['!disabled' if total and not self.wav_active and not self.wav_busy else 'disabled'])
+        self.wav_reset.state(['!disabled' if self.wav_active and not self.wav_busy else 'disabled'])
+        self.show_recordings()
+
+    def show_recordings(self,*_):
+        key=self.wav_find.get().strip().casefold()
+        table=self.wav_table
+        table.delete(*table.get_children())
+        for name in self.wav_files or custom_voice.SAMPLES:
+            group,line=custom_voice.catalog()[name]
+            if key in (group+line+name).casefold():
+                table.insert('','end',iid=name,values=(group,line,name))
+        items=table.get_children()
+        if items:
+            table.selection_set(items[0])
+            table.focus(items[0])
+        self.wav_preview.state(['!disabled' if self.wav_files and items and not self.wav_busy else 'disabled'])
+
+    def export_lines(self):
+        folder=filedialog.askdirectory(parent=self.w,title='选择文件夹，导出台词 CSV 和 AI 制作说明',mustexist=True)
+        if not folder:return
+        try:
+            count=custom_voice.export_templates(folder)
+        except ValueError as exc:self.wav_note.set(str(exc))
+        except OSError:self.wav_note.set('无法导出，请选择有写入权限的新文件夹。')
+        else:self.wav_note.set(f'已导出常用 {len(custom_voice.COMMON)} 句、完整 {count} 句和《{custom_voice.GUIDE}》。可先单独把说明交给配音工具。')
+
+    def install_recordings(self,merge=False):
+        if merge:
+            source=filedialog.askopenfilenames(parent=self.w,title='选择要添加或替换的录音',filetypes=[('播报录音','*.wav')])
+            action=custom_voice.update_files
+            note='只添加或替换选中的文件，保留其余录音。'
+        else:
+            source=filedialog.askdirectory(parent=self.w,title='选择按清单命名的 WAV 文件夹',mustexist=True)
+            action=custom_voice.install
+            note='将替换整组录音。如要保留其他录音，请取消并选择「添加或替换 WAV」。'
+        if not source:return
+        if self.wav_files and not messagebox.askyesno('更换录音',note+'成功后会切回默认声音，试听后可重新启用。原始文件不变。',
+                                                    default='no',parent=self.w):return
+        if not _wav_install.acquire(blocking=False):return
+        self.wav_note.set('正在本机检查录音，完成后请试听并启用。')
+        self.load_recordings()
+        def work():
+            try:
+                files=action(source)
+                note=f'录音已更新，现有 {len(files)} 句。请先试听，确认后点「启用这组录音」。'
+            except ValueError as exc:note='未导入。'+str(exc)
+            except Exception:note='未导入。请检查文件、读写权限和磁盘空间。'
+            finally:_wav_install.release()
+            self.wav_results.put(note)
+        threading.Thread(target=work,name='custom-voice-import',daemon=False).start()
+
+    def preview_recording(self,*_):
+        selected=self.wav_table.selection()
+        if not selected or not self.wav_files or self.wav_busy:return
+        if self.training:
+            self.wav_note.set('录入声纹期间无法试听。')
+            return
+        name=selected[0]
+        wav=custom_voice.audio(name,self.vol.get(),self.rate.get(),preview=True)
+        if not wav:
+            self.wav_note.set('录音缺失或受损，请重新导入。')
+            return
+        self.voice.preview_line(wav,self.voice.cfg)
+        self.wav_note.set('试听    '+custom_voice.catalog()[name][1])
+
+    def enable_recordings(self,on):
+        if on and not messagebox.askyesno('启用自定义声音',
+                '请确认录音内容正确且有使用授权。启用后配对设备可收到这组导航录音，副驾录音仅在本机播放。现在启用吗？',
+                default='no',parent=self.w):return
+        try:custom_voice.set_enabled(on)
+        except (OSError,ValueError):
+            self.wav_note.set('无法切换，请检查录音和本机目录写入权限。')
+            return
+        self.load_recordings()
+        if on and not self.training and getattr(self.voice,'retry_recordings',False):
+            self.voice.apply(self.voice.cfg)
+        self.wav_note.set('已启用，缺句仍用原声音。' if on else '已恢复默认，保留录音供下次启用。')
 
     def install_pack(self):
-        from tkinter import filedialog
         if _pack_install.locked():
             self.pack_message.set('已有语音包正在导入，请稍候。')
             return
@@ -295,12 +428,19 @@ class VoiceDialog:
         except Exception:self.detection={}
     def refresh(self):
         self.finish_import()
+        if self.wav_busy!=_wav_install.locked() or not self.wav_results.empty():
+            try:self.wav_note.set(self.wav_results.get_nowait())
+            except queue.Empty:pass
+            self.wav_find.set('')
+            self.load_recordings()
         if self.detection is not None:
             d,self.detection=self.detection,None
             voices=d.get('voices',[])
             voices=pilot_sound.voices()+voices
             self.voices['values']=['系统中文语音']+voices
             self.device.set('Windows 中文识别'+('就绪' if d.get('asr') else '不可用')+'    ·    中文声音 '+str(len(voices))+' 个    ·    本机离线')
+            if not d.get('voices'):
+                self.device.set('未检测到 Windows 中文朗读。可试听自定义录音，启用后只播放已录的提醒。缺句静音，语音指令暂停。')
         if self.training:
             try:
                 while True:
@@ -399,7 +539,7 @@ class VoiceDialog:
         if self.training:return
         try:
             cfg=self.settings()
-            self.voice.preview_line('星桥就绪。请检查起落架。',cfg)
+            self.voice.preview_line(custom_voice.TEST,cfg)
         except ValueError as exc:messagebox.showwarning('设置',str(exc),parent=self.w)
     def off(self):
         self.abort()
@@ -419,7 +559,7 @@ class VoiceDialog:
             if self.training and not pm.available():
                 raise ValueError('语音包不可用，请取消录入后重新导入。原声纹未改动。')
             if cfg['mode'] and cfg['enhanced'] and not pm.available():
-                raise ValueError('请先导入语音包，或在识别引擎选择 Windows 中文识别。关闭语音指令后，可单独启用自动提醒。')
+                raise ValueError('请先导入识别包 ZIP，或在识别引擎选择 Windows 中文识别。关闭语音指令后，可单独启用自动提醒。')
             if self.training:
                 if not self.training.done:raise ValueError('请完成录入，或先点取消录入')
                 pm.save_signature(self.training.samples)

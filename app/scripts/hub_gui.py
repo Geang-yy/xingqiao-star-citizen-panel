@@ -54,7 +54,7 @@ class HubApp:
         import quantum_hud
         self.hud_display = quantum_hud.Overlay(root)
         self.hud_enabled = tk.BooleanVar(root, False)
-        self.hud_label = tk.StringVar(root, '在游戏中指示下一跳，需原生随动')
+        self.hud_label = tk.StringVar(root, '显示航向与到点提醒，需原生随动')
         self.hud_host = None
         self.nav_state = 'idle'
         self.nav_choice = ''
@@ -167,7 +167,7 @@ class HubApp:
         row = feature(self._nav,'locate','游戏随动',self.nav_hint)
         self.nav_button = action(row,ui.btn(row,'选择游戏窗口',self.follow,'Secondary'))
         divider(self._nav)
-        row = feature(self._nav,'hud','量子 HUD 箭头',self.hud_label)
+        row = feature(self._nav,'hud','导航 HUD',self.hud_label)
         self.hud_switch = action(row,ui.switch(row,self.hud_enabled,self.hud_toggle,glass=True))
         row = feature(self._services,'voice','语音副驾驶',self.voice_var)
         self.voice_button = action(row,ui.btn(row,'设置',self.open_voice))
@@ -206,7 +206,7 @@ class HubApp:
         self.inner.pack(fill='x',pady=(p(5),p(8)))
         self.note = ui.flow(content,var=self.unsup_var,color=ui.AMBER,size=13)
         self.note.pack(fill='x',pady=(p(7),0))
-        self.public = hub_public.Footer(root,content)
+        self.public = hub_public.Footer(root,content,on_exit=self.on_close)
         ui.place(root,None,1040,705,minimum=(680,380))
 
     def _viewport(self,event):
@@ -426,7 +426,7 @@ class HubApp:
         if self.hud_host:self.hud_host.game_capture.enable_hud(self.hud_enabled.get())
         if not self.hud_enabled.get():
             self.hud_display.hide()
-            self.hud_label.set('在游戏中指示下一跳，需原生随动')
+            self.hud_label.set('显示航向与到点提醒，需原生随动')
 
     def hud_tick(self):
         if self._closed:return
@@ -439,7 +439,7 @@ class HubApp:
             if not p or not rect:self.hud_display.hide()
             if not sel:note='请先选择游戏窗口并开启原生随动'
             elif not p:note='等待航线和有效坐标 · 请开启 r_displayinfo 3'
-            elif not rect:note='已就绪 · 切回游戏显示箭头'
+            elif not rect:note='已就绪 · 切回游戏显示 HUD'
             else:
                 try:self.hud_display.paint(rect,p)
                 except OSError:
@@ -449,7 +449,10 @@ class HubApp:
                     self.hud_label.set('HUD 暂不可用 · 请重新开启')
                     self.hud_job=self.root.after(240,self.hud_tick)
                     return
-                note='下一跳 · '+p[0]+'   按镜头指向'
+                if len(p)==2 and p[0]=='surface-mark':
+                    from quantum_hud import MARK_LABELS
+                    note='地表提醒 · '+MARK_LABELS[p[1]]
+                else:note='导航目标 · '+p[0]+'   按镜头指向'
             if self.hud_label.get()!=note:self.hud_label.set(note)
             delay=25 if p and rect else 55 if sel else 200
         self.hud_job=self.root.after(delay,self.hud_tick)
@@ -810,6 +813,8 @@ def main(argv=None):
         if args.background and not (app.tray and app.tray.visible):
             root.deiconify()
         if args.mfd:root.after(100,app.open_mfd)
+        import xq_patch
+        root.after_idle(xq_patch.confirm_start)
         root.mainloop()
     except KeyboardInterrupt:
         pass

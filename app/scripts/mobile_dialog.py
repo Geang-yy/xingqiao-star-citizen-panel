@@ -33,6 +33,7 @@ class MobileDialog:
         self.active = None
         self.layout = None
         self.options = []
+        self.network_note = ''
         self.device_key = None
         self.code_key = None
         self.disposed = threading.Event()
@@ -53,6 +54,13 @@ class MobileDialog:
         ui.label(setup, '选择电脑连接的网络', bold=True, size=16).pack(fill='x')
         form = tk.Frame(setup, bg=ui.PANEL)
         form.pack(fill='x', pady=(p(11), p(8)))
+        self.manual = False
+        self.typed_ip = tk.StringVar(w, '')
+        self.manual_toggle = ui.btn(form, '手填 IP', self.switch_manual)
+        self.manual_toggle.pack(side='right', padx=(p(7),0))
+        self.input = ttk.Entry(form, font=ui.font(w), textvariable=self.typed_ip)
+        self.input.bind('<Return>', lambda e:self.open_selected())
+        self.typed_ip.trace_add('write', self.ip_edited)
         self.refresh = ui.btn(form, '刷新', lambda: self.request('info'))
         self.refresh.pack(side='right', padx=(p(9), 0))
         self.combo = ttk.Combobox(form, state='readonly', font=ui.font(w))
@@ -121,22 +129,57 @@ class MobileDialog:
         self.w.destroy()
         return 'break'
 
+    def ip_edited(self, *_):
+        if self.manual and not self.pending:
+            self.note.configure(text='')
+
+    def switch_manual(self):
+        if self.pending or self.active:
+            return
+        self.manual = not self.manual
+        self.note.configure(text='')
+        self.manual_toggle.configure(text='选网卡' if self.manual else '手填 IP')
+        self.combo.pack_forget()
+        self.input.pack_forget()
+        control = self.input if self.manual else self.combo
+        control.pack(side='left', fill='x', expand=True, ipady=self.p(2))
+        if self.manual:
+            self.input.focus_set()
+            self.input.selection_range(0, 'end')
+        self.selected()
+        self.controls()
+
     def selected(self, event=None):
+        if self.manual:
+            self.caution.configure(text='请输入 Windows 网络属性中这台电脑的 IPv4 地址，不带端口。',fg=ui.DIM)
+            return
         idx = self.combo.current()
         if idx < 0:
-            text = '没找到可用网卡。请连接路由器，确认电脑有内网地址和默认网关，再点刷新。'
+            text = self.network_note or '未找到可用的局域网 IPv4 地址。请连接 Wi-Fi 或网线后刷新。'
         elif self.options[idx]['public']:
-            text = 'Windows 标记为公用网络。请确认这是你信任的网络，勿在公共 Wi-Fi 上共享。'
+            text = self.options[idx]['caution'] + '请勿在公共 Wi-Fi 上开启共享。'
         else:
             text = '开启后用手机相机扫码，或在浏览器打开显示的地址，输入配对码。'
         self.caution.configure(text=text, fg=ui.AMBER if idx < 0 or self.options[idx]['public'] else ui.DIM)
 
     def open_selected(self):
+        if self.pending or self.active: return
+        if self.manual:
+            import ipaddress
+            value = self.typed_ip.get().strip()
+            try: ipaddress.IPv4Address(value)
+            except ValueError:
+                self.note.configure(text='请填写电脑的 IPv4 地址，不含端口或网址。')
+                return
+            if messagebox.askyesno('确认电脑地址', f'只在 {value} 开启共享。请确认这是电脑当前连接的可信内网地址。共享内容未加密，是否继续？',
+                                   parent=self.w, default='no'):
+                self.request('manual', value)
+            return
         i = self.combo.current()
         if self.pending or not 0 <= i < len(self.options): return
         opt = self.options[i]
         if opt['public'] and not messagebox.askyesno(
-                '确认网络', 'Windows 将此网络标记为公用。共享内容未加密，确认信任并开启共享？',
+                '确认网络', opt['caution'] + '共享内容未加密，确认信任并开启共享？',
                 parent=self.w, default='no'):
             return
         self.request('open', opt['ip'])
@@ -151,10 +194,12 @@ class MobileDialog:
 
     def controls(self):
         busy = bool(self.pending)
-        for button in (self.refresh, self.stop, *self.actions):
+        for button in (self.refresh, self.manual_toggle, self.stop, *self.actions):
             button.configure(state='disabled' if busy else 'normal')
         self.combo.configure(state='disabled' if busy else 'readonly')
-        self.enable.configure(state='disabled' if busy or self.combo.current()<0 else 'normal')
+        self.input.configure(state='disabled' if busy else 'normal')
+        self.refresh.configure(state='disabled' if busy or self.manual else 'normal')
+        self.enable.configure(state='disabled' if busy or (not self.manual and self.combo.current()<0) else 'normal')
         self.renew.configure(state='disabled' if busy or len(self.actions) >= 12 else 'normal')
 
     def schedule(self, fn, delay):
@@ -167,13 +212,13 @@ class MobileDialog:
         self.pending = op
         if op != 'status':
             self.note.configure(text={'info':'正在读取网卡…', 'open':'正在核对网卡并开启共享…',
-                                      'stop':'正在关闭共享…'}.get(op, '正在更新…'))
+                                      'manual':'正在核对本机地址…', 'stop':'正在关闭共享…'}.get(op, '正在更新…'))
             self.controls()
         # Network discovery starts PowerShell. Never block Tk or access Tk in a worker.
         share, result, cancel = self.share, self.result, self.disposed
         def worker():
             try:
-                state = share.manage(op, arg, cancel=cancel if op=='open' else None)
+                state = share.manage(op, arg, cancel=cancel if op in ('open','manual') else None)
                 result.put((state, None))
             except Exception as exc:
                 result.put((None, type(exc).__name__))
@@ -190,11 +235,19 @@ class MobileDialog:
         op, self.pending = self.pending, None
         if error:
             message = {'info':'读取网卡失败，请确认网络连接后刷新。',
+                       'manual':'W3-09 · 地址已核对，请检查 TCP 29640 是否可用。',
                        'open':'无法开启。请刷新网卡，检查 TCP 29640 端口是否已被占用。'}.get(
                         op, '设备或共享状态已变化，请检查后重试。')
+            if error == 'LocalAddressError':
+                message = 'W3-08 · 这个地址无法在本机使用。请核对电脑当前的内网 IPv4。'
+            if error == 'NetworkChanged':
+                message = '网络已变化。请刷新后重新选择网卡。'
             self.note.configure(text=message)
-            if op=='info' and not self.options:
-                self.caution.configure(text='确认电脑已连上路由器，再点刷新。', fg=ui.AMBER)
+            if op=='info' or error == 'NetworkChanged':
+                self.options = []
+                self.combo.configure(values=[])
+                self.combo.set('')
+                self.caution.configure(text='请确认电脑已连接到和手机相同的局域网。', fg=ui.AMBER)
         else:
             if op != 'status': self.note.configure(text='')
             self.render(state, op)
@@ -227,6 +280,12 @@ class MobileDialog:
             self.active = active
             self.w.area.canvas.yview_moveto(0)
             if active:
+                if self.manual:
+                    self.manual = False
+                    self.input.pack_forget()
+                    self.typed_ip.set('')
+                    self.combo.pack(side='left', fill='x', expand=True, ipady=self.p(2))
+                    self.manual_toggle.configure(text='手填 IP')
                 self.setup.pack_forget()
                 self.enable.pack_forget()
                 self.live.pack(before=self.note, fill='x')
@@ -252,9 +311,9 @@ class MobileDialog:
         if not active:
             old = self.combo.current()
             ip = self.options[old]['ip'] if 0 <= old < len(self.options) else None
+            self.network_note = state.get('networkNote', '')
             self.options = sorted(state['options'], key=lambda opt: opt['public'])
-            self.combo.configure(values=[o['ip']+('   ·   Windows 公用网络' if o['public'] else '   ·   局域网')
-                                         for o in self.options])
+            self.combo.configure(values=[o['label'] for o in self.options])
             if self.options:
                 self.combo.current(next((i for i,o in enumerate(self.options) if o['ip']==ip),0))
             else:

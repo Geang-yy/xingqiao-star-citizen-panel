@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),put=(id,v)=>{let t=v??'—';if($(id).textContent!==String(t))$(id).textContent=t};
 const iconPaths={
+mark:'M3 9V4h5M16 4h5v5M3 15v5h5M21 15v5h-5M12 7l5 5-5 5-5-5z',
 route:'M12 3 21 21 12 17 3 21 12 3ZM12 9v6',
 status:'M2 12h5l3-8 4 16 3-8h5',
 squad:'M14 7.5a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2.5 21v-2c0-3 2.6-4.7 7.5-4.7s7.5 1.7 7.5 4.7v2M17 4.4a3.4 3.4 0 0 1 0 6.5M18.5 14.3c1.8.6 3 2 3 4.1v1.4',
@@ -71,7 +72,7 @@ const systems=['电力','武器','推进器','护盾','冷却','量子引擎','�
 const elect=['发电机','引擎','武器供电','冷却器','生命维持','重力系统','传感器','护盾发生器','护盾发射器'];
 const tabs=['系统状态','供电状态','武器状态','量子航行','飞行辅助','舱门灯光'];
 const phase=['—','关闭','待机','对准中','航行中','冷却中'];
-let tab=0,lastRows='',last={},demo=false,connected=false;
+let tab=0,lastRows='',last={},demo=false,connected=false,markTelemetryAt=-Infinity;
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 function shipCaption(ship,maker){
  const lines=(ship||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
@@ -321,7 +322,7 @@ async function poll(){
   const data=await timedJson('/frame',{headers},lanMode?3000:2000,ctl);
   if(epoch!==frameEpoch)return;
   if(typeof data?.status!=='string')throw Error('frame');
-  last=data;connected=data.status==='CONNECTED'&&!!data.ship
+  markTelemetryAt=performance.now();last=data;connected=data.status==='CONNECTED'&&!!data.ship
  }catch(err){
   if(epoch!==frameEpoch)return;
   if(lanMode&&err.status===403)return lockView('此设备已断开或配对已过期，请在电脑上重新配对。');

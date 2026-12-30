@@ -3,6 +3,7 @@ from functools import lru_cache
 from base64 import b64decode
 from zipfile import BadZipFile
 from pilot_sound import Clips
+import custom_voice
 
 PHRASES={
     "start": "导航已开始，请确认量子目标。",
@@ -135,6 +136,26 @@ GROUND={
   "footNear": "已接近目标，请核对入口位置。"
 }
 PHRASES.update(GROUND)
+MARK_CUES={'markNear': '即将到达轰炸标记点。', 'markArrive': '已经到达轰炸标记点。', 'markTest': '轰炸点提醒，已开启。'}
+PHRASES.update(MARK_CUES)
+
+@lru_cache(maxsize=1)
+def _marks():
+    import nav_store
+    root=Path(__file__).parent/'mark_data'
+    if root.is_symlink() or root.is_junction():return {}
+    bank=nav_store.Assets(root/'scripts'/'mfd-web')
+    try:
+        expected={'markNear': '7805ff79bfcb248d9e64f304e9b44ceed6f66de25fd6c1e235fc632fb0f824ff', 'markArrive': 'bb6ad52ddfa2aeb0cd1c30988897a00821ef4372d67af9b8050009b180489ab9', 'markTest': '4971260b8b24f13944cc17ad416d2d5ae4f98a04f54041e11b6277799cfa2ea5'}
+        prompts={}
+        for cue,digest in expected.items():
+            data=bank.read('nyx/marks/'+cue+'.wav')
+            if hashlib.sha256(data).hexdigest()==digest:
+                prompts[cue]=data
+        return prompts
+    finally:
+        bank.close()
+
 
 @lru_cache(maxsize=1)
 def _extra():
@@ -151,10 +172,14 @@ def _bank(name):
     return Clips(name)
 
 def prompt(key):
+    if not isinstance(key,str):return None
     voice,_,cue=key.partition('/')
     name={'daisy':'黛丝','blue':'蓝菲'}.get(voice)
     if not name or cue not in PHRASES:return None
+    recorded=custom_voice.audio('nav_'+cue+'.wav')
+    if recorded:return recorded
     try:
+        if cue in MARK_CUES:return _marks().get(cue)
         if cue in GROUND:
             pcm=_extra().get(key)
             if not pcm:return None

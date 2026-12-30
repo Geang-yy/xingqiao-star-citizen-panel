@@ -8,12 +8,17 @@ for key in ('TCLLIBPATH','TKPATH','TCL_PACKAGE_PATH','TCL_TM_PATH'):
     os.environ.pop(key,None)
 sys.path[:0]=[str(APP/'scripts'),str(APP/'gen'),str(APP/'StreamDock-Device-SDK-main/Python-SDK/src')]
 os.chdir(ROOT)
+import xq_patch
 def run():
+    if not xq_patch.before_start():return 0
     if not (APP/'portable.flag').exists():
         raise RuntimeError('incomplete archive')
     import hub_gui
+    if xq_patch._SESSION or sys.argv[1:]==['--check']:
+        xq_patch.check_version(hub_gui.hub_public.BASE)
     if sys.argv[1:]==['--check']:
         import tkinter as tk,connection_code,hub_config,deck_profiles as P
+        import xq_updates,xq_update_ui
         import deck_devices as D,panel_zh,hub_preview,deck_check
         from PIL import ImageTk
         assert connection_code.PORTABLE and hub_config.DEFAULT_PATH.parent==connection_code.USER_DIR
@@ -43,7 +48,7 @@ def run():
 if __name__=='__main__':
     try:rc=run()
     except Exception as exc:
-        if sys.argv[1:]==['--check']:raise
+        if sys.argv[1:]==['--check'] or xq_patch._SESSION:raise
         ctypes.windll.user32.MessageBoxW(0,'启动失败。请完整解压到本地文件夹，确认系统有微软雅黑字体，并检查说明文件。\n错误类型：'+type(exc).__name__,'星桥 · 多屏中文控制中心',16)
         rc=2
     sys.exit(rc)

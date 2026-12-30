@@ -1,6 +1,7 @@
 """Windows desktop speech, isolated stdio only. No downloaded code, no cloud calls."""
 import base64, json, os, queue, subprocess, threading, time
 from pathlib import Path
+import custom_voice
 
 # All variable data travels through JSON on stdin, never in the command source.
 SCRIPT=r"""
@@ -23,16 +24,25 @@ function Recognition($result){
 try {
     Add-Type -AssemblyName System.Speech
     $cfg=ConvertFrom-Json $reader.ReadLine()
-    $tts=New-Object System.Speech.Synthesis.SpeechSynthesizer
-    $voices=@($tts.GetInstalledVoices() | Where-Object {$_.Enabled -and $_.VoiceInfo.Culture.Name -like 'zh-*'} | ForEach-Object {$_.VoiceInfo.Name})
+    try {
+        $tts=New-Object System.Speech.Synthesis.SpeechSynthesizer
+        $voices=@($tts.GetInstalledVoices() | Where-Object {$_.Enabled -and $_.VoiceInfo.Culture.Name -like 'zh-*'} | ForEach-Object {$_.VoiceInfo.Name})
+    } catch { $voices=@() }
     $rec=[System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers() | Where-Object {$_.Culture.Name -eq 'zh-CN'} | Select-Object -First 1
     if($cfg.probe){ Emit @{voices=$voices;asr=[bool]$rec};exit }
-    if($voices.Count -lt 1){Emit @{error='缺少 Windows 中文朗读语音'};exit}
-    $name=$voices[0]
-    if($voices -contains $cfg.voice){$name=$cfg.voice}
-    $tts.SelectVoice($name)
-    $tts.Volume=[int]$cfg.volume
-    $tts.Rate=[int]$cfg.rate
+    $recordedOnly=$voices.Count -lt 1
+    if($recordedOnly){
+        if(!$cfg.allowRecorded -or $cfg.check){Emit @{error='缺少 Windows 中文朗读语音'};exit}
+        $name='仅录音，缺少 Windows 中文朗读'
+        $cfg.listen=$false
+        $cfg.words=@()
+    } else {
+        $name=$voices[0]
+        if($voices -contains $cfg.voice){$name=$cfg.voice}
+        $tts.SelectVoice($name)
+        $tts.Volume=[int]$cfg.volume
+        $tts.Rate=[int]$cfg.rate
+    }
     if($cfg.words.Count -and ($rec -or !$cfg.offline)){
         if(!$rec){Emit @{error='缺少 Windows 简体中文语音识别'};exit}
         $engine=[System.Speech.Recognition.SpeechRecognitionEngine]::new($rec)
@@ -60,11 +70,11 @@ try {
         }
         exit
     }
-    $tts.SetOutputToDefaultAudioDevice()
+    if(!$recordedOnly){$tts.SetOutputToDefaultAudioDevice()}
     $next=$reader.ReadLineAsync()
     $open=$false
     $listen=$cfg.listen
-    Emit @{ready=$name}
+    Emit @{ready=$name;recordedOnly=$recordedOnly}
     while($true){
         if($next.IsCompleted){
             $line=$next.Result
@@ -94,6 +104,7 @@ try {
                 Start-Sleep -Milliseconds 180
                 Emit @{done=$true}
             } elseif($cmd.say){
+                if($recordedOnly){Emit @{done=$true;missing=$true};continue}
                 if($cmd.preview){
                     $tts.Volume=[int]$cmd.preview.volume
                     $tts.Rate=[int]$cmd.preview.rate
@@ -169,18 +180,18 @@ class Audio:
         if 'say' in data:
             from pilot_sound import Clips,PACKS,speaker,BadZipFile
             prefs=data.get('preview') or self.config
-            name=speaker(prefs.get('voice'),data['say'])
-            if name in PACKS:
+            line=data['say']
+            # Bytes only come from the validated desktop preview, never from a client.
+            raw=line if isinstance(line,bytes) else custom_voice.pilot_audio(line,prefs['volume'],prefs['rate'])
+            if raw:
+                data={'wave':base64.b64encode(raw).decode('ascii')}
+            elif (name:=speaker(prefs.get('voice'),line)) in PACKS:
                 try:
                     if self.clips is None:self.clips={}
                     if name not in self.clips:self.clips[name]=Clips(name)
                     bank=self.clips[name]
-                    line=data['say']
                     audio=bank.audio(line,prefs['volume'],prefs['rate'])
-                    # Log details can be arbitrary names. The complete text stays in the log.
-                    head=line.partition('，')[0]
-                    if not audio and head in ('确认击毁','接取合约','新目标','目标完成','合约完成','合约失败','合约放弃','获得奖励'):
-                        audio=bank.audio(head,prefs['volume'],prefs['rate'])
+                    # Never abbreviate variable reports. If incomplete, retain the full TTS line.
                     if audio:data={'wave':audio}
                 except (BadZipFile,OSError,ValueError,RuntimeError):
                     pass  # Optional voice pack unavailable. Use installed speech.
