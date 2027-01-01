@@ -16,7 +16,7 @@ import hub_style as ui
 REPO='Geang-yy/xingqiao-star-citizen-panel'
 HOME='https://github.com/'+REPO
 LATEST='https://api.github.com/repos/'+REPO+'/releases/latest'
-BASE='v2.8.0'
+BASE='v2.9.0'
 QQ='1141956528'
 NOTICE=USER_DIR/'free-notice-v1'
 CHECK=USER_DIR/'release-check-v1'
@@ -55,10 +55,13 @@ def panel(root,title,icon='mark'):
     w.body=body=tk.Frame(inner,bg=BG)
     body.pack(fill='x',padx=pad,pady=pad)
     brand=tk.Frame(body,bg=BG)
-    brand.pack(fill='x',pady=(0,ui.px(w,18)))
-    ui.label(brand,image=ui.icon(w,icon,28,ui.AMBER)).pack(side='left',padx=(0,10))
-    ui.label(brand,'星桥   /   '+title,size=15,bold=True,color=ui.DIM).pack(side='left')
+    brand.pack(fill='x')
+    ui.label(brand,image=ui.icon(w,icon,25,ui.AMBER)).pack(side='left',padx=(0,ui.px(w,10)))
+    ui.label(brand,'星桥',size=15,bold=True,color=ui.DIM).pack(side='left')
+    tk.Frame(brand,bg=ui.EDGE,width=1,height=ui.px(w,17)).pack(side='left',padx=ui.px(w,11))
+    ui.label(brand,title,size=16,bold=True).pack(side='left')
     ui.label(brand,BASE,size=13,color=ui.MUTED).pack(side='right')
+    ui.rule(body).pack(fill='x',pady=(ui.px(w,11),ui.px(w,15)))
     return w
 
 def present(w,width,height):

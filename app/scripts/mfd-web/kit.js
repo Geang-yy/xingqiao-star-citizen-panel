@@ -166,12 +166,14 @@ const kit=(()=>{
   // A missing/unknown occupant is shown as "-" (never guessed from port name).
   const defs=[['chest','胸部挂载点 · 手雷',[['grenade',2]]],['waist','腰部挂载点 · 弹匣',[['magazine',8]]],['legs','腿部挂载点 · 止血针',[['medpen',2],['oxypen',2]]]];
   const sections=defs.map(([key,label,specs])=>{
-   let no=0;const rows=[];
+   let no=0,known=0;const rows=[],ports=[];
    for(const [prefix,base] of specs){
     let max=base;
     for(const it of supplyRows){const m=new RegExp('^'+prefix+'_attach_(\\d+)$','i').exec(String(it.port||''));if(m)max=Math.max(max,+m[1])}
     for(let i=1;i<=max;i++){
      no++;const port=prefix+'_attach_'+i,it=byPort.get(port);
+     ports.push('<span'+(it?' class="known"':'')+'>'+no+'</span>');
+     if(it)known++;
      if(it){
    const nm=title(it.name||it.label||it.code,it.label||it.code);
       const at=good(it.time)?'最近挂载 '+wall(it.time):'最近挂载';
@@ -181,16 +183,19 @@ const kit=(()=>{
      }
     }
    }
-   return '<section class="kitSupGroup" data-location="'+key+'"><div class="kitSupCat">'+label+'</div><div class="kitSlotList">'+rows.join('')+'</div></section>'
+   const overview='<div class="bxSlotBar" aria-hidden="true">'+ports.join('')+'</div>';
+   return '<section class="kitSupGroup" data-location="'+key+'"><div class="kitSupCat">'+label+
+    '<span class="bxKnown" aria-label="有记录的挂点 '+known+' 个，共 '+no+' 个">'+known+' / '+no+'</span></div>'+
+    overview+'<div class="kitSlotList">'+rows.join('')+'</div></section>'
   }).join('');
-  const at=good(f?.supplies?.observed_at)?'截至 '+wall(f.supplies.observed_at):'最近观测';
+  const at=demo?'演示挂载':good(f?.supplies?.observed_at)?'截至 '+wall(f.supplies.observed_at):'最近观测';
   const worn=['helmet','core','arms','legs','suit','pack'].map(id=>{
    const item=gear[id],txt=title(item,f.pack?.removed?.[id]?'已卸下':'未记录');
    return '<button class="kitWear" data-kit="'+id+'" '+(item?'aria-haspopup="dialog"':'disabled')+'><span>'+slots[id]+(item&&!item.art?' · 仅文字':'')+'</span><b>'+esc(txt)+'</b></button>'
   }).join('');
   return '<aside class="kitSupplies" role="group" aria-label="随身挂载和穿戴"><div class="kitSupHead">'+
    tab('ports','','随身挂载',!wear)+tab('wear','','穿戴',wear)+'</div><div class="kitSupList" tabindex="0">'+
-   (wear?worn:sections)+'</div><small class="kitSupNote">'+(wear?'点名称查看装备详情':at+' · 挂载记录不含余量')+'</small></aside>'
+   (wear?worn:sections)+'</div><small class="kitSupNote">'+(wear?'点名称查看装备详情':at+' · 亮格有记录，不含余量')+'</small></aside>'
  }
  function portLabel(port){
   const m=/^(magazine|grenade|medpen|oxypen)_attach_(\d+)$/.exec(port||'');
@@ -253,7 +258,7 @@ const kit=(()=>{
  }
  const bagIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true"><path d="M9 5V3h6v2M4 20V10a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v10q0 1-1 1H5q-1 0-1-1Z"/><path d="M8 21v-8h8v8M9 9h6M1 12v6h3m16 0h3v-6"/></svg>';
  let section='contents',handKey='',historyOpen=false,serial=0,seen='',lastData=null,failed=false,active=false;
- let rendered=null,renderLang=-1,bagHtml='',logHtml='',wear=false,packSession='';
+ let rendered=null,renderLang=-1,bagHtml='',logHtml='',wear=false,packSession='',previewMode=false;
  function resetList(){
   section='contents';handKey='';historyOpen=false;serial++;seen='';lastData=null;failed=false;active=false;
   rendered=null;bagHtml=logHtml='';wear=false;packSession=''
@@ -275,24 +280,25 @@ const kit=(()=>{
   const p=f.pack,bag=section==='contents',name=title(f.gear?.pack,'随身背包');
   const top='<div class="kitCardTabs" role="group" aria-label="随身装备">'+
    tab('contents',bagIcon,'背包',!historyOpen&&bag)+tab('inHand',ico('gun'),'手持装备',!historyOpen&&!bag)+
-   '<button type="button" data-kit="history" aria-pressed="'+historyOpen+'" '+(demo||!p?'disabled':'')+'>'+ico('replay')+'存取历史</button>'+language()+'</div>';
+   '<button type="button" data-kit="history" aria-pressed="'+historyOpen+'" '+(!p?'disabled':'')+'>'+ico('replay')+'存取历史</button>'+language()+'</div>';
   if(historyOpen)return top+'<div class="kitList" data-section="history" tabindex="0" aria-label="存取历史">'+list(false)+'</div>'+
-   '<div class="kitStorage"><small>最近 80 条 · 仅统计日志记录</small><button type="button" data-kit="collapse" aria-label="收起存取历史，返回任务目标">收起</button></div>';
+   '<div class="kitStorage"><small>'+(demo?'演示记录 · 仅供预览':'最近 80 条 · 仅统计日志记录')+'</small><button type="button" data-kit="collapse" aria-label="收起存取历史，返回任务目标">收起</button></div>';
   const panel=bag?'<div class="kitBagName"><b>'+esc(name)+'</b><span>'+(p?.linked?esc(String(p.count||0))+' 件':'')+'</span></div>'+
-   (demo||!p?'<div class="kitWait">'+(demo?'演示模式不读取个人物品':'等待背包记录')+'</div>':list(true)):
+   (!p?'<div class="kitWait">等待背包记录</div>':list(true)):
     handKey?handheld(f.hand):'<div class="kitWait">当前未手持装备</div>';
   return top+'<div class="kitList" data-section="'+section+'" tabindex="0" aria-label="'+(bag?'背包物品':'手持装备')+'">'+panel+'</div>'+
-   '<div class="kitStorage"><small>'+(bag?'仅统计日志已确认的物品':'根据最近手持记录切换')+'</small></div>'
+   '<div class="kitStorage"><small>'+(demo?'演示搭配 · 不读取个人物品':bag?'仅统计日志已确认的物品':'根据最近手持记录切换')+'</small></div>'
  }
  // Request once per inventory revision, only while an inventory surface is visible.
  // Never apply a late response to a new session, backpack, demo or hidden page.
  async function refreshPack(d,visible){
   if(!visible||d.status!=='CONNECTED'){if(active)resetList();return}
-  if(packSession!==key){resetList();packSession=key}
+  if(packSession!==key||previewMode!==demo){resetList();packSession=key;previewMode=demo}
   active=true;
   const f=d.field||{},h=f.hand,now=h?.item?.code||h?.name||h?.item?.zh||'';
   if(handKey!==now){handKey=now;section=now?'inHand':'contents'}
-  if(demo||!f.pack){
+  if(demo){lastData=f.preview||null;return}
+  if(!f.pack){
    if(seen||lastData){serial++;seen='';lastData=rendered=null;bagHtml=logHtml='';failed=false}
    historyOpen=false;return
   }
@@ -321,7 +327,7 @@ const kit=(()=>{
   if(!active)return;
   if(id==='retry'){seen='';failed=false}
   else if(id==='history'||id==='collapse'){
-   if(demo||!last?.field?.pack)return;
+   if(!(demo?sample:last)?.field?.pack)return;
    historyOpen=id==='history'&&!historyOpen;
    if(historyOpen&&failed)seen=''
   }else{
@@ -349,10 +355,11 @@ const kit=(()=>{
   dlg.setAttribute('aria-label','随身物品详情');
   dlg.innerHTML='<form method="dialog"><header>'+ico('shield')+'<strong>随身挂载详情</strong><button>返回</button></header><div class="kitInspect">'+
    '<h2>'+esc(nm)+'</h2>'+(en&&en!==zh&&lang===0?'<div>'+esc(en)+'</div>':'')+
+   (demo?'<p>演示样例 · '+esc(portLabel(it.port))+'</p>':
    '<p><b>日志挂点：</b>'+esc(it.port)+'（'+esc(portLabel(it.port))+'）</p>'+
    '<p><b>日志物品：</b>'+esc(nm)+' · '+esc(it.code)+'</p>'+
    '<p>'+esc(at)+'按日志观测，此槽位最近一次挂载记录；不代表当前仍在或剩余数量。物品名按日志物品 class 判断，不按挂点名称推断。</p>'+
-   (it.code?'<small class="kitCode">'+esc(it.code)+'</small>':'')+'</div></form>';
+   (it.code?'<small class="kitCode">'+esc(it.code)+'</small>':''))+'</div></form>';
   if(!dlg.open)dlg.showModal()
  }
  function inspect(id){

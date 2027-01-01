@@ -10,12 +10,12 @@ import game_window
 import quantum_hud as native
 from squad_wire import LOST, SPACE, SURFACE, distance
 
-AQUA = '#58ecd0'
-GOLD = '#ffcd67'
-BLUE = '#9edaff'
-RED = '#ff8185'
+AQUA = '#64efd2'
+GOLD = '#ffd075'
+BLUE = '#94e2f1'
+RED = '#ff8992'
 WHITE = '#f5f9ff'
-MUTED = '#a5bed3'
+MUTED = '#b0c9d5'
 MODES = ('待接入','步行','舱外','入座','载具','在线')
 EVENTS = ('','刚倒地','已阵亡','已重生')
 DRUG = (('清醒', AQUA), ('轻度', GOLD), ('中毒', '#ff9882'), ('过量', '#ff657c'))
@@ -60,14 +60,19 @@ def gauge(v):
 
 
 def describe(view):
-    local = next((p.state for p in view.people if p.slot==view.slot),None)
+    local = next((p.state for p in view.people if p.slot==view.slot and p.online and p.state.mode),None)
     rows = []
     for p in view.people:
         s = p.state
-        drug = s.drug if p.online and s.mode else LOST
+        if not p.online or not s.mode:
+            label='重连中' if not p.online else MODES[0]
+            rows.append((p.slot,p.name,label,MUTED,LOST,LOST,LOST,
+                         '等待游戏数据' if p.online else '等待重连','—'))
+            continue
+        drug = s.drug
         alert = (s.event in (1,2) or s.hp <= 25 or s.oxygen <= 20 or drug==3)
-        label = '重连中' if not p.online else EVENTS[s.event] or MODES[s.mode]
-        tint = MUTED if not p.online or not s.mode else RED if alert else GOLD if min(s.hp,s.oxygen)<50 else AQUA
+        label = EVENTS[s.event] or MODES[s.mode]
+        tint = RED if alert else GOLD if min(s.hp,s.oxygen)<50 else AQUA
         loc, short = place(s.area), ''
         if local and s.area and p.slot != view.slot:
             value = distance(local,s,catalog()[2])
@@ -103,13 +108,10 @@ def render(rows, own, scale=1.0):
     px = lambda x: round(x*k)
     w, h = 306, 27+44*len(rows)
     sheet = Image.new('RGBA',(px(w),px(h)))
-    # A translucent fade makes the text readable against both the sky and dark interiors.
-    bg = Image.new('RGBA',(px(w),1))
-    for x in range(bg.width):
-        f = x/bg.width
-        bg.putpixel((x,0),(4,15,28,round(178*min(1,f*23,(1-f)*9))))
-    sheet.paste(bg.resize(sheet.size))
     d = ImageDraw.Draw(sheet)
+    d.rounded_rectangle((px(2),0,px(w-3),px(h)-1),px(5),
+                        fill=(4,16,23,207),outline=(99,160,174,139),width=max(1,px(.65)))
+    d.rounded_rectangle((px(3),px(1),px(w-4),px(25)),px(4),fill=(11,37,47,225))
     def line(x,y,x1,y1,ink,wide=1):
         d.line((px(x),px(y),px(x1),px(y1)),fill=ink,width=max(1,px(wide)))
     def text(x,y,word,ink,size=13,bold=False,width=0,right=False):
@@ -128,25 +130,35 @@ def render(rows, own, scale=1.0):
                stroke_width=max(1,round(.7*k)),stroke_fill=(1,9,18,185))
     text(13,13,'小队',AQUA,13,True)
     text(49,13,str(len(rows))+' / 8',WHITE,12,True)
-    line(84,13,185,13,(138,204,226,135),.6)
-    text(284,13,'星桥  /  SQUAD',BLUE,10,True,right=True)
+    line(84,13,169,13,(138,204,226,125),.6)
+    critical=sum(row[3]==RED for row in rows)
+    pending=sum(row[3]==MUTED for row in rows)
+    summary='   '.join(s for s in (f'告警 {critical}' if critical else '',
+                                 f'待接入 {pending}' if pending else '') if s)
+    text(288,13,summary or '星桥  /  SQUAD',RED if critical else BLUE,11,True,right=True)
     for i,(slot,name,label,tint,hp,oxygen,drug,_,near) in enumerate(rows):
         y=28+i*44
+        if i:line(15,y-2,291,y-2,(82,134,148,106),.65)
+        if tint==RED:
+            d.rectangle((px(5),px(y-1),px(300),px(y+40)),fill=(49,20,27,219))
         line(10,y+3,10,y+36,tint,2)
         text(17,y+11,str(slot).zfill(2),tint,12,True)
         text(40,y+11,name+(' · 我' if slot==own else ''),WHITE,14,True,110)
-        text(156,y+11,label,tint,12,True)
-        text(285,y+11,near,BLUE,11,False,87,True)
+        text(156,y+11,label,tint,12,True,40)
+        text(288,y+11,near,BLUE,11,False,87,True)
         level, tone = DRUG[drug] if 0 <= drug < len(DRUG) else ('—', MUTED)
-        text(238,y+29,'药物',MUTED,10)
-        text(285,y+29,level,tone,10,True,right=True)
+        text(236,y+29,'药物',MUTED,10)
+        text(288,y+29,level,tone,11,True,right=True)
         for pos,length,val,key,col in ((18,38,hp,'生命',AQUA),(126,38,oxygen,'氧气',BLUE)):
             text(pos,y+29,key,MUTED,10)
             a=pos+26
-            line(a,y+29,a+length,y+29,(90,121,152,162),3)
+            line(a,y+29,a+length,y+29,(61,96,113,222),3.5)
             tone=RED if val<=25 else GOLD if val<=45 else col
             if val!=LOST and val>0:
-                line(a,y+29,a+length*val/100,y+29,tone,3)
+                line(a,y+29,a+length*val/100,y+29,tone,3.5)
+            for j in (1,2,3):
+                mark=a+length*j/4
+                line(mark,y+27.5,mark,y+30.5,(6,18,27,172),.8)
             text(a+length+6,y+29,gauge(val),tone if val!=LOST else MUTED,10,True)
     return sheet.resize((round(w*scale),round(h*scale)),Image.Resampling.LANCZOS)
 

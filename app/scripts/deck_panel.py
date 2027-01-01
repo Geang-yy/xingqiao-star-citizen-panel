@@ -99,6 +99,9 @@ class ProfilePanel:
                     out.add(cell.get('game_action'))
                 elif kind == 'state-toggle':
                     field = cell.get('field')
+                    if field == 'ifcs_coupled':
+                        out.update(M.COUPLING_COMMAND.values())
+                        continue
                     out.update(R.extra_actions(field))
                     act = M.TOGGLE_ACTION.get(field)
                     if act:

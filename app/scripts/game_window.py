@@ -70,7 +70,7 @@ class Capture:
         self.stop()
         if selected not in windows():raise ValueError('window unavailable')
         exe=Path(__file__).with_name('GameWindow.exe')
-        if hashlib.sha256(exe.read_bytes()).hexdigest()!='1f45580c75c9b0c07acf3a0b0223dfa75c3991eaee8adf30655bec1f54f195ca':raise ValueError('capture helper changed')
+        if hashlib.sha256(exe.read_bytes()).hexdigest()!='072edef4b587c564286e0b853d7d4a1f096e60289eff950975e253321f15d38c':raise ValueError('capture helper changed')
         proc=subprocess.Popen([str(exe),*map(str,selected)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW)
         key=secrets.token_hex(16)

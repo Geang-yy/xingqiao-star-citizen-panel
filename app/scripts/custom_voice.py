@@ -24,7 +24,7 @@ TEST = '星桥就绪。请检查起落架。'
 ALERT_KEYS = 'missile hit near gear hp shield h2 qf decoy noise qt land'.split()
 SAMPLES = ('nav_test.wav', 'nav_habLift.wav', 'pilot_test.wav')
 COMMON = (*SAMPLES,
-          *('nav_'+k+'.wav' for k in 'start arrive lost restored fuel markNear markArrive markTest doorOut atGoal leftNow rightNow turnBack useLift'.split()),
+          *('nav_'+k+'.wav' for k in 'start arrive lost restored fuel markNear markArrive markPass markTest doorOut atGoal leftNow rightNow turnBack useLift'.split()),
           *('pilot_'+k+'.wav' for k in ALERT_KEYS),
           'pilot_sent_gear.wav', 'pilot_sent_lights.wav', 'pilot_sent_v_atc_request.wav', 'pilot_cancel.wav')
 RATES = (8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000)

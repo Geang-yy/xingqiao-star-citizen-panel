@@ -1,7 +1,7 @@
 """中文 5×3 面板。键号沿用 293V2 桥接程序，所有绘制均在本地完成。"""
 from functools import lru_cache
 from math import isfinite
-from mk2_pages import reserve_color
+from mk2_pages import reserve_color, ship_power
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -78,8 +78,8 @@ def readouts(resp):
             put(11, state(GEAR, gear), color={2:GOLD, 3:MINT, 4:GOLD}.get(gear))
         put(12, '已开' if v.lights_enabled else '已关', color=GOLD if v.lights_enabled else DIM)
         if v.HasField('power'):
-            on = v.power.powerplants
-            put(13, '已开' if on else '已关', color=MINT if on else DIM)
+            level_text = ship_power(v.power)
+            put(13, level_text, color={'已启动':MINT, '待机':GOLD, '已关':DIM}[level_text])
         if v.HasField('quantum_travel'):
             put(15, state(QUANTUM, v.quantum_travel.state))
     return vals

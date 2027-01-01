@@ -7,16 +7,17 @@ from tkinter import ttk
 
 from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageTk
 
-BG = '#070e1c'
-PANEL = '#101e35'
-DEEP = '#0b172a'
-EDGE = '#263b58'
-BLUE = '#59b5ff'
-AMBER = '#ffca5c'
-RED = '#ff5c69'
-TEXT = '#edf5ff'
-DIM = '#a7bbd5'
-MUTED = '#95abc8'
+BG = '#060f16'
+PANEL = '#0e202b'
+DEEP = '#06151e'
+EDGE = '#2b4959'
+BLUE = '#73d8ed'
+MINT = '#58ebcc'
+AMBER = '#ffce70'
+RED = '#ff7684'
+TEXT = '#edf9ff'
+DIM = '#b1cbd8'
+MUTED = '#95b3c3'
 FONT = 'Microsoft YaHei UI'
 
 
@@ -41,14 +42,19 @@ def symbol(name, size, color=BLUE):
     def circle(a,b,c,e,solid=False,fill=color):
         d.ellipse(tuple(map(p,(a,b,c,e))),fill if solid else None,outline=fill,width=p(1.6))
     if name == 'mark':
-        d.arc(tuple(map(p,(1,2.75,23,24))),158,242,BLUE,p(1.2))
-        d.arc(tuple(map(p,(1,2.75,23,24))),298,382,BLUE,p(1.2))
-        d.polygon(tuple(map(p,(12,1,21,21,12,16.5,3,21))),AMBER)
-        line(12,8,12,16,width=1.1,fill='#694313')
-        circle(10.7,19,13.3,21.6,True,TEXT)
+        # Same silhouette as the title bar of the MFD.
+        d.polygon(tuple(map(p,(12,1.5,20.5,21,12,16.6,3.5,21))),AMBER)
+        d.polygon(tuple(map(p,(12,8,15.6,16,12,14.1,8.4,16))),BG)
+        line(7,10.5,3.6,13.2,1.2,16.1,1.1,17.6,2.3,18.4,5.8,18,10,16.6,16.6,13.5,
+             20.4,10.8,22.3,8.7,22.4,7.4,21.2,6.9,18.5,7.1,16.9,7.6,width=1.25,fill=AMBER)
     elif name == 'mfd':
         box(2,3,22,17,2.5)
         line(7,21,17,21);line(12,17,12,21);line(5,10,8,10,10,7,13,13,15,10,19,10)
+    elif name == 'throttle':
+        for x,y in ((5,14),(12,6),(19,11)):
+            line(x,2,x,y-2)
+            box(x-2.2,y-2,x+2.2,y+2,1)
+            line(x,y+2,x,22)
     elif name == 'mobile':
         box(2,3,16,18,2)
         d.rectangle(tuple(map(p,(9.5,7,17,19))),fill=(0,0,0,0))
@@ -116,22 +122,20 @@ def _skin(scale, bg, border, switch=None):
     w, h = (38, 22) if switch is not None else (32, 32)
     img = Image.new('RGBA', (w*unit,h*unit))
     draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle((1,1,w*unit-2,h*unit-2), (h//2 if switch is not None else 8)*unit,
+    draw.rounded_rectangle((1,1,w*unit-2,h*unit-2), (h//2 if switch is not None else 5)*unit,
                            bg, border, unit)
     if bg==PANEL and border==EDGE and switch is None:
         # Tk child windows cannot sample the windows behind them. Bake a soft
         # reflection into the nine-slice border instead of making text translucent.
         ref=Image.new('RGBA',img.size)
         ink=ImageDraw.Draw(ref)
-        ink.line((5*unit,unit,27*unit,unit),fill=(114,179,255,64),width=unit*3)
-        ink.arc((unit,unit,18*unit,18*unit),133,253,fill=(137,202,255,54),width=unit*4)
-        ink.line((w*unit-1,h*unit-8*unit,w*unit-9*unit,h*unit-1),fill=(89,181,255,55),width=unit*2)
-        ref=ref.filter(ImageFilter.GaussianBlur(unit*2))
+        ink.line((5*unit,unit,27*unit,unit),fill=(117,197,205,45),width=unit*2)
+        ref=ref.filter(ImageFilter.GaussianBlur(unit))
         alpha=img.getchannel('A')
         img=Image.alpha_composite(img,ref)
         img.putalpha(alpha)
         draw=ImageDraw.Draw(img)
-        draw.line((7*unit,unit,25*unit,unit),fill='#38577b',width=unit)
+        draw.line((5*unit,unit,27*unit,unit),fill='#466979',width=unit)
         # ttk repeats the inner strip of each edge; give that strip a constant profile.
         width,height=img.size
         img.paste(img.crop((width//2,0,width//2+1,height)).resize((16*unit,height)),(8*unit,0))
@@ -172,7 +176,7 @@ def install(root):
     root.option_add('*TCombobox*Listbox.font',font(root))
     root.option_add('*TCombobox*Listbox.background',DEEP)
     root.option_add('*TCombobox*Listbox.foreground',TEXT)
-    root.option_add('*TCombobox*Listbox.selectBackground','#22476c')
+    root.option_add('*TCombobox*Listbox.selectBackground','#245566')
     root.option_add('*TCombobox*Listbox.selectForeground',TEXT)
     root.option_add('*TCombobox.font',font(root))
     style.configure('.',font=font(root),background=BG,foreground=TEXT,focuscolor=BLUE)
@@ -182,30 +186,30 @@ def install(root):
     style.configure('TLabelframe.Label',background=BG,foreground=BLUE,font=font(root,14,True))
     for orientation in ('Horizontal','Vertical'):
         key=orientation+'.TScrollbar'
-        style.configure(key,background='#284363',arrowcolor=MUTED,bordercolor=BG,
+        style.configure(key,background='#2d4c5a',arrowcolor=MUTED,bordercolor=BG,
                         borderwidth=0,gripcount=0,troughcolor=BG,lightcolor=BG,darkcolor=BG,arrowsize=px(root,12))
-        style.map(key,background=[('active','#416792')])
+        style.map(key,background=[('active','#508497')])
     for widget in ('TEntry','TCombobox'):
         style.configure(widget,fieldbackground=DEEP,foreground=TEXT,padding=px(root,7),arrowsize=px(root,14),
-                        lightcolor=DEEP,darkcolor=DEEP,bordercolor='#345171',insertcolor=TEXT,
-                        arrowcolor=BLUE,selectbackground='#21476c',selectforeground=TEXT)
+                        lightcolor=DEEP,darkcolor=DEEP,bordercolor='#426777',insertcolor=TEXT,
+                        arrowcolor=BLUE,selectbackground='#224f60',selectforeground=TEXT)
         style.map(widget,fieldbackground=[('disabled',PANEL),('readonly',DEEP)],
-                  foreground=[('disabled','#8196b1'),('readonly',TEXT)],bordercolor=[('focus',BLUE),('active','#4a77a6')],
+                  foreground=[('disabled','#819bab'),('readonly',TEXT)],bordercolor=[('focus',BLUE),('active','#67a1b2')],
                   selectbackground=[('readonly',DEEP)],selectforeground=[('readonly',TEXT)])
     def tile(bg, border, switch=None):
         photo = ImageTk.PhotoImage(_skin(root._xq_scale,bg,border,switch),master=root)
         root._xq_art.append(photo)
         return photo
     for name,base,stroke,active,fg,focus in (
-        ('Normal','#182d47','#305071','#244369',TEXT,BLUE),
-        ('Primary',AMBER,AMBER,'#ffdb88',BG,'#fff3c5'),
-        ('Secondary','#1a3656','#37608b','#254c77','#a7d7ff',BLUE),
-        ('Danger','#371d30','#713246','#53263c','#ff99a2',RED),
-        ('Plain',BG,BG,'#152843',DIM,BLUE),
+        ('Normal','#152e3b','#365766','#225061',TEXT,BLUE),
+        ('Primary',AMBER,AMBER,'#ffe099',BG,'#fff3c5'),
+        ('Secondary','#14323f','#387185','#205366','#9deafb',BLUE),
+        ('Danger','#381e29','#873d50','#5e2639','#ffacb3',RED),
+        ('Plain',BG,BG,'#10232e',DIM,BLUE),
     ):
         element = 'Xq'+name
         style.element_create(element,'image',tile(base,stroke),
-            ('disabled',tile('#162237',EDGE)),('pressed',tile(stroke,focus)),
+            ('disabled',tile('#142530',EDGE)),('pressed',tile(stroke,focus)),
             ('focus',tile(active,focus)),('active',tile(active,active)),
             border=px(root,10),width=0,height=0,sticky='nswe')
         button = name+'.TButton'
@@ -215,27 +219,27 @@ def install(root):
                         padding=(px(root,8 if name!='Plain' else 3),px(root,2 if name!='Plain' else 0)),
                         anchor='center',width=0,borderwidth=0)
         style.configure('Glass.'+button,background=PANEL)
-        style.map(button,foreground=[('disabled','#7489a7')])
-    style.configure('TButton',width=0,padding=(12,6),background='#1c3552',foreground=TEXT)
-    style.map('TButton',background=[('active','#254569')])
+        style.map(button,foreground=[('disabled','#829ba9')])
+    style.configure('TButton',width=0,padding=(12,6),background='#183542',foreground=TEXT)
+    style.map('TButton',background=[('active','#214c5d')])
     style.layout('Preview.TButton',style.layout('Secondary.TButton'))
     style.configure('Preview.TButton',foreground=TEXT,padding=(8,2),width=0)
     style.element_create('XqGlass','image',tile(PANEL,EDGE),border=px(root,10),width=0,height=0,sticky='nswe')
     style.layout('Glass.TFrame',[('XqGlass',{'sticky':'nswe','children':[('Frame.padding',{'sticky':'nswe'})]})])
     style.configure('Glass.TFrame',background=BG)
-    style.element_create('XqSwitch','image',tile('#344760','#405572',False),
-        ('disabled','selected',tile('#415772','#506783',True)),('disabled',tile('#1a2a41',EDGE,False)),
-        ('selected','focus',tile(AMBER,TEXT,True)),('focus',tile('#334b69',BLUE,False)),
-        ('selected','active',tile('#ffdc91',AMBER,True)),('selected',tile(AMBER,AMBER,True)),
-        ('active',tile('#405a79',BLUE,False)),sticky='w')
+    style.element_create('XqSwitch','image',tile('#334f5e','#486b7b',False),
+        ('disabled','selected',tile('#3e6367','#628186',True)),('disabled',tile('#1d323d',EDGE,False)),
+        ('selected','focus',tile(MINT,TEXT,True)),('focus',tile('#315564',BLUE,False)),
+        ('selected','active',tile('#91f9df',MINT,True)),('selected',tile(MINT,MINT,True)),
+        ('active',tile('#3c6a79',BLUE,False)),sticky='w')
     style.layout('Switch.TCheckbutton',[('XqSwitch',{'side':'left','sticky':'w'}),
                                         ('Checkbutton.label',{'side':'left','sticky':'w'})])
     for name,bg in (('Switch',BG),('Glass.Switch',PANEL),('TCheckbutton',BG)):
         key = name if name=='TCheckbutton' else name+'.TCheckbutton'
-        style.configure(key,background=bg,foreground=TEXT,indicatorbackground='#293f5d',indicatorforeground=AMBER,
+        style.configure(key,background=bg,foreground=TEXT,indicatorbackground='#2a4b5a',indicatorforeground=MINT,
                         font=font(root,14),padding=0)
         style.map(key,background=[('active',bg)],foreground=[('disabled','#7c8fac'),('active',TEXT)],
-                  indicatorbackground=[('selected',AMBER)])
+                  indicatorbackground=[('selected',MINT)])
     # Keep Space activation and add Return without relying on window-wide defaults.
     def activate(event):
         if not event.widget.instate(['disabled']):
@@ -356,65 +360,75 @@ class Scroll:
 
 @lru_cache(maxsize=1)
 def _orbit():
-    """Original orbital illustration shared by window backgrounds. No runtime image downloads."""
+    """Static local plate on the console. Decorative lines never encode game readings."""
     k=2
     w,h=1000*k,224*k
-    rand=random.Random(18)
-    sky=Image.new('RGB',(w,h),'#081328')
-    d=ImageDraw.Draw(sky)
-    for _ in range(710):
-        x,y=rand.randrange(w),rand.randrange(h)
-        r=rand.choices((1,2,3),(93,6,1))[0]
-        b=rand.randrange(26,111)+r*24
-        d.ellipse((x-r,y-r,x+r,y+r),fill=(b//2,b*4//5,b))
-    # Atmosphere fading into a blue night side.
-    x,y,r=920*k,643*k,572*k
-    def oval(radius):
-        return x-radius,y-radius,x+radius,y+radius
-    def glow(radius,blur,fill):
-        mask=Image.new('L',(w,h))
-        ImageDraw.Draw(mask).ellipse(oval(radius),255)
-        sky.paste(fill,(0,0,w,h),mask.filter(ImageFilter.GaussianBlur(blur)))
-    glow(r,112*k,'#345fb1')
-    glow(r,32*k,'#3988e3')
-    glow(r+3*k,6*k,'#4aa0ef')
-    glow(r+1*k,2*k,'#aae4ff')
-    d.ellipse(oval(r),fill='#b9e7ff')
-    for depth in range(1,170):
-        value=math.exp(-depth/55)
-        color=tuple(round(a+(b-a)*value) for a,b in zip((7,16,36),(55,129,219)))
-        d.ellipse(oval(r-depth*k),fill=color)
-    # Layered variable-frequency haze, clipped to the limb.
-    haze=Image.new('L',(w,h))
-    for a,b,v in [(47,28,105),(84,66,55),(355,210,62),(915,340,60)]:
-        noise=Image.frombytes('L',(a,b),rand.randbytes(a*b)).resize((w,h),Image.Resampling.BICUBIC)
-        haze=Image.blend(haze,noise,v/256)
-    haze=haze.point(lambda p:max(0,p-48)*.98)
-    mask=Image.new('L',(w,h))
-    ImageDraw.Draw(mask).ellipse(oval(r-2*k),255)
-    haze=Image.composite(haze,Image.new('L',(w,h)),mask)
-    sky.paste('#040c23',(0,0,w,h),haze)
-    lit=Image.radial_gradient('L').point(lambda p:round(210*(1-p/255)**4))
-    sky.paste('#ebf4ff',(651*k,-7*k,893*k,188*k),lit.resize((242*k,195*k)))
-    # Inclined orbit, locator and distant waypoints.
+    rand=random.Random(904)
+    sky=Image.new('RGB',(w,h),'#061823')
     d=ImageDraw.Draw(sky,'RGBA')
-    def point(a,b,r,fill):
-        d.ellipse(((a-r)*k,(b-r)*k,(a+r)*k,(b+r)*k),fill=fill)
-    for ox,oy,a,b,slope,opacity in [(817,100,330,60,.21,78),(820,105,298,99,-.36,130)]:
-        def xy(i):
-            xx=a*math.cos(i*math.pi/180)
-            return (ox+xx,oy+b*math.sin(i*math.pi/180)+slope*xx)
-        d.line([(u*k,v*k) for u,v in map(xy,range(361))],fill=(160,214,255,opacity),width=k)
-        u,v=xy(225)
-        point(u,v,2,'#d5ecff')
-    d.line([(u*k,v*k) for u,v in map(xy,range(195,237))],fill=(255,205,96,220),width=k+1)
-    u,v=xy(236)
-    for rad,f in [(20,(255,202,92,18)),(10,(255,202,92,40)),(4,AMBER),(1.5,TEXT)]:
-        point(u,v,rad,f)
-    # Keep the left text area quiet on every width.
+    def pts(seq):
+        return [(round(x*k),round(y*k)) for x,y in seq]
+    def line(seq,ink,wide=.65):
+        d.line(pts(seq),fill=ink,width=max(1,round(wide*k)),joint='curve')
+    def ring(x,y,r,ink,wide=.75,a=0,b=360):
+        d.arc(pts([(x-r,y-r),(x+r,y+r)]),a,b,fill=ink,width=max(1,round(wide*k)))
+    for _ in range(450):
+        x,y=rand.randrange(260,1000),rand.randrange(0,224)
+        n=rand.randrange(45,185)
+        line([(x,y),(x+rand.random()*.8,y)],(182,231,240,n),rand.choice((.6,.7,.8,1.3)))
+    for x in range(240,1000,36):line([(x,0),(x,224)],(109,188,201,21))
+    for y in range(4,224,36):line([(270,y),(1000,y)],(109,188,201,21))
+    # A dawn arc on the right, with the spacecraft clear of the live status text.
+    x,y,r=1080,663,566
+    def limb(offset):return pts([(x-r-offset,y-r-offset),(x+r+offset,y+r+offset)])
+    for extent,blur,ink in [(0,85,'#13576c'),(2,24,'#289ab7'),(3,4,'#55cde1'),(1,1,'#baf6f9')]:
+        mask=Image.new('L',(w,h))
+        ImageDraw.Draw(mask).ellipse(limb(extent),255)
+        sky.paste(ink,(0,0,w,h),mask.filter(ImageFilter.GaussianBlur(blur*k)))
+    d=ImageDraw.Draw(sky,'RGBA')
+    d.ellipse(limb(0),fill='#c4f6ff')
+    for i in range(1,136):
+        value=math.exp(-i/25)
+        ink=tuple(round(a+(b-a)*value) for a,b in zip((8,23,32),(68,162,181)))
+        d.ellipse(limb(-i),fill=ink)
+    for i in (4,15,32,55,86):
+        ring(x,y,r-i,(148,228,231,58))
+    # A literal plan view of an original three-engine survey craft, with laminar hull lines.
+    cx,cy=789,81
+    def rotate(x,y):return cx+.801*x-.419*y,cy+.419*x+.801*y
+    for radius,alpha in [(81,69),(103,30),(177,50)]:
+        ring(cx,cy,radius,(130,216,229,alpha))
+    for s,e in [(141,199),(247,298),(328,355)]:
+        ring(cx,cy,92,(119,205,222,147),1.25,s,e)
+    ring(cx,cy,92,(255,206,112,230),1.8,279,298)
+    for angle in range(0,360,4):
+        a=math.radians(angle);r0=71 if angle%24==0 else 75
+        line([(cx+q*math.cos(a),cy+q*math.sin(a)) for q in (r0,79)],
+             (110,217,231,151 if angle%24==0 else 82))
+    for side in (-1,1):
+        line([rotate(0,side*84),rotate(0,side*128)],(200,228,236,110))
+        line([rotate(side*58,0),rotate(side*99,0)],(200,228,236,110))
+        def panel(seq,fill,stroke='#7dc1d1'):
+            q=[rotate(side*u,v) for u,v in seq]
+            d.polygon(pts(q),fill=fill)
+            line(q+q[:1],stroke,.85)
+        panel([(4,-31),(13,-10),(24,1),(27,-7),(32,-4),(34,10),(54,30),(54,36),
+               (30,31),(21,44),(14,36),(6,33)],'#123746')
+        panel([(9,-14),(21,3),(31,23),(17,17),(9,13)],'#28566a')
+        panel([(32,12),(46,28),(34,26)],'#183f50')
+        panel([(11,9),(18,4),(25,15),(24,37),(19,42),(12,33)],'#0d2d40','#a4d8e1')
+        panel([(14,28),(21,26),(21,37),(15,35)],'#123142','#559bad')
+        panel([(0,-62),(5,-49),(8,-17),(11,-2),(8,21),(6,36),(0,33)],'#215167','#bce4e8')
+        panel([(0,-42),(4,-29),(3,-16),(0,-18)],'#0a1928')
+        line([rotate(side*15,37),rotate(side*21,39)],AMBER,1.45)
+        line([rotate(side*17,43),rotate(side*16,55)],(120,237,245,110),1)
+        line([rotate(side*3,-4),rotate(side*3,24)],'#5aa6ac')
+    line([rotate(-4,33),rotate(4,33)],BLUE,1.75)
     fade=Image.linear_gradient('L').transpose(Image.Transpose.ROTATE_90)
-    fade=fade.point(lambda p:min(255,max(0,round((p-50)*1.9)))).resize((w,h))
-    return Image.composite(sky,Image.new('RGB',(w,h),PANEL),fade)
+    fade=fade.point(lambda p:min(255,max(0,(p-68)*2.13))).resize((w,h))
+    vertical=Image.linear_gradient('L').point(lambda p:255 if p<146 else max(0,round(255-(p-146)*1.85)))
+    right=Image.composite(sky,Image.new('RGB',(w,h),PANEL),fade)
+    return Image.composite(right,Image.new('RGB',(w,h),PANEL),vertical.resize((w,h)))
 
 
 def panorama(width,height):
@@ -431,8 +445,9 @@ def panorama(width,height):
         right=Image.composite(right,image,mask)
     image.paste(right,(width-right.width,0))
     d=ImageDraw.Draw(image)
-    d.rounded_rectangle((0,0,width-1,height-1),11,outline='#335077',width=1)
+    d.rounded_rectangle((0,0,width-1,height-1),7,outline='#406578',width=1)
+    d.line((width*.03,1,width*.12,1),fill=AMBER,width=max(2,height//130))
     matte=Image.new('L',(width,height))
-    ImageDraw.Draw(matte).rounded_rectangle((0,0,width-1,height-1),11,fill=255)
+    ImageDraw.Draw(matte).rounded_rectangle((0,0,width-1,height-1),7,fill=255)
     return Image.composite(image,Image.new('RGB',(width,height),BG),matte)
 

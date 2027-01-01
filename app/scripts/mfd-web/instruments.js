@@ -25,12 +25,39 @@ function setScene(n){
   for(const k of Object.keys(sample))delete sample[k];
   Object.assign(sample,{status:'CONNECTED',game:3,hz:20,fps:83,server:27.1,ping:42,loss:0,frameMs:12.1,gpu:10.6,place:'微科星 · 新巴贝奇',safe:true,law:'微科公司',crew:{...baseDemo.crew,role:0,movement:1,outside:-12.6,heart:92,task:{title:'物资配送',description:'前往新巴贝奇的配送终端，交付最后一箱医疗物资。',done:2,total:3}}});
  }
+ // Demo-only records exercise the same tabs as a connected pilot's local journal.
+ sample.journal={state:'演示记录',events:[
+  ['14:18:06','交付确认',n===3?'医疗物资已交付 2 箱':'补给已交付 2 箱'],
+  ['14:11:23','提货完成',n===3?'已装载 3 箱医疗物资':'已装载 4 箱补给'],
+  ['14:07:12','接受合约',sample.crew.task.title]
+ ],battles:[],total:0,crashes:0,identified:true,mine:0};
  if(n===3)sample.field={gear:Object.fromEntries(Object.entries({
    helmet:['helm','安腾头盔','Antium Helmet'],core:['chest','安腾胸甲','Antium Core'],arms:['arms','安腾臂甲','Antium Arms'],legs:['legs','安腾腿甲','Antium Legs'],
    suit:['base','TCS-4 基底服','TCS-4 Undersuit'],pack:['pack','彭布罗克背包','Pembroke Backpack'],
    w2:['','P8-AR 步枪','P8-AR Rifle'],tool:['','多功能工具','Multi-Tool']
   }).map(([k,[art,zh,en]])=>[k,{art,zh,en,time:1}]))};
- taskReturn='status';if(pane!=='squad')pane='status';taskFromDeck=false;tab=0;
+ if(n===3){
+  // A deterministic, local-only loadout. Never mix the demo with /inventory data.
+  const now=new Date(2026,11,30,14,18,6).getTime()/1000;
+  const items=[
+    ['医疗笔（血红扎）','MedPen (Hemozal)',2],['P8-AR 步枪弹匣（15 发）','P8-AR Magazine (15 cap)',3],
+    ['异星水果','Alien Fruit',4],['饮用水','Water',1],['医护宝药瓶','ParaMed Refill',2]
+  ].map(([zh,en,qty])=>({item:{zh,en},qty}));
+  const history=items.map((row,i)=>({...row,time:now-24*(i+1),action:'存入',place:'仓库 → 背包'}));
+  const supply=(prefix,num,zh,en)=>({port:prefix+'_attach_'+num,code:'sample-'+prefix,name:{zh,en},time:now-144});
+  sample.crew.crime=0;
+  Object.assign(sample.field,{
+   seconds:562,downs:0,low:91,missionSeconds:654,
+   pack:{linked:true,count:items.reduce((a,b)=>a+b.qty,0)},preview:{linked:true,items,history},
+   injury:{parts:{leftArm:{status:'treated',time:now-53}}},
+   supplies:{observed_at:now,items:[
+    supply('grenade',1,'MK-4 破片手榴弹','MK-4 Frag Grenade'),
+    ...[1,2,5].map(i=>supply('magazine',i,items[1].item.zh,items[1].item.en)),
+    ...[1,2].map(i=>supply('medpen',i,items[0].item.zh,items[0].item.en))
+   ]}
+  })
+ }
+ taskReturn='status';if(pane!=='squad'&&pane!=='flight')pane='status';taskFromDeck=false;tab=0;
 }
 function initInstruments(){
  // Prefer the browser's trusted activation for window and permission controls.
@@ -106,18 +133,22 @@ function initInstruments(){
   })
  }
  $('alternate').addEventListener('click',e=>{
+   const view=e.target.closest('button[data-log-view]');
+   if(view){logPage=view.dataset.logView;drawAlternate(frameView)}
    if(e.target.closest('#clearLog')){events.length=0;drawAlternate(frameView)}
  });
 }
 function choose(next){
  if(next==='hull'||next==='crew')next='status';
- if(next==='squad'&&(lanMode||!globalThis.XQTeam))return;
+ if(next==='squad'&&!globalThis.XQTeam)return;
  if(next==='task'&&pane!=='task'){
   journalTab='now';
   taskReturn=pane;
-  taskFromDeck=!$('cockpit').hidden
+  taskFromDeck=!$('cockpit').hidden&&pane!=='flight'
  }
- pane=next;drawAlternate(frameView)
+ pane=next;
+ cockpitUI.navigate(next);
+ drawAlternate(frameView)
 }
 function diagnostics(d){
  const issues=new Map();
@@ -136,6 +167,7 @@ function logWarnings(d,context){
  const issues=diagnostics(d),now=Date.now();
  const id=(demo?'demo':'live')+'|'+(d.model||d.ship||context);
  if(lastDemo!==demo){
+  logPage='now';
   if(demo)liveArchive=events.slice();
   events.splice(0,events.length,...(demo?[]:liveArchive));lastDemo=demo
  }
@@ -176,13 +208,7 @@ function instruments(d,msg){
  const note=[...impact,...alertsNow.list].join('　')||(d.ship?(d.systems?.some(x=>x>0)?'当前无系统警报':'未提供故障通告'):foot?'人员遥测在线':msg);
  put('ann',(demo?'演示 · ':'')+note+(d.safe?'　·　停火区':''));
  $('ann').className=alertsNow.state||(impact.some(n=>!n.startsWith('抵达')&&!n.startsWith('航行结束'))?'warn':'');
- const id=(demo?'demo'+scenario:'live')+'|'+(d.model||d.ship||'');
- if(seriesEpoch!==id||!good(d.speed)){series.length=0;seriesEpoch=id;sampled=0}
- let now=performance.now();
- if(good(d.speed)&&now-sampled>=250){
-  sampled=now;series.push([now,d.speed]);
-  while(series.length&&now-series[0][0]>30000)series.shift();
- }
+ if(!demo)sampleFlightSpeed(d,d.speed);
  drawAlternate(d)
 }
 function caption(title,text){return '<div class="cap"><strong>'+esc(title)+'</strong><span>'+esc(text)+'</span></div>'}
@@ -241,27 +267,39 @@ function asGauge(name,v,color,vital=false){
  let bar=good(v)?Math.round(clip(v)*1000)/10:0;
  return '<div class="life"><div class="row">'+esc(name)+'<b'+(vital?' style="color:'+color+'"':'')+'>'+pct(v)+'</b></div><div class="bar"><i style="width:'+bar+'%;background:'+color+'"></i></div></div>'
 }
-function pathPoints(arr,scale){
- if(!arr.length)return '';
- const t=arr[arr.length-1][0],x=v=>(598-(t-v[0])*.0198).toFixed(2),y=v=>(145-v[1]/scale*133).toFixed(2);
- return arr.map(p=>x(p)+','+y(p)).join(' ')
+// Sample across pages, but never connect different ships or bridge a telemetry gap.
+function sampleFlightSpeed(d,speed){
+ const id=(demo?'demo'+scenario:'live')+'|'+(d?.model||d?.ship||'');
+ const now=performance.now();
+ if(seriesEpoch!==id||!good(speed)||now-sampled>2300){
+  series.length=0;seriesEpoch=id;sampled=0
+ }
+ if(!good(speed)||series.length&&now-sampled<250)return;
+ sampled=now;series.push([now,speed]);
+ while(series.length&&now-series[0][0]>30000)series.shift()
 }
-function flight(d){
- const top=Math.max(50,Math.ceil(Math.max(0,...series.map(a=>a[1]))/50)*50);
- const pts=pathPoints(series,top);
- const h=good(d.head)?(Math.round(d.head)%360+360)%360:null;
- const tape=Array.from({length:9},(_,i)=>{
-   let angle=h==null?null:((Math.floor(h/15)+i-4)*15+360)%360;
-   return '<span style="left:'+((i-4-(h%15)/15)*14+50)+'%">'+(angle==null?'·':({0:'北',90:'东',180:'南',270:'西'})[angle]||angle)+'</span>'
- }).join('');
- return caption('航向',fix(h,0,'°'))+'<div class="tape">'+tape+'</div>'+
- '<div class="kv flightkv">'+cell('垂直速度',fix(d.vs,1,' m/s'))+cell('雷达离地',fix(d.radar,0,' m'))+cell('海拔',fix(d.alt,0,' m'))+cell('峰值过载',fix(d.peak,1,' G'))+cell('加力输出',pct(d.thrust))+cell('大气密度',fix(d.density,2,' kg/m³'))+'</div>'+
- caption('航速 · 最近 30 秒',fix(d.speed,0,' m/s'))+
- '<div class="plot"><span>'+top+'</span><svg viewBox="0 0 600 150" preserveAspectRatio="none"><path d="M0 45H600M0 95H600M0 145H600M150 0V150M300 0V150M450 0V150" stroke="#2c486e" stroke-dasharray="5 7" fill="none"/><polyline points="'+pts+'" stroke="#59b5ff" stroke-width="3" fill="none"/></svg></div>'
-}
-function report(d){
- const lines=events.map(e=>'<div class="evt"><time>'+e.stamp+'</time><span>'+esc(e.label)+'</span><b class="'+['','warn','bad'][e.severity]+'">'+['解除','提示','严重'][e.severity]+'</b></div>').join('');
- return '<div class="cap"><strong>告警记录</strong><span>UTC · 本次窗口</span><button id="clearLog">清空</button></div><div class="history">'+(lines||'<div class="quiet">暂无记录</div>')+'</div><div class="kv report">'+cell('帧耗时',fix(d.frameMs,1,' ms'))+cell('显卡耗时',fix(d.gpu,1,' ms'))+cell('丢包率',fix(d.loss,1,'%'))+'</div>'
+let logPage='now';
+function paintLog(el,d){
+ if(!$('bxWarnings')){
+  el.innerHTML='<div class="cap"><strong>告警中心</strong><span>UTC</span><button id="clearLog" title="只清除本窗口的告警记录">清空记录</button></div>'+
+   '<div id="bxWarnings" role="group" aria-label="查看告警"><button data-log-view="now">当前 <b id="bxNow"></b></button><button data-log-view="events">记录 <b id="bxEvents"></b></button></div>'+
+   '<div class="history" tabindex="0" aria-label="告警明细"></div><div class="kv report">'+
+   ['帧耗时','显卡耗时','丢包率'].map((n,i)=>'<div class="value"><small>'+n+'</small><b id="bxMetric'+i+'">—</b></div>').join('')+'</div>';
+ }
+ const active=logPage==='now',rows=active?[...currentWarnings.entries()].sort((a,b)=>b[1]-a[1]).map(([label,severity])=>({label,severity})):events;
+ put('bxNow',String(currentWarnings.size));put('bxEvents',String(events.length));
+ put('bxMetric0',fix(d.frameMs,1,' ms'));put('bxMetric1',fix(d.gpu,1,' ms'));put('bxMetric2',fix(d.loss,1,'%'));
+ $('clearLog').disabled=events.length===0;
+ const html=rows.map(e=>'<div class="evt" data-level="'+e.severity+'">'+(e.stamp?'<time>'+e.stamp+'</time>':'')+'<span>'+esc(e.label)+'</span><b class="'+['','warn','bad'][e.severity]+'">'+['解除','提示','严重'][e.severity]+'</b></div>').join('');
+ const quiet=!active?'本窗口暂无记录':d.status!=='CONNECTED'?'等待遥测连接':!d.ship&&!onFoot(d)?'等待载具或人员遥测':'当前无告警';
+ const htmlRows=html||'<div class="quiet">'+ico(active?'shield':'replay')+'<strong>'+quiet+'</strong></div>';
+ const key=logPage+htmlRows;
+ if(key===lastGraphic)return;
+ const list=el.querySelector('.history');
+ const old=el.dataset.logView===logPage?list.scrollTop:0;
+ lastGraphic=key;el.dataset.type=pane;el.dataset.logView=logPage;
+ for(const n of $('bxWarnings').children)n.setAttribute('aria-pressed',String(n.dataset.logView===logPage));
+ list.innerHTML=htmlRows;list.scrollTop=old
 }
 // Some localized objectives arrive with unexpanded format tokens. The SDK's
 // completed/total counts refer to objectives, never the parameters of their text.
@@ -285,7 +323,7 @@ function journalList(j,back){
  const stats=fight&&j.battles?'<div class="sortie">'+
   [['本人击毁',j.identified?j.mine:'—'],['碰撞损毁',j.crashes],['记录总数',j.total]].map(([k,v])=>
    '<div>'+k+'<b>'+esc(String(v))+'</b></div>').join('')+'</div>':'';
- const empty=j.state==='已连接'?(fight?'本次游戏还没有飞船摧毁记录':'等待合约、目标或奖励通知'):
+ const empty=j.state==='已连接'||j.state==='演示记录'?(fight?'本次游戏还没有飞船摧毁记录':'等待合约、目标或奖励通知'):
   j.state==='正在同步'?'正在读取本次记录':'可在电脑端「连接代码」中选择 LIVE 下的 Game.log';
  const body=rows.map(([stamp,a,b,owner])=>{
   const label=fight?owner||b:a;
@@ -319,9 +357,36 @@ function missionCard(d,expanded){
  const extra=supplement?'<div class="logGoal">日志目标 · '+esc(supplement)+'</div>':
   lastNotice?'<div class="logGoal">最近通知 · '+esc(lastNotice[1])+'　'+esc(lastNotice[2])+'</div>':'';
  return '<div class="cap"><strong>追踪任务</strong><span>'+(t?.total?'已完成目标 ':'')+esc(progress)+'</span>'+back+'</div>'+journalNav(j)+
-  '<article><h2>'+esc(shownTitle)+'</h2><small>当前目标</small><p>'+esc(shownGoal)+'</p>'+extra+
-  (note?'<div class="missionNote">'+ico('alert')+'<span>'+esc(note)+'</span></div>':'')+'</article>'+
-  asGauge('目标完成率',t?.total?t.done/t.total:null,'#59b5ff')
+  '<article>'+(expanded?objectiveRing(t):'')+'<h2>'+esc(shownTitle)+'</h2><small>当前目标</small><p>'+esc(shownGoal)+'</p>'+extra+
+  (note?'<div class="missionNote">'+ico('alert')+'<span>'+esc(note)+'</span></div>':'')+
+  (expanded&&t?missionNotices(j):'')+'</article>'+
+  (expanded?objectiveCount(t):asGauge('目标完成率',t?.total?t.done/t.total:null,'#59b5ff'))
+}
+function missionNotices(j){
+ // Game.log can contain other contracts. Keep the feed separate from the tracked objective.
+ if(!j?.events?.length)return '';
+ return '<section class="bxNotices"><div><b>最近任务动态</b><button data-journal="timeline">全部动态 ›</button></div>'+
+  j.events.slice(0,2).map(([stamp,label,body])=>'<div class="bxNotice"><time>'+esc(stamp)+'</time><strong>'+
+   esc(label)+'</strong><span>'+esc(body)+'</span></div>').join('')+'</section>'
+}
+function objectiveCount(t){
+ const done=t?.done,total=t?.total;
+ if(!Number.isInteger(total)||!Number.isInteger(done)||done<0||total<=0||done>total)return '';
+ // The game returns counts, not the order or names of the completed objectives.
+ const slots=total<=24?Array.from({length:total},(_,i)=>i<done?'<i class="done"></i>':'<i></i>').join(''):
+  '<i><u style="width:'+(100*done/total)+'%"></u></i>';
+ return '<div class="bxCount"><span>已完成 <b>'+done+'</b></span><div aria-hidden="true">'+slots+
+  '</div><span>剩余 <b>'+(total-done)+'</b></span></div>'
+}
+function objectiveRing(task){
+ const done=task?.done,total=task?.total,known=Number.isFinite(done)&&Number.isFinite(total)&&total>0&&done>=0;
+ const value=known?Math.round(clip(done/total)*100):0;
+ if(!known)return '<div class="bxObjective waiting" aria-hidden="true">'+ico('journal')+'</div>';
+ return '<div class="bxObjective" aria-label="完成 '+value+'%">'+
+  '<svg viewBox="-64 -64 128 128" aria-hidden="true"><g fill="none" transform="rotate(-90)">'+
+  '<circle r="59" stroke="currentColor" stroke-width="3" stroke-dasharray="1.2 3.43" opacity=".55"/>'+
+  '<circle r="49" stroke="#243e4a" stroke-width="6"/><circle r="49" pathLength="100" stroke="currentColor" stroke-width="6" stroke-dasharray="'+value+' 100"/></g></svg>'+
+  '<strong>'+value+'<small>%</small></strong><span>目标进度</span></div>'
 }
 function walkPanel(d){
  const expanded=pane==='task';
@@ -348,16 +413,13 @@ function walkPanel(d){
 function drawAlternate(d){
  walkPanel(d);
  drawOps(d);
- document.querySelectorAll('[data-pane]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.pane===pane&&!$('console').classList.contains('inDeck'))));
+ document.querySelectorAll('[data-pane]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.pane===pane&&(pane==='flight'||$('cockpit').hidden))));
  if($('console').dataset.focusView!==pane)$('console').dataset.focusView=pane;
- const team=pane==='squad'&&!lanMode;
+ const team=pane==='squad';
  $('sqPanel').hidden=!team;
- if(!lanMode)globalThis.XQTeam?.update(team&&!$('console').classList.contains('inDeck'),demo,d);
- const el=$('alternate');el.hidden=team||pane==='status'||pane==='task';
+ globalThis.XQTeam?.update(team&&!$('console').classList.contains('inDeck'),demo,d);
+ if(pane==='flight')cockpitUI.refreshFlight(d);
+ const el=$('alternate');el.hidden=pane!=='log';
  if(el.hidden){lastGraphic='';return}
- const html=pane==='log'?report(d):flight(d);
- if(html===lastGraphic)return;
- const old=el.querySelector('.history')?.scrollTop||0;
- lastGraphic=html;el.dataset.type=pane;el.innerHTML=html;
- if(old&&pane==='log')el.querySelector('.history').scrollTop=old;
+ paintLog(el,d);
 }

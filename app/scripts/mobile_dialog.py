@@ -9,7 +9,7 @@ from PIL import Image, ImageTk
 import hub_public
 import hub_style as ui
 
-MINT = '#73e5d3'
+MINT = ui.MINT
 
 
 def qr_image(lines, target):
@@ -42,7 +42,7 @@ class MobileDialog:
         body = w.body
         top = tk.Frame(body, bg=ui.BG)
         top.pack(fill='x')
-        self.title = ui.label(top, '把手机或平板当副屏', bold=True, size=23)
+        self.title = ui.label(top, '连接手机或平板', bold=True, size=22)
         self.title.pack(side='left')
         self.badge = ui.label(top, '共享未开启', color=ui.DIM, size=14, bold=True)
         self.badge.pack(side='right')
@@ -51,7 +51,8 @@ class MobileDialog:
 
         self.setup = ui.card(body, 17)
         setup = self.setup.panel
-        ui.label(setup, '选择电脑连接的网络', bold=True, size=16).pack(fill='x')
+        self.net_title=ui.label(setup, '选择电脑网络', bold=True, size=16)
+        self.net_title.pack(fill='x')
         form = tk.Frame(setup, bg=ui.PANEL)
         form.pack(fill='x', pady=(p(11), p(8)))
         self.manual = False
@@ -139,6 +140,7 @@ class MobileDialog:
         self.manual = not self.manual
         self.note.configure(text='')
         self.manual_toggle.configure(text='选网卡' if self.manual else '手填 IP')
+        self.net_title.configure(text='填写电脑的局域网 IPv4 地址' if self.manual else '选择电脑网络')
         self.combo.pack_forget()
         self.input.pack_forget()
         control = self.input if self.manual else self.combo
@@ -286,6 +288,7 @@ class MobileDialog:
                     self.typed_ip.set('')
                     self.combo.pack(side='left', fill='x', expand=True, ipady=self.p(2))
                     self.manual_toggle.configure(text='手填 IP')
+                    self.net_title.configure(text='选择电脑网络')
                 self.setup.pack_forget()
                 self.enable.pack_forget()
                 self.live.pack(before=self.note, fill='x')
@@ -298,7 +301,7 @@ class MobileDialog:
                 self.stop.pack_forget()
                 self.setup.pack(before=self.note, fill='x')
                 self.enable.pack(side='right', padx=(0, self.p(9)))
-                self.title.configure(text='把手机或平板当副屏')
+                self.title.configure(text='连接手机或平板')
                 self.intro.configure(text='电脑和移动设备连接同一个可信局域网。无需打开电脑仪表。')
                 self.badge.configure(text='共享未开启', fg=ui.DIM)
                 self.secret.configure(text='配对后默认只读，可查看位置和任务。HTTP 未加密，请勿开放公网端口。')
@@ -321,7 +324,7 @@ class MobileDialog:
             self.selected()
             return
         pin = state['pin']
-        self.title.configure(text='用相机扫码连接' if pin and state['qr'] else
+        self.title.configure(text='请用手机或平板扫码' if pin and state['qr'] else
                              '输入配对码连接' if pin else '管理已配对的设备' if devices else '配对码已失效')
         self.intro.configure(text='一次只能配对一台设备。请勿分享二维码或输入游戏连接代码。' if pin else
                              '新设备默认为只读。请核对设备地址，再允许操作。' if devices else
@@ -362,7 +365,7 @@ class MobileDialog:
         for child in self.devices.winfo_children(): child.destroy()
         self.actions = []
         for device in clients:
-            row = tk.Frame(self.devices, bg=ui.BG)
+            row = tk.Frame(self.devices, bg=ui.PANEL,padx=self.p(6))
             row.pack(fill='x', pady=self.p(3))
             for title, op in [('断开', 'drop'), ('撤销操作','revoke') if device['control'] else ('允许操作','grant')]:
                 button = ui.btn(row, title, lambda c=device,k=op:self.device_action(k,c),
@@ -371,5 +374,8 @@ class MobileDialog:
                 self.actions.append(button)
             status = '在线' if device['online'] else '未活跃'
             privilege = '可操作' if device['control'] else '只读'
-            ui.label(row, f"{device['ip']}    {status}  ·  {privilege}",
-                     color=ui.AMBER if device['control'] else ui.TEXT, size=14).pack(side='left')
+            ui.label(row, f"●  {status}",color=MINT if device['online'] else ui.MUTED,
+                     size=13).pack(side='left',padx=(self.p(5),self.p(10)))
+            ui.label(row, device['ip'],size=14,bold=True).pack(side='left')
+            ui.label(row,privilege,color=ui.AMBER if device['control'] else ui.DIM,
+                     size=13).pack(side='left',padx=self.p(9))

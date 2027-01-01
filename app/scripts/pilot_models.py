@@ -45,71 +45,170 @@ def assets():
 def available():
     return _complete(BUNDLE) or _complete(ROOT)
 
+# Only the released navigation clips are importable. Keep them separate from
+# personal speech-v1 banks, live recognition DLLs and custom WAV overrides.
+NAV_ROOT=Path(USER_DIR)/'navigation-voice-v1'
+NAV_PINS={
+    'daisy.xqv':'42f9c70826fd0c7c89c784fecaeb77addfe0528d9acd00c06936791437a28ac4',
+    'blue.xqv':'1fa63dec558d1b1bdfe6d782e872ae04c76e83016303bab4d089040613cded38',
+    'ground_prompts.xqv':'f473d4d19af3d00b82eed6e65e0c28e5858e07d27e3b39fe7e50a92349df24a6',
+}
+_PACK_DOCS={'许可与来源/离线识别/'+name for name in (
+    '说明.txt','FunASR-MODEL_LICENSE.txt','onnxruntime-LICENSE.txt',
+    'onnxruntime-ThirdPartyNotices.txt','sherpa-onnx-LICENSE.txt')}
+_COMBINED_NOTE='安装说明-双人导航与离线识别.txt'
+
+
+def navigation_file(name):
+    """Resolve only fixed names. Old manual installs keep working."""
+    if name not in NAV_PINS:
+        raise ValueError('未知导航录音。')
+    if _local_folder(NAV_ROOT):
+        path=NAV_ROOT/name
+        if path.is_file() and not path.is_symlink():
+            return path
+    folder=Path(__file__).parent if name=='ground_prompts.xqv' else BUNDLE
+    return folder/name
+
+
+def navigation_available():
+    for name in NAV_PINS:
+        path=navigation_file(name)
+        if not _local_folder(path.parent) or path.is_symlink() or not path.is_file():
+            return False
+    return True
+
+
+def _needs_navigation():
+    if NAV_ROOT.is_symlink() or NAV_ROOT.is_junction() or NAV_ROOT.exists():
+        if not _local_folder(NAV_ROOT):
+            raise ValueError('本机导航录音目录不可用。')
+        for name in NAV_PINS:
+            validated(NAV_ROOT,name,NAV_PINS)
+        return False
+    # Users who merged the combined ZIP with the app already own these clips.
+    if navigation_available():
+        try:
+            for name in NAV_PINS:
+                validated(navigation_file(name).parent,name,NAV_PINS)
+        except (ValueError,OSError):
+            return True  # Keep nonstandard portable files, install a verified copy.
+        return False
+    return True
+
+
+def _pack_entries(z):
+    """Validate both layouts before writing. No member name becomes a destination."""
+    import stat,zipfile
+    models={'app/speech-v1/'+n:n for n in PINS}
+    prompts={('app/scripts/' if n=='ground_prompts.xqv' else 'app/speech-v1/')+n:n
+             for n in NAV_PINS}
+    allowed=models|prompts
+    seen=set()
+    entries=z.infolist()
+    if len(entries)>len(allowed)+len(_PACK_DOCS)+1 or sum(i.file_size for i in entries)>570*1024**2:
+        raise ValueError('语音包内容异常。')
+    for item in entries:
+        key=item.filename
+        if (key in seen or item.orig_filename!=key or
+                (key not in allowed and key not in _PACK_DOCS and key!=_COMBINED_NOTE) or
+                stat.S_IFMT(item.external_attr>>16) not in (0,stat.S_IFREG) or
+                item.flag_bits&1 or item.compress_type not in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED)):
+            raise ValueError('此文件与星桥语音包清单不一致。')
+        seen.add(key)
+        limit=256 if key in models else 26 if key in prompts else 1
+        if not 0<item.file_size<=limit*1024**2:
+            raise ValueError('语音包内的文件大小异常。')
+    if not models.keys()<=seen:
+        raise ValueError('语音包缺少识别文件，请选择完整的星桥语音包 ZIP。')
+    combined=bool(prompts.keys() & seen or _COMBINED_NOTE in seen)
+    if combined and not prompts.keys()<=seen:
+        raise ValueError('双人导航录音不完整，请重新下载语音包。')
+    return models,(prompts if combined else {})
+
+
+def _stage_pack(z,entries,pins,folder):
+    # Check the incoming bytes even when reusing an installed model.
+    if folder is not None:
+        folder.mkdir()
+    for key,name in entries.items():
+        with z.open(key) as part:
+            if folder is None:
+                digest=hashlib.file_digest(part,'sha256').hexdigest()
+            else:
+                path=folder/name
+                path.parent.mkdir(exist_ok=True)
+                h=hashlib.sha256()
+                with path.open('xb') as f:
+                    while chunk:=part.read(1024**2):
+                        h.update(chunk)
+                        f.write(chunk)
+                digest=h.hexdigest()
+            if digest!=pins[name]:
+                raise ValueError('语音资源校验失败，请重新获取完整语音包。')
+
+
+def _publish_pack(pending):
+    # Same volume: an upgrade publishes all three clips with one directory rename.
+    # A clean install additionally publishes the models. Undo only our new directory
+    # if the second rename fails. Never rename an existing user directory.
+    moved=[]
+    try:
+        for source,target in pending:
+            if target.is_symlink() or target.is_junction() or target.exists():
+                raise ValueError('语音目录已变化，已保留原文件。请重新导入。')
+            source.rename(target)
+            moved.append((source,target))
+    except (OSError,ValueError):
+        for source,target in reversed(moved):
+            target.rename(source)
+        raise
+
+
 def install_voice_pack(filename):
-    """Install only the seven pinned resources. Never extract archive-supplied paths."""
-    import zipfile, stat
+    """Return (added models, added navigation). An older ZIP never removes clips."""
+    import zipfile
     src=Path(filename)
     if not src.is_absolute() or not src.is_file() or src.is_symlink() or src.suffix.lower()!='.zip':
         raise ValueError('请选择完整的星桥离线语音包 ZIP。')
     if src.stat().st_size>600*1024**2:
         raise ValueError('语音包大小异常，请重新选择。')
-    prefix='app/speech-v1/'
-    allowed={prefix+n:n for n in PINS}
-    docs={'许可与来源/离线识别/'+n for n in (
-        '说明.txt','FunASR-MODEL_LICENSE.txt','onnxruntime-LICENSE.txt',
-        'onnxruntime-ThirdPartyNotices.txt','sherpa-onnx-LICENSE.txt')}
-    if available():
-        raise ValueError('已检测到语音包，无需重复安装。')
-    if ROOT.is_symlink() or ROOT.is_junction() or ROOT.exists():
-        raise ValueError('本机语音资源目录已有文件，已保留原目录。请检查资源是否齐全。')
     try:
         ROOT.parent.mkdir(parents=True,exist_ok=True)
         if not _local_folder(ROOT.parent):
             raise ValueError('本机语音目录不可用。')
-        with zipfile.ZipFile(src,'r') as z, tempfile.TemporaryDirectory(prefix='xq-voice-',dir=ROOT.parent) as work:
-            pending=Path(work)/'verified'
-            (pending/'sensevoice').mkdir(parents=True)
-            seen=set()
-            entries=z.infolist()
-            if len(entries)>len(allowed)+len(docs) or sum(i.file_size for i in entries)>570*1024**2:
-                raise ValueError('语音包内容异常。')
-            for info in entries:
-                p=info.filename
-                if (p in seen or info.orig_filename!=p or p not in allowed and p not in docs or
-                    stat.S_ISLNK(info.external_attr>>16) or info.flag_bits&1 or
-                    info.compress_type not in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED)):
-                    raise ValueError('此文件与星桥语音包清单不一致。')
-                seen.add(p)
-                if p in docs:continue
-                name=allowed[p]
-                if not 0<info.file_size<=256*1024**2:
-                    raise ValueError('模型文件大小异常。')
-                digest=hashlib.sha256()
-                with z.open(info) as part,(pending/name).open('xb') as f:
-                    while chunk:=part.read(1024**2):
-                        digest.update(chunk)
-                        f.write(chunk)
-                if digest.hexdigest()!=PINS[name]:
-                    raise ValueError('语音资源校验失败，请重新获取完整语音包。')
-            if not set(allowed)<=seen or not _complete(pending):
-                raise ValueError('语音包不完整，请重新获取。')
-            # The per-user directory and temporary directory are on the same volume.
-            # On Windows rename refuses an existing target, including a concurrent install.
-            if ROOT.exists() or ROOT.is_symlink() or ROOT.is_junction():
-                raise ValueError('已有语音资源，已保留原目录。')
-            pending.rename(ROOT)
+        with zipfile.ZipFile(src) as z, tempfile.TemporaryDirectory(prefix='xq-voice-',dir=ROOT.parent) as work:
+            models,prompts=_pack_entries(z)
+            add_models=not available()
+            if add_models and (ROOT.exists() or ROOT.is_symlink() or ROOT.is_junction()):
+                raise ValueError('已有识别目录不完整，已保留原文件。请检查本机语音资源。')
+            if not add_models:
+                current=assets()
+                for name in PINS:
+                    validated(current,name)
+            add_nav=bool(prompts) and _needs_navigation()
+            pending=[]
+            for entries,pins,target,needed in ((models,PINS,ROOT,add_models),
+                                                (prompts,NAV_PINS,NAV_ROOT,add_nav)):
+                folder=Path(work)/target.name if needed else None
+                _stage_pack(z,entries,pins,folder)
+                if needed:
+                    pending.append((folder,target))
+            _publish_pack(pending)
+            return add_models,add_nav
     except (EOFError,RuntimeError,zipfile.BadZipFile,zipfile.LargeZipFile) as exc:
         raise ValueError('无法读取语音包，请检查 ZIP 是否完整。') from exc
     except OSError as exc:
-        raise ValueError('写入失败，请确认本机权限和剩余空间。') from exc
+        raise ValueError('导入失败，请检查语音包、剩余空间和当前用户目录的写入权限。') from exc
 
 
-def validated(folder,name):
+def validated(folder,name,pins=None):
+    if pins is None:pins=PINS
     path=folder/name
     if path.is_symlink() or not path.is_file() or path.stat().st_size>256*1024**2:
         raise ValueError('本地语音资源缺失')
     with path.open('rb') as f:
-        if hashlib.file_digest(f,'sha256').hexdigest()!=PINS[name]:
+        if hashlib.file_digest(f,'sha256').hexdigest()!=pins[name]:
             raise ValueError('本地语音资源校验失败')
     return str(path).encode('utf8')
 

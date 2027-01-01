@@ -1,12 +1,13 @@
 'use strict';
 const cockpitUI=(()=>{
  const ui=$('cockpit'),grid=$('keys'),banks=$('banks');
- const openBtn=smallBtn('takeDeck','操控台',()=>ui.hidden?open():close());
+ const openBtn=smallBtn('takeDeck','操控台',toggleDeck);
  openBtn.setAttribute('aria-controls','cockpit');
  openBtn.setAttribute('aria-pressed','false');
  $('views').append(openBtn);
  const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
  let screen=uid(),version=0,timer,refreshing=false,busy=false,seen=0,active='常用',page=0,arm=null,press=null;
+ let awaiting=false,transaction=0;
  const stamps=new Map();
  const abortAction=smallBtn('deckAbort','取消确认',()=>{suspend();say('已取消确认')});
  $('deckBar').insertBefore(abortAction,$('deckInfo'));
@@ -156,84 +157,165 @@ const cockpitUI=(()=>{
  $('deckEdit').insertAdjacentHTML('afterbegin',ico('deckEdit'));
  const groupIcon={'常用':'grid','飞行':'hull','能源':'power','战术':'hit','通讯':'tower','人物':'helmet','作业':'tool','社交':'hand','应急':'alert'};
  function icon(k,flag=''){
-  const other=Object.keys(catalog.groups).find(n=>catalog.groups[n].includes(k));
+  const other=Object.keys(catalog?.groups||{}).find(n=>catalog.groups[n].includes(k));
   const alt=flag==='off'?{gear:'gearUp',lights:'lampOff',doors_lock:'unlocked',ifcs_coupled:'unlinked'}[k]:flag==='on'&&k==='doors_open'?'doorOpen':null;
   const svg=!alt&&Object.hasOwn(sketches,k)?'<svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="'+sketches[k]+'"/></svg>':
    ico(alt||glyph[k]||groupIcon[other]||'grid');
   return flag==='off'&&!alt&&k!=='doors_open'?svg.replace('</svg>','<path d="M3 3l18 18" stroke-width="2.1"/></svg>'):svg
  }
+ const flightSwitches={ifcs_coupled:'矢量耦合',pwr_all:'总电源',pwr_engines:'引擎供电',pwr_shields:'护盾供电',pwr_weapons:'武器供电'};
+ const salvoLabels={salvo_less:'齐射 −1',salvo_more:'齐射 +1',salvo_reset:'重置齐射'};
+ // Keep previously saved custom bindings readable, but retire the unavailable controls from the picker.
+ const retired=new Set(['ifcs_cruise','ifcs_speed_limiter','v_ifcs_speed_limiter_down','v_ifcs_speed_limiter_up']);
+ const switchChecks=new Map();
+ // Flight page choices use the two independent enums returned by the SDK.
+ const modeKeys={
+  mode_nav:['NAV','master',1],mode_scm:['SCM','master',2],
+  mode_flight:['正常飞行','op',2],mode_quantum:['量子','op',8],
+  mode_scan:['扫描','op',6],mode_guns:['机炮','op',3],mode_missile:['导弹','op',5]
+ };
+ const modeTitle=m=>{
+  const master=['','NAV','SCM','隐身'][m?.master];
+  const op=({1:'待机',2:'飞行',3:'机炮',4:'炮塔',5:'导弹',6:'扫描',7:'采矿',8:'量子',9:'加油',11:'回收'})[m?.op];
+  return [master,op].filter(Boolean).join(' · ')||'飞行模式'
+ };
+ let demoModes={master:2,op:3,ready:true};
+ function demoSelect(k){
+  const [label,field,target]=modeKeys[k];
+  if(field==='master'&&demoModes.master!==target)demoModes.op=target===1?2:3;
+  demoModes[field]=target;
+  say('演示 · '+label+'，未发送')
+ }
+ const pendingMode=()=>Array.from(switchChecks.keys()).find(k=>modeKeys[k]);
+ const switchPair=k=>k==='pwr_all'?['已关','已启动','待机']:k==='ifcs_coupled'?pairs[3]:
+   k==='doors_lock'?pairs[1]:['gear','vtol','transformation'].includes(k)?pairs[2]:
+   (flightSwitches[k]||catalog?.widgets?.[k]?.includes('switch'))?pairs[0]:[];
+ const operation=(k,before)=>k==='ifcs_coupled'?(before==='已耦合'?'解除耦合':'恢复耦合'):flightSwitches[k]||catalog?.labels[k];
+ let messageId=0;
  function say(t,ms=2000){
-  receiptUntil=Date.now()+ms;put('receipt',t)
+  const id=++messageId;
+  receiptUntil=Date.now()+ms;put('receipt',t);
+  // A change of throttle can dismiss its previous zero receipt only.
+  return ()=>{if(messageId===id){receiptUntil=0;paint()}}
+ }
+ function checkSwitches(data){
+  for(const [k,test] of switchChecks){
+   const value=data.keys[k]?.[1],name=modeKeys[k]?.[0]||operation(k,test.before);
+   let result;
+   if(!data.access||data.scope!==test.scope||data.status!=='可操作')result=name+' · 状态已变，未确认';
+   else if(modeKeys[k]){
+    const [,field,target]=modeKeys[k],m=data.modes;
+    if(field==='op'&&m?.master!==test.master)result=name+' · 主模式已变，未确认';
+    else if(m?.ready&&m[field]===target)result='当前模式 · '+modeTitle(m);
+    else if(k==='mode_missile'&&m?.ready&&m.op&&m.op!==test.before)result='未进入导弹 · '+modeTitle(m);
+    else if(performance.now()>=test.until)result=name+'未确认 · '+modeTitle(m);
+    else continue
+   }
+   else if(['收起中','放下中'].includes(value)&&performance.now()<test.until)continue;
+   else if(!switchPair(k).includes(value))result=name+' · 状态未回传';
+   else if(test.expected.includes(value))result=(flightSwitches[k]||name)+' · '+value;
+   else if(performance.now()>=test.until)result=name+'未确认 · 游戏仍显示'+value;
+   else continue;
+   switchChecks.delete(k);
+   // Never overwrite a more recent command, disconnection or safety message.
+   if(test.id===messageId&&!arm)say(result,3400)
+  }
  }
  function stopArm(){
   arm=null;press=null;receiptUntil=0;abortAction.hidden=true
  }
  function resetView(){
+  switchChecks.clear();instruments.reset();awaiting=false;
   const prior=screen;screen=uid();version++;busy=false;refreshing=false;clearTimeout(timer);stopArm();seen=0;
   if(state)request('cancel',{},prior).catch(()=>{});
   state=null
  }
  async function request(op,extra={},which=screen){
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),op==='tap'?4200:2000);
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),op==='tap'?4200:op==='axis'&&extra['X-Axis-Op']==='set'?950:2000);
   try{
    const res=await fetch('/deck/'+op,{method:'POST',cache:'no-store',signal:controller.signal,
-     headers:{'X-Bridge':key,'X-Screen':which,...extra}});
+     keepalive:op==='cancel'||extra['X-Axis-Op']==='release',headers:{'X-Bridge':key,'X-Screen':which,...extra}});
    if(!res.ok)throw Error();
    return await res.json()
   }finally{clearTimeout(timeout)}
  }
  function menu(){
   for(const name of Object.keys(catalog.groups)){
+   // Flight remains a source in the layout editor, not a second navigation target.
+   if(name==='飞行')continue;
    const b=smallBtn('','',()=>go(name,0));b.removeAttribute('id');b.dataset.bank=name;
    b.innerHTML=ico(groupIcon[name])+'<span></span>';b.lastChild.textContent=name;banks.append(b)
   }
  }
- function open(){
-  if(pane==='task')choose(taskReturn);
-  previousDemo=demo;ui.hidden=false;$('console').classList.add('inDeck');openBtn.setAttribute('aria-pressed','true');
-  for(const item of document.querySelectorAll('[data-pane]'))item.setAttribute('aria-pressed','false');
-  resetView();draw();update()
+ function toggleDeck(){
+  if(!ui.hidden&&!instruments.active()){close();return}
+  if(pane==='flight'||pane==='task')choose(pane==='task'&&taskReturn!=='flight'?taskReturn:'status');
+  open(false)
+ }
+ // Both pages share one action session. Only the header owns flight navigation.
+ function navigate(next){
+  if(next==='flight'&&!ui.hidden&&instruments.active())return;
+  close();
+  if(next==='flight')open(true)
+ }
+ function open(flying){
+  previousDemo=demo;ui.hidden=false;$('console').classList.add('inDeck');
+  ui.setAttribute('aria-label',flying?'飞行仪表与操控':'中文虚拟驾驶舱');
+  banks.hidden=flying;
+  openBtn.setAttribute('aria-pressed',String(!flying));
+  for(const item of document.querySelectorAll('[data-pane]'))item.setAttribute('aria-pressed',String(flying&&item.dataset.pane==='flight'));
+  resetView();instruments.showMode(flying);draw();update()
  }
  function close(){
   if(ui.hidden)return;
   if(editor.open)editor.close();
   ui.hidden=true;$('console').classList.remove('inDeck');openBtn.setAttribute('aria-pressed','false');
   for(const item of document.querySelectorAll('[data-pane]'))item.setAttribute('aria-pressed',String(item.dataset.pane===pane));
-  resetView();grid.replaceChildren()
+  resetView();instruments.showMode(false);grid.replaceChildren();
+  if(active==='应急'){active='常用';page=0}
  }
  function go(group,p){
+  if(ui.hidden||instruments.active())return;
   active=group;page=p;resetView();draw();update()
  }
- for(const b of document.querySelectorAll('[data-pane],#ann'))b.addEventListener('click',close);
  $('bankPrev').onclick=()=>go(active,(page+choices.length-1)%choices.length);
  $('bankNext').onclick=()=>go(active,(page+1)%choices.length);
- // Must agree with the responsive grid. Page changes cancel pressed/armed keys.
+ // A layout change on the instrument page never reopens or reclaims the axis.
  const portrait=matchMedia('(max-aspect-ratio:11/10), (max-width:565px) and (min-height:440px)');
- portrait.addEventListener('change',()=>{if(!ui.hidden)go(active,0)});
+ portrait.addEventListener('change',()=>{if(!ui.hidden&&!instruments.active())go(active,0)});
  const visibleLayout=()=>demo&&demoLayout?demoLayout:layout;
  function modeChanged(){
-  previousDemo=demo;demoLayout=null;
+  previousDemo=demo;demoLayout=null;instruments.onDemoChange();
+  stamps.clear();demoModes={master:2,op:3,ready:true};
+  Object.assign(demoValues,initialValues);
   if(editor.open)editor.close();
   if(!ui.hidden){page=0;stopArm();draw()}
  }
  window.addEventListener('mfd-pairing-locked',modeChanged);
  function draw(){
   grid.replaceChildren();
+  if(instruments.active()){
+   ui.classList.remove('emergency','paged');
+   for(const id of ['deckEdit','bankPrev','bankNext','deckPage'])$(id).hidden=true;
+   put('bankTitle','飞行');put('deckCount','');
+   paint();return
+  }
   if(!catalog){
    for(const id of ['deckEdit','bankPrev','bankNext','deckPage'])$(id).hidden=true;
    put('deckMode','读取面板…');put('receipt','正在同步按键与权限');
    return
   }
   for(const b of banks.children)b.setAttribute('aria-pressed',String(b.dataset.bank===active));
-  const slots=active==='常用'?visibleLayout():catalog.groups[active].map(k=>[k,1]);
+  const slots=(active==='常用'?visibleLayout():catalog.groups[active].map(k=>[k,1])).filter(([k])=>!retired.has(k));
   const columns=portrait.matches?3:5;
   choices=[[]];let count=0;
-  for(const [k,span] of slots){
+  for(const [k,span,style] of slots){
    if(count%columns+span>columns)count+=columns-count%columns;
    if(count+span>15){choices.push([]);count=0}
-   choices[choices.length-1].push([k,span]);count+=span
+   choices[choices.length-1].push([k,span,style]);count+=span
   }
   if(page>=choices.length)page=0;
+  ui.classList.toggle('paged',choices.length>1);
   put('bankTitle',active==='应急'?'应急操作':active+'面板');
   put('deckCount',slots.length+' 项');
   ui.classList.toggle('emergency',active==='应急');
@@ -241,16 +323,27 @@ const cockpitUI=(()=>{
   for(const id of ['bankPrev','bankNext','deckPage'])$(id).hidden=choices.length===1;
   $('deckEdit').hidden=active!=='常用';
   grid.classList.toggle('critical',active==='应急');grid.scrollTop=0;
-  for(const [k,wide] of choices[page]){
+  for(const [k,wide,style] of choices[page]){
+   if(style==='dial'||style==='slide'){
+    const w=instruments.widget(k,style);w.classList.toggle('wide',wide===2);grid.append(w);continue
+   }
    const b=document.createElement('button');
    b.type='button';b.dataset.key=k;b.className='pad'+(isDanger(k)?' danger':'')+(wide===2?' wide':'');
    b.innerHTML=icon(k)+'<strong></strong><span class="readout"></span>';
    b.querySelector('strong').textContent=catalog.labels[k];
+   if(style==='switch'){
+    b.classList.add('rocker');instruments.wireSwitch(b,k);grid.append(b);continue
+   }
    b.addEventListener('pointerdown',e=>{
-    if(e.isPrimary&&e.button===0)press={b,when:performance.now(),x:e.clientX,y:e.clientY,id:e.pointerId,nonce:state?.nonce,demo}
+    if(e.isPrimary&&e.button===0&&!press){
+     press={b,when:performance.now(),x:e.clientX,y:e.clientY,id:e.pointerId,nonce:state?.nonce,demo};
+     b.setPointerCapture(e.pointerId)
+    }
    });
-   b.onpointercancel=()=>{press=null};
+   b.onpointercancel=b.onlostpointercapture=e=>{if(e.pointerId===press?.id)press=null};
+   b.onpointermove=e=>{if(press?.id===e.pointerId&&Math.hypot(press.x-e.clientX,press.y-e.clientY)>20)press=null};
    b.onpointerup=e=>{
+    if(e.pointerId!==press?.id)return;
     const a=press;press=null;
     if(!a||a.id!==e.pointerId||a.b!==b||a.demo!==demo||a.nonce!==state?.nonce||Math.hypot(a.x-e.clientX,a.y-e.clientY)>20||document.elementFromPoint(e.clientX,e.clientY)?.closest('button')!==b)return;
     tap(k,Math.round(performance.now()-a.when))
@@ -261,19 +354,45 @@ const cockpitUI=(()=>{
   paint()
  }
  const isDanger=k=>catalog.danger.includes(k);
- const demoValues={gear:'已收起',lights:'已开',doors_open:'已关',doors_lock:'已锁',ifcs_coupled:'已耦合','master-mode':'战斗','operator-mode':'飞行','quantum-drive':'待机',pwr_all:'已开',pwr_engines:'已开',pwr_shields:'已开',pwr_weapons:'已开'};
+ const demoValues={gear:'已收起',lights:'已开',doors_open:'已关',doors_lock:'已锁',ifcs_coupled:'已耦合','master-mode':'战斗','operator-mode':'飞行','quantum-drive':'待机',pwr_all:'已启动',pwr_engines:'已开',pwr_shields:'已开',pwr_weapons:'已开'};
+ Object.assign(demoValues,{ifcs_cruise:'已关',ifcs_speed_limiter:'已开',vtol:'已收起',transformation:'已收起',
+  ifcs_esp:'已开',ifcs_g_safe:'已开',ifcs_gravity_comp:'已开',ifcs_prox_assist:'已关',
+  ifcs_stability:'已开',ifcs_wind_comp:'已开',ifcs_command_behaviour:'已关',ifcs_core:'已开'});
+ const initialValues={...demoValues};
  const pairs=[['已关','已开'],['未锁','已锁'],['已收起','已放下'],['已解耦','已耦合']];
- function indicator(b,k,val){
+ // A stored preference is not evidence that its subsystem is powered.
+ function panelValue(k,raw){
+  if(!raw||(!k.startsWith('ifcs_')&&!k.startsWith('wpn_')))return raw;
+  const read=key=>demo?demoValues[key]:state?.keys?.[key]?.[1];
+  const supply=read(k.startsWith('wpn_')?'pwr_weapons':'pwr_engines');
+  if(read('pwr_all')==='已启动'&&supply==='已开')return raw;
+  return ({'已开':'预设开','已关':'预设关','已耦合':'预设耦合','已解耦':'预设解耦'})[raw]||raw
+ }
+ function signalFor(k,val){
+  if(k==='pwr_all'&&val==='待机')return 'standby';
+  if(k==='pwr_all'&&val==='已启动')return 'on';
   const pair=pairs.find(a=>a.includes(val));
-  const flag=pair?(val===pair[1]?'on':'off'):['放下中','收起中'].includes(val)?'moving':'';
+  if(pair)return val===pair[1]?'on':'off';
+  if(['放下中','收起中'].includes(val))return 'moving';
+  return val?.startsWith('预设')?'preset':''
+ }
+ function indicator(b,k,val){
+  const flag=signalFor(k,val);
   if((b.dataset.signal||'')===flag)return;
   if(flag)b.dataset.signal=flag;else delete b.dataset.signal;
-  if(pair)b.setAttribute('aria-pressed',String(flag==='on'));else b.removeAttribute('aria-pressed');
+  if(flag==='on'||flag==='off')b.setAttribute('aria-pressed',String(flag==='on'));else b.removeAttribute('aria-pressed');
   const svg=b.querySelector('.ico');
   if(svg)svg.outerHTML=icon(k,flag)
  }
  function paint(){
-  if(ui.hidden||!catalog)return;
+  if(ui.hidden)return;
+  if(!catalog){
+   if(instruments.active()){
+    put('deckMode','等待面板');put('receipt','仅读取飞行数据，正在同步操作权限');
+    instruments.report()
+   }
+   return
+  }
   if(arm&&arm.end<=Date.now())stopArm();
   const fresh=state&&performance.now()-seen<1900;
   const available=fresh&&state.access&&state.status==='可操作';
@@ -282,8 +401,13 @@ const cockpitUI=(()=>{
   abortAction.hidden=!arm;
   $('deckBar').classList.toggle('isArmed',!!arm);
   if(Date.now()>=receiptUntil)put('receipt',arm?'再次点选「'+catalog.labels[arm.key]+'」确认':demo?'演示中，触摸不会操作游戏':!state?'正在同步…':!state.access?'只读 · 请在电脑的「手机 / 平板」允许操作':state.status==='游戏未开放动作'?'请在游戏设置开启 Game Telemetry Actions':!available?'等待游戏遥测':active==='应急'?'同一键再次确认，4 秒后取消':'点按操作 · 长按键在松开后发送');
+  instruments.report();
+  if(instruments.active()&&available&&!demo&&Date.now()>=receiptUntil){
+   const hint=state.axis?.options?.sense?.startsWith('center')?'半程 · 杆底归零 · 慢推吸附，快推跨挡':'中位归零 · 每 25% 一挡 · 慢推吸附，快推跨挡';
+   put('receipt',state.axis?.mine&&state.axis.keyOverride?'键盘优先 · 松开 W / S 后恢复油门':state.axis?.mine&&state.axis.value&&state.axis.keyReturn?'W / S 临时加减速 · 松开恢复油门':state.axis?.configured?hint:state.axis?.occupied?'油门已在其他屏幕接管':'接入油门轴后可使用推杆 · 电源与飞行按键可单独操作')
+  }
   const data=demo?sample:last;
-  const info=$('deckInfo'),prefix=data?.ship?shipCaption(data.ship,data.maker)+'　'+fix(data.speed,0,' m/s')+'　护盾 ':'';
+  const info=$('deckInfo'),prefix=data?.ship?shipCaption(data.ship,data.maker)+'　'+(instruments.active()?'':fix(data.speed,0,' m/s')+'　')+'护盾 ':'';
   if(!prefix){if(info.firstChild)info.replaceChildren()}
   else{
    if(!info.lastElementChild)info.replaceChildren(document.createTextNode(''),document.createElement('span'));
@@ -294,41 +418,51 @@ const cockpitUI=(()=>{
   }
   let allTap=grid.childElementCount>0;
   for(const b of grid.children){
+   if(b.classList.contains('fcMini')){instruments.paintWidget(b);allTap=false;continue}
    const k=b.dataset.key,[can,v,hold]=state?.keys?.[k]||[];
    const isArmed=k===arm?.key;
-   const val=demo?demoValues[k]:fresh?v:null;
+   const val=panelValue(k,demo?demoValues[k]:fresh?v:null);
    b.classList.toggle('armed',isArmed);
    indicator(b,k,val);
    b.setAttribute('aria-disabled',String(!demo&&(!available||!can)));
    let text=isArmed?'再按确认 · '+Math.ceil((arm.end-Date.now())/1000)+'s':(val||(!demo&&!state?.access?'只读':isDanger(k)?'二次确认':demo?'演示':!available?'—':hold?'可长按':'点按'));
+   if(switchChecks.has(k))text='确认中';
    if(text!=='点按')allTap=false;
    if(b.querySelector('.readout').textContent!==text)b.querySelector('.readout').textContent=text
   }
   grid.classList.toggle('tapOnly',allTap)
  }
  async function update(){
-  if(ui.hidden||document.hidden||refreshing||busy||blocked())return;
+  // Keep renewing an actual owner's lease while a native action is in flight.
+  // A read started before the action cannot replace the post-action nonce.
+  if(ui.hidden||document.hidden||refreshing||busy&&!instruments.token()||blocked())return;
   clearTimeout(timer);
-  const v=version;refreshing=true;
+  const v=version,tx=transaction;refreshing=true;
   try{
-   const data=await request('state',{'X-Catalog':catalog?'0':'1'});
-   if(v!==version||busy)return;
-   if(!data.keys)throw Error();
+   const token=instruments.token();
+   const data=await request('state',{'X-Catalog':catalog?'0':'1','X-Flight':instruments.active()?'1':'0',
+    ...(token?{'X-Axis-Token':token}:{})});
+   if(v!==version||token!==instruments.token())return;
+   if(!data.keys){switchChecks.clear();state=null;awaiting=false;instruments.onDisconnect();say(data.feedback||'等待操控台状态');return}
+   instruments.watchResponse(data,token);
+   if(tx!==transaction||busy)return;
    if(!catalog){
-    catalog={groups:data.groups,labels:data.labels,danger:data.danger};
+    catalog={groups:data.groups,labels:data.labels,danger:data.danger,widgets:data.widgets||{},adjustments:data.adjustments||{},modePanels:data.modePanels||{}};
     layout=catalog.groups['常用'].map(k=>[k,1]);
-    try{const arr=JSON.parse(localStorage.getItem(layoutKey));if(Array.isArray(arr)&&arr.length&&arr.length<=45&&arr.every(x=>Array.isArray(x)&&Object.hasOwn(catalog.labels,x[0])&&[1,2].includes(x[1]))&&new Set(arr.map(x=>x[0])).size===arr.length)layout=arr}catch(_){}
+    try{const arr=JSON.parse(localStorage.getItem(layoutKey));if(Array.isArray(arr)&&arr.length&&arr.length<=45&&arr.every(x=>Array.isArray(x)&&typeof x[0]==='string'&&Object.hasOwn(catalog.labels,x[0])&&[1,2].includes(x[1])&&(x.length===2||x.length===3&&catalog.widgets[x[0]]?.includes(x[2])))&&new Set(arr.map(x=>x[0])).size===arr.length)layout=arr}catch(_){}
     if(!lanMode&&data.layout)layout=data.layout;
+    instruments.loadPins(data.pins);
     menu();draw()
    }
    if(state?.access&&!data.access){stopArm();say('电脑已撤销操作权限')}
+   else if(state&&!state.access&&data.access&&!demo)say('电脑已允许操作',1400);
    if(!demo&&state&&arm&&data.nonce!==state.nonce&&arm.bound)stopArm();
    if(arm)arm.bound=true;
    if(!demo&&data.status!=='可操作')arm=null;
-   state=data;seen=performance.now()
+   state=data;seen=performance.now();awaiting=false;checkSwitches(data)
   }catch(_){
    if(v===version){
-    stopArm();state=null;say('连接中断，操作已暂停');
+    switchChecks.clear();stopArm();state=null;awaiting=false;say('连接中断，操作已暂停');instruments.onDisconnect();
     if(!catalog){
      put('deckMode','等待连接');
      put('receipt','操控台暂不可用，正在重试。')
@@ -339,30 +473,67 @@ const cockpitUI=(()=>{
  }
  async function tap(k,ms){
   // Server confirmation accepts a separate press only after 450 ms.
-  const cooldown=arm?.key===k?460:360;
-  if(busy||document.hidden||document.querySelector('dialog[open]')||ui.hidden||performance.now()-(stamps.get(k)??-500)<cooldown)return;
+  const salvo=salvoLabels[k],cooldown=salvo?250:arm?.key===k?460:360;
+  if(document.hidden||blocked()||ui.hidden||!catalog||instruments.editingPins())return;
+  const mode=modeKeys[k],priorKey=mode?pendingMode():k,pending=switchChecks.get(priorKey);
+  if(salvo){
+   const m=demo?demoModes:state?.modes;
+   if(!instruments.active()||pendingMode()||m?.master!==2||!m.ready||m.op!==modeKeys.mode_missile[2])return
+  }
+  if(mode&&mode[1]==='op'){
+   const m=demo?demoModes:state?.modes;
+   if(!m?.ready||!catalog.modePanels[m.master]?.includes(k))return
+  }
+  if(pending){say((modeKeys[priorKey]?.[0]||operation(k,pending.before))+' · 等待游戏确认',2500);pending.id=messageId;return}
+  if(busy||!demo&&awaiting){say('正在确认上一操作，请稍候',700);return}
+  if(performance.now()-(stamps.get(k)??-500)<cooldown){say('操作间隔过短',470);return}
   stamps.set(k,performance.now());
   if(arm&&arm.end<=Date.now())stopArm();
   const previous=arm;arm=null;
-  const label=catalog.labels[k];
+  const label=salvo||mode?.[0]||flightSwitches[k]||catalog.labels[k];
   if(demo){
-   if(isDanger(k)&&previous?.key!==k){arm={key:k,end:Date.now()+4000};receiptUntil=0}
+   if(salvo)say('演示 · '+label+'，未发送');
+   else if(k==='pwr_all'){const value=demoValues[k]==='已启动'?'已关':'已启动';demoValues[k]=value;
+    for(const child of ['pwr_engines','pwr_shields','pwr_weapons'])demoValues[child]=value==='已启动'?'已开':'已关';
+    say('演示 · '+label+'，未发送')
+   }
+   else if(mode)demoSelect(k);
+   else if(isDanger(k)&&previous?.key!==k){arm={key:k,end:Date.now()+4000};receiptUntil=0}
    else{const pair=pairs.find(a=>a.includes(demoValues[k]));if(pair)demoValues[k]=pair[1-pair.indexOf(demoValues[k])];say('演示 · '+label+'，未发送')}
    paint();return
   }
   if(!state?.access||state.status!=='可操作'||!state.keys?.[k]?.[0]||performance.now()-seen>=1900){
+    if(flightSwitches[k]&&state?.access&&performance.now()-seen<1900){
+     const reason=state.status==='游戏未开放动作'?'请开启 Game Telemetry Actions':state.status!=='可操作'?state.status:
+       state.keys[k]?.[1]==='未登舰'?'请先登舰':state.keys[k]?.[1]==='不可用'?'当前飞行状态不可用，游戏未开放切换':switchPair(k).includes(state.keys[k]?.[1])?'游戏未开放此操作':'当前不可用';
+     say((k==='ifcs_coupled'&&switchPair(k).includes(state.keys[k]?.[1])?operation(k,state.keys[k][1]):label)+' · '+reason,3100);paint();return
+    }
     say(!state?'连接中断':!state.access?'请在电脑上允许此设备操作':performance.now()-seen>1900?'遥测过期，已取消':pairs.some(a=>a.includes(state.keys[k]?.[1]))?'当前不可操作':state.keys[k]?.[1]||'当前不可用');paint();return
   }
-  const v=version;busy=true;clearTimeout(timer);
+  const before=mode?state.modes?.[mode[1]]:state.keys[k][1],scope=state.scope,master=state.modes?.master;
+  const v=version;transaction++;busy=true;awaiting=true;clearTimeout(timer);
+  if(instruments.token())timer=setTimeout(update,400);
   const h={'X-Button':k,'X-Nonce':state.nonce,'X-Hold':String(Math.min(ms,10000))};
+  if(salvo&&instruments.token())h['X-Axis-Token']=instruments.token();
   if(previous?.key===k&&previous.proof)h['X-Confirm']=previous.proof;
   say(label+' · 等待回执…');paint();
   try{
    const ans=await request('tap',h);if(v!==version)return;
    if(ans.confirm){arm={key:k,end:Date.now()+4000,proof:ans.confirm};receiptUntil=0}
+   else if(mode&&ans.feedback==='已发送'){
+    const wait=mode[1]==='master'?12000:3500;
+    say(label+' · 等待游戏确认',wait+600);
+    switchChecks.set(k,{before,scope,master,id:messageId,until:performance.now()+wait})
+   }
+   else if(ans.feedback==='已发送'&&switchPair(k).includes(before)){
+    const wait=['gear','vtol','transformation','doors_open'].includes(k)?6000:3000;
+    const expected=k==='pwr_all'?(before==='已启动'?['已关','待机']:['已启动']):switchPair(k).filter(v=>v!==before);
+    say(operation(k,before)+' · 等待游戏确认',wait+500);
+    switchChecks.set(k,{before,expected,scope,id:messageId,until:performance.now()+wait})
+   }
    else say(label+' · '+(ans.feedback||'未确认'))
   }catch(_){if(v===version)say('未收到回执，请先核对游戏状态')}
-  finally{if(v===version){busy=false;paint();update()}}
+  finally{if(v===version){transaction++;busy=false;paint();update()}}
  }
  function suspend(){
   if(!ui.hidden){resetView();paint();if(!document.hidden&&!editor.open)update()}
@@ -375,10 +546,13 @@ const cockpitUI=(()=>{
   if(records.some(r=>r.oldValue===null)){resetView();paint()}
   if(!blocked()&&!document.hidden)update()
  }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open'],attributeOldValue:true});
- window.addEventListener('blur',()=>{press=null;if(arm||busy)suspend()});
+ window.addEventListener('blur',()=>{press=null;if(arm||busy||instruments.interacting())suspend()});
+ window.addEventListener('pagehide',()=>{if(!ui.hidden)resetView()});
+ window.addEventListener('pageshow',e=>{if(e.persisted&&!ui.hidden)suspend()});
  document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!ui.hidden&&!document.querySelector('dialog[open]')){
-   if(arm)abortAction.click();else close()
+   if(instruments.editingPins()){instruments.cancelPins();return}
+   if(arm)abortAction.click();else if(instruments.active())choose('status');else close()
   }
  });
  for(const id of ['demo','scene','share'])if($(id))$(id).addEventListener('click',suspend);
@@ -392,11 +566,22 @@ const cockpitUI=(()=>{
   '<section><h3>添加按键</h3><label class="edSearch">'+ico('deckSearch')+'<input id="editFilter" type="search" aria-label="搜索全部按键" placeholder="搜索全部按键" maxlength="36" autocomplete="off"></label>'+
   '<select id="sourceGroup" aria-label="选择来源分组"></select><div id="sourceKeys" role="group" aria-label="可添加的按键"></div></section></div>'+
   '<div class="edActions edSave"><button id="defaults">恢复初始布局</button><small>编辑时不会向游戏发送指令</small><button id="saveLayout">保存布局</button></div>';
+ const instruments=createFlightDeck({request,dispatch:tap,notice:say,repaint:paint,icon,modeKeys,modeTitle,salvoLabels,panelValue,signalFor,retired,lanMode,current:()=>{
+  const fresh=!!state&&performance.now()-seen<1900;
+  return {group:active,screen,catalog,state,demo,values:demoValues,pending:switchChecks,fresh,data:demo?sample:last,busy:busy||awaiting&&!demo,
+    modes:demo?demoModes:fresh?state?.modes:null,modePending:pendingMode(),
+    visible:!ui.hidden&&!document.hidden,blocked:blocked(),ready:fresh&&state.access&&state.status==='可操作'}
+ }});
  let draft=[],selected=0;
+ const styleNames={key:'按键',switch:'拨杆',dial:'旋钮',slide:'滑块'};
+ const styles=document.createElement('select');styles.id='slotStyle';styles.setAttribute('aria-label','控件样式');
+ $('resizeSlot').after(styles);
+ styles.onchange=()=>{const t=draft[selected];if(!t)return;t.length=2;if(styles.value!=='key')t.push(styles.value);edit(true)};
  function sources(){
   const query=$('editFilter').value.trim().toLowerCase();
   $('sourceGroup').hidden=!!query;
-  const keys=query?Object.keys(catalog.labels).filter(k=>catalog.labels[k].toLowerCase().includes(query)):catalog.groups[$('sourceGroup').value];
+  const source=query?Object.keys(catalog.labels).filter(k=>catalog.labels[k].toLowerCase().includes(query)):catalog.groups[$('sourceGroup').value];
+  const keys=source.filter(k=>!retired.has(k));
   const current=document.activeElement?.dataset.addKey;
   const list=$('sourceKeys');
   list.replaceChildren(...keys.map(k=>{
@@ -419,15 +604,20 @@ const cockpitUI=(()=>{
  function edit(reveal=false){
   put('slotCount',draft.length+' / 45');
   const inSlots=$('slots').contains(document.activeElement);
-  $('slots').replaceChildren(...draft.map(([k,n],i)=>{
-   const b=smallBtn('',catalog.labels[k],()=>{selected=i;edit()});
+  $('slots').replaceChildren(...draft.map(([k,n,style],i)=>{
+   const label=style?(catalog.adjustments[k]?.[1]||catalog.labels[k])+' · '+styleNames[style]:catalog.labels[k];
+   const b=smallBtn('',label,()=>{selected=i;edit()});
    b.removeAttribute('id');b.setAttribute('aria-pressed',String(i===selected));b.classList.toggle('wide',n===2);
    if(isDanger(k))b.classList.add('danger');
    b.insertAdjacentHTML('afterbegin',icon(k));
-   if(n===2)b.setAttribute('aria-label',catalog.labels[k]+'，双倍宽度');
+   if(n===2)b.setAttribute('aria-label',label+'，双倍宽度');
    return b
   }));
   const slot=$('slots').children[selected];
+  const row=draft[selected],options=row?catalog.widgets[row[0]]||[]:[];
+  styles.replaceChildren(...['key',...options].map(mode=>new Option(styleNames[mode],mode)));
+  styles.value=row?.[2]||'key';styles.disabled=!options.length;
+  styles.title=options.length?'选择控件样式':'此动作只支持按键';
   if(inSlots)slot?.focus({preventScroll:true});
   if(slot&&reveal)slot.scrollIntoView({block:'nearest'});
   $('leftSlot').disabled=!selected;$('rightSlot').disabled=selected>=draft.length-1;
@@ -442,7 +632,7 @@ const cockpitUI=(()=>{
   editor.showModal();suspend();draft=visibleLayout().map(a=>a.slice());selected=0;
   $('editFilter').value='';$('editWork').scrollTop=0;$('slots').scrollTop=0;$('sourceKeys').scrollTop=0;
   $('sourceGroup').replaceChildren(...Object.keys(catalog.groups).map(n=>new Option(n,n)));
-  $('sourceGroup').value=Object.keys(catalog.groups).find(n=>catalog.groups[n].some(k=>!draft.some(([x])=>x===k)))||'常用';
+  $('sourceGroup').value=Object.keys(catalog.groups).find(n=>catalog.groups[n].some(k=>!retired.has(k)&&!draft.some(([x])=>x===k)))||'常用';
   edit()
  };
  $('sourceGroup').onchange=$('editFilter').oninput=()=>{$('sourceKeys').scrollTop=0;sources()};
@@ -459,5 +649,20 @@ const cockpitUI=(()=>{
   try{localStorage.setItem(layoutKey,serial)}catch(_){if(lanMode)say('当前页面已应用，浏览器未允许保存')}
   if(!lanMode)request('layout',{'X-Layout':serial}).then(r=>say(r.saved?'本机布局已保存':'仅当前窗口已应用')).catch(()=>say('本机布局未能保存'))
  };
- return {close,modeChanged}
+ async function openRequestedFlight(){
+  if(lanMode||document.hidden||blocked()||instruments.active())return;
+  const gen=version;
+  try{
+   const r=await request('launch');
+   if(!r.flight||gen!==version||document.hidden||blocked()||instruments.active()||busy||arm||press)return;
+   choose('flight')
+  }catch(_){/* The panel remains available from the regular menu. */}
+ }
+ if(!lanMode){
+  window.addEventListener('load',openRequestedFlight,{once:true});
+  window.addEventListener('focus',openRequestedFlight)
+ }
+ return {navigate,modeChanged,refreshFlight:instruments.refreshFlight,
+  // Other dialogs suspend the active page. Unpairing also hides the console.
+  close:()=>instruments.active()&&!$('console').hidden?suspend():close()}
 })();

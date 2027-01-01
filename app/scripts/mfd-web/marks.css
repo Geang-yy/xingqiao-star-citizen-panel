@@ -78,7 +78,9 @@ p{line-height:1.55}
 #mkWatch[data-stage=arrive] #mkPhase{color:var(--amber)}
 .mkBand{color:var(--mint);font-size:.89em}
 .mkBand em{flex:1;border-top:1px dashed #48647c}
-.mkBand span:last-child{color:var(--amber)}
+.mkBand span:nth-child(3){color:var(--amber)}
+#mkWatch[data-stage=passed] #mkPhase{color:var(--mint)}
+.mkBand{gap:.35em;white-space:nowrap;flex-wrap:wrap}
 .mkOptions{margin:.95em 0 .62em}
 .mkOptions button{flex:1;min-height:2.36em;font-size:.95em}
 .mkOptions button::after{content:"关";color:var(--quiet);font-size:.9em}
@@ -158,3 +160,25 @@ p{line-height:1.55}
 @media(max-height:510px) and (min-width:546px){
  .mkToast{top:auto;bottom:22%;left:27%}
 }
+
+/* 与仪表共用颜色语义。标记页的样式留在独立视图内。 */
+#wayPlanet{
+ --edge:#355361;--frost:#edf9ff;--blue:#73d8ed;--quiet:#a8c1ce;--mint:#58ebcc;--amber:#ffce70;
+ background:#051019;--line:#87bfda38;--gold:var(--amber);--ac:var(--blue)
+}
+#wayPlanet>header{border-bottom:1px solid var(--edge);background:linear-gradient(120deg,#0c202a,#08151c);box-shadow:0 1px 0 #91d4e00f}
+#wayPlanet #pgMap{background:radial-gradient(ellipse at 45% 52%,#123442 0,#07131c 74%)}
+#wayPlanet main>aside{background:linear-gradient(145deg,#102531,#0a1b24 60%);border-left-color:var(--edge);scrollbar-color:#386372 transparent}
+#wayPlanet :is(button,select,input){border-radius:5px}
+#wayPlanet :is(#mkWorld,#mkName,.nxInput,.nxModes){background-color:#06141d;border-color:#375f6c}
+#wayPlanet>header .nxModes button[aria-pressed=true]{background:#47371c;border-color:#bd9857;color:#ffda87;box-shadow:inset 0 -2px var(--amber)}
+#wayPlanet #mkWatch .mkMetrics{border:1px solid #345664;border-radius:5px;background:#071720;padding:.8em}
+#wayPlanet .mkHead strong,#wayPlanet #mkLibrary strong{font-weight:730}
+#wayPlanet #mkWatch:is([data-stage=active],[data-stage=near]) .mkMetrics{border-left:3px solid var(--mint)}
+#wayPlanet #mkWatch[data-stage=arrive] .mkMetrics{border-left:3px solid var(--amber)}
+#wayPlanet .mkButtons button.primary{background:var(--amber);border-color:var(--amber)}
+#wayPlanet .mkOptions button[aria-pressed=true]{background:#133e39;color:var(--mint);border-color:#3d8d7c}
+#wayPlanet .mkSaved[aria-pressed=true]{background:#153442;color:var(--blue);box-shadow:inset 3px 0 var(--blue)}
+#wayPlanet .mkToast{background:#0c2632;border-color:#578591}
+#wayPlanet .mkToast[data-kind=arrive]{color:var(--amber);border-color:var(--amber);background:#312618}
+@media(max-width:720px){#wayPlanet main>aside{border-left:0;border-top:1px solid var(--edge)}}

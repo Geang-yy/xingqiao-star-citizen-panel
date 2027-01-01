@@ -89,7 +89,6 @@
  .taskView #mission h2{font-size:1.4rem}
  #alternate{gap:.6rem;padding:1rem}
  .value{padding:.5rem;gap:.3rem}
- .tape{height:2.85rem}
  #lower{grid-template-columns:1.35fr 1fr;grid-template-rows:6.15rem 5.65rem}
  .walking #lower{grid-template-columns:1fr;grid-template-rows:5rem 5.4rem}
  #bridgeStatus{flex-wrap:wrap;padding:.48rem .66rem;gap:.4rem;justify-content:space-between}

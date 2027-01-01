@@ -125,6 +125,14 @@ def fuel_ready(d):
     thr=lamps[2] if len(lamps)>2 else None
     return bool(d.get('ship')) and thr!=2 and (engine is True or (engine is None and thr==1))
 
+def terrain_clearance(inst, qt):
+    # The SDK only supplies altitude near a celestial body. Radar altitude is
+    # a proto3 scalar: an absent reading decodes to zero even in open space.
+    if f(inst,'altitude') is None or f(qt,'state') == 4:  # quantum travel
+        return None
+    radar=f(inst,'radar_altitude')
+    return radar if radar is not None and radar > 0 else None
+
 def encode(s,hz):
     ready=s['fresh'] and s['status']=='CONNECTED'
     result=dict(status='STALE' if s['status']=='CONNECTED' and not ready else s['status'],hz=hz if ready else None)
@@ -159,7 +167,7 @@ def encode(s,hz):
     result.update(vehicleType=f(v,'type'),ship=v.name or v.class_name or '未识别载具',maker=v.manufacturer,model=v.class_name,mode=f(mode,'mode'),
         gear=f(state,'gear'),vtol=f(state,'vtol'),coupled=av(settings,'ifcs_coupled'),cruise=av(settings,'ifcs_cruise_mode'),
         hp=f(v,'health'),shield=f(shield,'level'),faces=[round(t,3) if math.isfinite(t) else None for t in shield.faces[:4]] if shield else [],
-        speed=f(inst,'speed'),alt=f(inst,'altitude'),radar=f(inst,'radar_altitude'),vs=f(inst,'vertical_speed_indicator'),
+        speed=f(inst,'speed'),alt=f(inst,'altitude'),radar=terrain_clearance(inst,qt),vs=f(inst,'vertical_speed_indicator'),
         head=f(inst,'heading'),g=f(field(inst,'g_meter'),'current'),boost=f(field(inst,'boost'),'reserves'),
         h2=f(inst,'hydrogen_fuel'),qf=f(inst,'quantum_fuel'),decoy=cm.get(1),noise=cm.get(2),
         systems=[f(ann,k) for k in ('pwr','wpn','thr','shld','cool','qdrv','radr','hit','misl','prox')],
@@ -230,9 +238,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
         value=self.headers.get('X-Bridge','')
         if self.remote:return self.server.share.valid(self.server,self.client_address[0],value,leave)
         return secrets.compare_digest(value.encode(),self.server.app.key.encode())
+    def squad_control(self):
+        if not self.remote:return True
+        _,grant=self.server.share.permission(self.server,self.client_address[0],self.headers.get('X-Bridge',''))
+        return bool(grant)
     def do_POST(self):
         if not self.safe(True) or self.headers.get('Transfer-Encoding') or self.headers.get('Content-Length','0')!='0':
             self.close_connection=True;return self.send_error(403)
+        if self.path=='/squad/control':
+            if (len(self.headers.get_all('X-Bridge',[]))!=1 or
+                    not self.allowed() or not self.squad_control()):return self.send_error(403)
+            from urllib.parse import unquote
+            items=self.headers.get_all('X-Squad-Command',[])
+            client=self.server.app.squad
+            if client is None or len(items)!=1 or not 1<=len(items[0])<=512:
+                return self.send_error(400)
+            try:packet=json.loads(unquote(items[0],errors='strict'))
+            except (UnicodeError,ValueError,RecursionError):return self.send_error(400)
+            try:result=client.panel(packet)
+            except ValueError as exc:result=dict(ok=False,message=str(exc))
+            return self.reply('application/json',json.dumps(result,ensure_ascii=False).encode())
         if self.path=='/squad/hud':
             if self.remote or not self.allowed():return self.send_error(403)
             client=self.server.app.squad
@@ -364,18 +389,43 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.reply('application/json',json.dumps(dict(error=message)).encode(),409)
             outfit.book_labels(result)
             return self.reply('application/json',json.dumps(result).encode())
-        if self.path in ('/deck/state','/deck/tap','/deck/cancel','/deck/layout'):
+        if self.path=='/deck/launch':
+            # Consume only a recent request made by this desktop's native UI.
+            if self.remote or not self.allowed():return self.send_error(403)
+            app=self.server.app
+            with app.lock:
+                flight=app.flight_until>time.monotonic()
+                app.flight_until=0.
+            return self.reply('application/json',json.dumps(dict(flight=flight)).encode())
+        if self.path=='/deck/guide':
+            # A local guide request can only raise the desktop dialog. There
+            # is deliberately no HTTP endpoint for Setup or Windows tools.
+            if (self.remote or not self.allowed() or
+                    self.headers.get_all('X-Flight-Guide',[])!=['open']):
+                return self.send_error(403)
+            tools=self.server.app.flight_tools
+            if tools is None:return self.reply('application/json',b'{"ok":false}')
+            tools.requested.set()
+            return self.reply('application/json',b'{"ok":true}')
+        if self.path in ('/deck/state','/deck/tap','/deck/cancel','/deck/layout','/deck/axis'):
             if not self.allowed():return self.send_error(403)
             if self.remote and self.path=='/deck/layout':return self.send_error(403)
+            if self.remote and self.path=='/deck/axis':
+                ops=self.headers.get_all('X-Axis-Op',[])
+                if len(ops)!=1 or ops[0] not in ('choices','configure','disable','take','set','release'):
+                    return self.send_error(403)
             app=self.server.app
+            # A throttle lease rechecks the original grant until release. Never
+            # keep the handler, incoming headers or its socket alive for it.
+            srv=self.server if self.remote else None
+            addr,token=self.client_address[0],self.headers.get('X-Bridge','')
             def permission():
-                if not self.remote:return ('desktop','local')
-                return self.server.share.permission(self.server,self.client_address[0],self.headers.get('X-Bridge',''))
-            with app.lock:
-                if app.cockpit is None:
-                    from cockpit import Cockpit
-                    app.cockpit=Cockpit(app.hub)
-            result=app.cockpit.handle(self.path[6:],self.headers,permission)
+                if srv is None:return ('desktop','local')
+                return srv.share.permission(srv,addr,token)
+            if self.remote and self.path=='/deck/axis' and ops[0] in ('choices','configure','disable') and not permission()[1]:
+                return self.send_error(403)
+            from cockpit import for_display
+            result=for_display(app).handle(self.path[6:],self.headers,permission)
             return self.reply('application/json',json.dumps(result,ensure_ascii=False).encode())
         if self.remote:
             if self.path=='/pair':
@@ -404,7 +454,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply('application/json',json.dumps({'ticket':ticket}).encode())
         if self.remote and self.path.startswith('/navfiles/'):
             parts=self.path.split('/')
-            if len(parts)!=4 or not parts[3].endswith('.js') or parts[3][:-3] not in nav_store.SCRIPTS:return self.send_error(404)
+            if len(parts)!=4 or not (parts[3] in ('squad.js','squad.css') or
+                    (parts[3].endswith('.js') and parts[3][:-3] in nav_store.SCRIPTS)):
+                return self.send_error(404)
             app=self.server.app
             with app.lock:expiry,token=app.nav_grants.get(parts[2],(0,''))
             if time.monotonic()>expiry or not self.server.share.valid(self.server,self.client_address[0],token):
@@ -477,7 +529,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply('application/json',data,headers=extra)
         if self.path=='/frame':
             if not self.allowed():return self.send_error(403)
-            data=app.frame(with_squad=not self.remote,with_page=not self.remote and self.headers.get('X-Squad-Page')=='1');typ='application/json'
+            page=self.headers.get('X-Squad-Page')=='1'
+            data=app.frame(with_squad=not self.remote,with_page=page,
+                           manage=page and self.squad_control());typ='application/json'
         elif (re.fullmatch(r'/ordnance/[a-z0-9_]{3,96}\.bin',self.path) or
               re.fullmatch(r'/gear/(?:[a-z0-9]{2,16})-[fb]\.png',self.path)):
             if not self.allowed():return self.send_error(403)
@@ -515,6 +569,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 data=data.replace(b'<html ',b'<html data-nav-voice="'+app.nav_pref.encode('ascii')+b'" ',1)
             if self.remote and self.path=='/':
                 data=data.replace(b'<html ',b'<html data-lan="true" ',1)
+                data=data.replace(b'</body>',b'<script data-nav="squad.js"></script></body>',1)
                 for script in nav_store.SCRIPTS:
                     data=data.replace(('src="'+script+'.js"').encode(),('data-nav="'+script+'.js"').encode())
         elif re.fullmatch(r'/ships/[0-9a-f]{64}\.png',self.path):
@@ -561,6 +616,8 @@ class Display:
     def __init__(self,hub):
         self.hub=hub
         self.cockpit=None
+        self.flight_tools=None
+        self.flight_until=0.
         self.squad=None
         self.navigation=nav_store.Assets(ASSETS)
         self.om=OrbitSurvey()
@@ -592,6 +649,8 @@ class Display:
         for script in nav_store.SCRIPTS:
             name=script+'.js'
             self.files['/'+name]=('text/javascript',self.navigation.read(name))
+        for name,t in [('squad.js','text/javascript'),('squad.css','text/css')]:
+            self.files['/'+name]=(t,self.navigation.read(name))
         # Small protected chart overlay. Keep access to it behind the same
         # authenticated navigator loader as the base atlas. No new script URL.
         mark_root=ROOT/'mark_data'
@@ -600,9 +659,14 @@ class Display:
             try:
                 for name in ('nyx_flight.js','planet_ui.js','navigator.js'):
                     self.files['/'+name]=('text/javascript',revision.read(name))
+                # Some installations predate the glare-resistant HUD reader.
+                if hasattr(revision,'archive') and nav_store.entry('nav_hud.js') in revision.archive.namelist():
+                    self.files['/nav_hud.js']=('text/javascript',revision.read('nav_hud.js'))
+                for name,t in [('squad.js','text/javascript'),('squad.css','text/css')]:
+                    if hasattr(revision,'archive') and nav_store.entry(name) in revision.archive.namelist():
+                        self.files['/'+name]=(t,revision.read(name))
             finally:revision.close()
         for name,t in [
-            ('squad.js','text/javascript'),('squad.css','text/css'),
             ('course.css','text/css'),('metro.css','text/css'),('space.css','text/css'),('planets.css','text/css'),
             ('navigator.css','text/css'),('ordnance.js','text/javascript'),('mount_data.js','text/javascript'),('mounts.js','text/javascript'),
             ('mounts.css','text/css'),('kit.js','text/javascript'),('kit.css','text/css'),('tactics.js','text/javascript'),
@@ -610,6 +674,10 @@ class Display:
         ]:
             self.files['/'+name]=(t,self.navigation.read(name))
         self.files['/cockpit.js']=('text/javascript',(ASSETS/'cockpit.js').read_bytes())
+        self.files['/flightdeck.js']=('text/javascript',(ASSETS/'flightdeck.js').read_bytes())
+        self.files['/flightdeck.css']=('text/css',(ASSETS/'flightdeck.css').read_bytes())
+        self.files['/bridge.css']=('text/css',(ASSETS/'bridge.css').read_bytes())
+        self.files['/bridge.js']=('text/javascript',(ASSETS/'bridge.js').read_bytes())
         for name in ('marks.css','marks_bar.css'):
             self.files['/'+name]=('text/css',(ASSETS/name).read_bytes())
         self.files['/cockpit.css']=('text/css',(ASSETS/'cockpit.css').read_bytes())
@@ -628,10 +696,15 @@ class Display:
         self.lock=threading.Lock()
         self.share=Share(self,Handler)
         self.server=Host(('127.0.0.1',0),Handler)
+        # A custom Windows ephemeral range can include the browser-blocked
+        # port 10080. Keep it reserved while requesting a different port.
+        if self.server.server_port==10080:
+            with self.server:
+                self.server=Host(('127.0.0.1',0),Handler)
         self.server.app=self
         threading.Thread(target=self.server.serve_forever,args=(.15,),daemon=True,name='mfd-local').start()
         self.url='http://127.0.0.1:%d/#%s'%(self.server.server_port,self.key)
-    def frame(self,with_squad=False,with_page=False):
+    def frame(self,with_squad=False,with_page=False,manage=False):
         with self.lock:
             snap=self.hub.snapshot()
             clock=time.monotonic()
@@ -645,8 +718,9 @@ class Display:
                     self.sequence=seq;self.progress=clock
                 elif clock-self.progress>5:
                     self.rate=self.sample=None
-                    if with_squad and with_page and self.squad is not None:
+                    if with_page and self.squad is not None:
                         page=self.squad.page(self,dict(snap,fresh=False),clock)
+                        page['manage']=manage
                         return json.dumps(dict(status='STALE',squadPage=page),ensure_ascii=False).encode()
                     return b'{"status":"STALE"}'
                 now=snap['last_frame']
@@ -657,10 +731,14 @@ class Display:
                     self.sample=seq,now
             else:self.sample=self.rate=self.sequence=None
             d=encode(snap,self.rate)
+            if d.get('ship') and self.cockpit is not None and self.cockpit.axis.owner:
+                direction=self.cockpit.axis.dial_backing(snap,clock)
+                if direction is not None:d['reverseMotion']=direction
             if with_squad and self.squad is not None:
                 marks=self.squad.map_marks()
                 if marks:d['squad']=marks
-                if with_page:d['squadPage']=self.squad.page(self,snap,clock)
+            if with_page and self.squad is not None:
+                d['squadPage']=dict(self.squad.page(self,snap,clock),manage=manage)
             d["omRings"]=self.om.snapshot
             for w in d.get('weapons') or []:
                 w['title']=outfit.describe(w['name'])
@@ -694,6 +772,7 @@ class Display:
                 return
         os.startfile(self.url)
     def close(self):
+        if self.cockpit is not None:self.cockpit.close()
         self.game_capture.stop()
         self.share.close()
         self.navigation.close()

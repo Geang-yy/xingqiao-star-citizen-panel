@@ -31,8 +31,7 @@ FIELDS={'ann_radr': ('vehicle.state.annunciators.radr', ()),
  'intoxication': ('actor.vitals.intoxication_level', ()),
  'light_amp': (None, ('v_light_amplification_toggle',)),
  'pressure': ('actor.vitals.pressure', ()),
- # A ship can have live reactors while individual consumers are switched off.
- 'pwr_all': ('vehicle.state.power.powerplants', ('v_power_toggle',)),
+ 'pwr_all': ('vehicle.state.power', ('v_power_toggle',)),
  'thirst': ('actor.vitals.thirst', ()),
  'transformation': ('vehicle.state.flight.state.transformation', ('v_transform_deploy', 'v_transform_retract')),
  'uec': ('actor.state.uec_balance', ()),
@@ -61,6 +60,7 @@ def extra_value(field,frame):
     if field=='density':return read(frame,'vehicle.state.flight.instruments.atmospheric_density')
     if field not in FIELDS:return None
     x=read(frame,FIELDS[field][0])
+    if field=='pwr_all':return M.ship_power(x)
     if x is None:return None
     if hasattr(x,'active'):return x.active
     return not x if field=='wpn_gimbal' else x
@@ -105,6 +105,10 @@ def reading(cell,status,frame,fresh,actions):
         v.update(label=label,badge=badge,icon=M.cell_old_icon(cell))
         return v
     x=extra_value(field,frame)
+    if field=='pwr_all':
+        if x is None:return make('—')
+        color={'已启动':M.MINT,'待机':M.GOLD,'已关':M.DIM}[x]
+        return make(x,'短按' if action_for(cell,frame,actions)[1] else '只读',color)
     if x is None:return make('无数据')
     if field in ('vtol','transformation'):
         if x not in (1,2,3,4):return make('无数据')

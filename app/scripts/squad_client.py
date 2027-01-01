@@ -163,7 +163,7 @@ class Client:
         self._view = View()
         self._thread = None
         self._epoch = 0
-        self._mutex = threading.Lock()
+        self._mutex = threading.RLock()
         self._location = threading.Event()
         self._hud = (True, False)
         self._stop = threading.Event()
@@ -189,11 +189,12 @@ class Client:
                 for p in view.people if p.slot!=view.slot and p.online and p.state.mode and p.state.area]
 
     def page(self, host, snap, now):
-        # Only the authenticated loopback MFD may call this. Never send this
-        # snapshot, private coordinates, room code, ticket or log to the relay.
-        view = self.view
+        # The paired display gets member vitals only while viewing the squad.
+        # A room code never travels in the telemetry feed.
         with self._mutex:
+            view = self.view
             epoch, options = self._epoch, self._hud
+            sharing = self._location.is_set()
         mine = read_state(host.hub, host, True, now, snap)
         rows = []
         for p in view.people:
@@ -202,7 +203,44 @@ class Client:
         if not any(p['slot']==view.slot for p in rows):
             rows.insert(0,self._row(view.slot,'我',True,mine))
         return dict(phase=view.phase,me=view.slot,members=rows,epoch=epoch,
-                    hud=options[0],right=options[1],sharing=self._location.is_set())
+                    message=view.message if view.phase=='error' else '',
+                    hud=options[0],right=options[1],sharing=sharing)
+
+    @property
+    def sharing(self):
+        return self._location.is_set()
+
+    def panel(self, packet):
+        """One explicit command, scoped to the room the user is looking at."""
+        fields = {'create':{'name'}, 'join':{'name','code'}, 'info':set(),
+                  'leave':set(), 'share':{'enabled'}, 'hud':{'enabled','right'}}
+        if not isinstance(packet, dict):
+            raise ValueError('小队操作无效')
+        op = packet.get('op')
+        if (not isinstance(op, str) or op not in fields or
+                set(packet) != fields[op] | {'op','epoch'} or type(packet['epoch']) is not int):
+            raise ValueError('小队操作无效')
+        for key in fields[op]:
+            if type(packet[key]) is not (bool if key in ('enabled','right') else str):
+                raise ValueError('小队操作无效')
+        with self._mutex:
+            if self._epoch != packet['epoch']:
+                return {'ok':False,'message':'小队已变化，请刷新后重试'}
+            phase = self._view.phase
+            if op in ('join','create'):
+                if phase not in ('idle','error') or not self.start(packet['name'],packet.get('code'),False):
+                    return {'ok':False,'message':'已有小队连接'}
+            elif op == 'hud':
+                self.set_hud(packet['enabled'],packet['right'])
+            elif op == 'leave' and phase in ('online','retry','connecting'):
+                self.leave()
+            elif op == 'share' and phase in ('online','retry'):
+                self.share_location(packet['enabled'])
+            elif op == 'info' and phase == 'online':
+                return {'ok':True,'code':self._view.code}
+            else:
+                return {'ok':False,'message':'当前小队已断开'}
+            return {'ok':True}
 
     @staticmethod
     def _row(slot, name, online, s):

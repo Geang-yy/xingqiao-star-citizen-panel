@@ -41,7 +41,7 @@ class UpdatePanel:
         self.action = ui.btn(buttons, '', lambda: self._primary(), 'Secondary')
         self.extra = ui.btn(buttons, '', lambda: self._secondary(), 'Plain')
         self.full = ui.btn(buttons, '完整包下载页', self._open_releases, 'Plain', 'external')
-        self.track = tk.Frame(panel, bg=ui.EDGE, height=ui.px(panel, 3))
+        self.track = tk.Frame(panel, bg=ui.EDGE, height=ui.px(panel, 5))
         self.fill = tk.Frame(self.track, bg=ui.BLUE)
         self.ready = self._ready()
         self._idle()

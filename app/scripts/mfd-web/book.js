@@ -102,6 +102,22 @@
    (c.id===state.selected?'当前 · ':c.called?'最近叫船 · ':'')+short(c.id)+'　'+esc(c.total)+' 次记录</small>'+badge(c.cover)+'</button>').join('')||
    (word?'<p>未找到相符的档案。</p>':'<p>驾驶飞船后可新建档案。</p>'))
  }
+ // The preview must belong to the occupied ship. Never borrow a picture from
+ // another model or fetch private artwork just to illustrate an empty archive.
+ function sceneCard(data){
+  const img=$('ship'),src=img.getAttribute('src')||'';
+  const same=data.model&&data.model===frameView.model;
+  if(!same||img.hidden||!img.complete||!img.naturalWidth||!(/^(fighter\.svg|f8c\.svg|ships\/[a-f0-9]{64}\.png)$/.test(src)||src.startsWith('blob:')))return '';
+  return '<div class="bxShipThumb" aria-hidden="true"><img alt="" draggable="false" src="'+attr(src)+'"></div>'
+ }
+ function firstFlight(s){
+  if(s.cards?.length||editing)return '';
+  const ready=s.pilot&&s.model;
+  return '<div class="bxEnroll"><strong>'+ico('archive')+'建立第一份档案</strong>'+
+   '<div><span>'+ico('pilot')+'</span><p><b>识别载具</b>'+(ready?'已识别当前座舱。':'先进入驾驶席，等待舰船遥测。')+'</p></div>'+
+   '<div><span>'+ico('gun')+'</span><p><b>保存预期</b>点击「新建档案」，核对武器清单并保存。已有记录也可以导入近期日志。</p></div>'+
+   '<div><span>'+ico('shield')+'</span><p><b>核对实装</b>选用档案后，这里会标出武器名称和数量的差异。</p></div></div>';
+ }
  function draw(s){
   if(state.id!==s.id||state.rev!==s.rev)unarm();
   if(editing&&editing.id!==s.id){cancel();note('档案已变更，请重新选择')}
@@ -111,7 +127,7 @@
   const active=s.cards?.find(c=>c.id===s.selected);
   const source=active?(s.source||'')+' · '+title(active)+' / '+active.id.slice(0,6).toUpperCase():s.source;
   const status=s.alert?'fitAlert':['武器一致','与请求一致'].includes(s.state)?'fitMatch':'';
-  write('bookCheck','<div class="fitTop"><div><small>当前座舱 '+esc(source||'')+'</small><h2>'+esc(shipCaption(s.ship||'等待驾驶员就座',''))+
+  write('bookCheck',sceneCard(s)+'<div class="fitTop"><div><small>当前座舱 '+esc(source||'')+'</small><h2>'+esc(shipCaption(s.ship||'等待驾驶员就座',''))+
    '</h2></div><b class="fitStatus '+status+'">'+esc(s.state||'等待遥测')+'</b></div>'+
    (s.source&&s.cover?'<div class="fitCurrent">当前档案 · 装备保险 '+badge(s.cover)+'</div>':'')+
    compare(s)+(s.fromRequest?'<p>按最近一笔等量换装请求对照，未确认具体挂点。手动保存的预期优先。</p>':'')+
@@ -121,7 +137,7 @@
   $('bookNew').disabled=!!editing||!s.pilot||!s.model;
   $('bookImport').disabled=!!editing;
   cards();
-  if(!cur){write('bookArchive','');write('bookHistory','');return}
+  if(!cur){write('bookArchive',firstFlight(s));write('bookHistory','');return}
   const ok=s.pilot&&s.model&&(!cur.model||s.model.toLowerCase()===cur.model.toLowerCase());
   const tools=confirmDelete===cur.id?
    '<span class="fitDanger">删除此档案和记录？</span><button id="bookDelete" class="fitDangerBtn">确认删除</button><button id="bookKeep">取消</button>':
@@ -191,8 +207,9 @@
   dlg.showModal();$('bookBody').scrollTop=$('bookMain').scrollTop=0;
   if(demo){
    note('演示 · 只读');$('bookArchive').hidden=true;write('bookHistory','');
-   write('bookCheck','<div class="fitTop"><div><small>'+esc(sample.maker)+'</small><h2>'+esc(sample.ship)+'</h2></div><b class="fitStatus">示例档案</b></div>'+
-    '<div class="fitCurrent">模拟武器　'+sample.weapons.map(w=>esc(w.name)).join('　·　')+'</div>'+
+   const list=Array.isArray(sample.weapons)?sample.weapons:[];
+   write('bookCheck',sceneCard(sample)+'<div class="fitTop"><div><small>'+esc(sample.maker||'演示数据')+'</small><h2>'+esc(sample.ship||'未进入载具')+'</h2></div><b class="fitStatus">示例档案</b></div>'+
+    '<div class="fitCurrent">模拟武器</div><div class="bxArmory">'+(list.map(w=>'<div>'+ico('gun')+'<span>'+esc(w.name||'未识别')+'</span><b class="'+(w.ready?'fitMatch':'')+'">'+(w.ready?'就绪':w.ready===false?'未就绪':'—')+'</b></div>').join('')||'暂无载具武器记录')+'</div>'+
     '<p>演示期间不会读取或修改个人档案。返回仪表，点击「返回实时」后可核对自己的飞船。</p>');
    return
   }

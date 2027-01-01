@@ -70,6 +70,9 @@ TOGGLE_ACTION = {
     'gear': 'v_toggle_landing_system',
     'ifcs_coupled': 'v_ifcs_vector_decoupling_toggle',
 }
+# Live F8C, SC 5.0: despite "decoupling" in the identifiers, OFF sets
+# coupled=false and ON sets coupled=true. Keyed by the current readout.
+COUPLING_COMMAND = {True: 'v_ifcs_vector_decoupling_off', False: 'v_ifcs_vector_decoupling_on'}
 SPECIAL_LABELS = {
     'boost': ('加力', '加'), 'master-mode': ('主模式', '模'),
     'quantum-drive': ('量子驱动', '量'), 'operator-mode': ('操作模式', '操'),
@@ -323,6 +326,9 @@ def required_actions():
             if kind == 'trigger':
                 out.add(cell['game_action'])
             elif kind == 'state-toggle':
+                if cell['field'] == 'ifcs_coupled':
+                    out.update(COUPLING_COMMAND.values())
+                    continue
                 out.add(TOGGLE_ACTION[cell['field']])
                 if cell['field'] == 'doors_lock':
                     out.update(('v_lock_all_doors', 'v_unlock_all_doors'))
@@ -338,6 +344,12 @@ def required_actions():
 
 def toggle_action_for(field, frame, actions):
     """Resolve a state-toggle action using the live whitelist when needed."""
+    if field == 'ifcs_coupled':
+        flight = _flight(_motor(frame))
+        if flight is None or not flight.HasField('settings') or not flight.settings.HasField(field):
+            return None
+        wanted = COUPLING_COMMAND[bool(flight.settings.ifcs_coupled.active)]
+        return wanted if actions and wanted in actions else None
     if field == 'doors_lock':
         exists, text, _color, _can_fire, _reason = toggle_info(field, frame)
         if not exists:
@@ -517,6 +529,20 @@ def annunciator_value(field, frame):
     return (*ANN_STATE_CN[val], '告警' if val >= 3 else '只读')
 
 
+def ship_power(power):
+    """Seat power estimate. The reactor can stay on in a dark cockpit."""
+    if power is None:
+        return None
+    if not power.powerplants:
+        return '已关'
+    # On the F8C cooling and life support remain live even before startup.
+    # Some ships have no gravity generator, and engines can be cut separately.
+    if any((power.engines, power.weapons, power.sensors,
+            power.shield_generators, power.shield_emitters)):
+        return '已启动'
+    return '待机'
+
+
 def toggle_info(field, frame):
     """Return (exists, text, color, can_fire, reason)."""
     v = _motor(frame)
@@ -565,7 +591,15 @@ def toggle_info(field, frame):
             return (False, '无数据', DIM, False, 'no_data')
         av = flight.settings.ifcs_coupled
         if not av.enabled:
-            return (True, '不可用', DIM, False, 'unavailable')
+            # This flag follows active on a live ship. After OFF, both are
+            # false even though ON is accepted. Only permit that one recovery
+            # with a live, powered pilot seat and a settled master mode.
+            actor = _actor(frame)
+            restore = (not av.active and actor is not None and actor.HasField('state')
+                       and actor.state.locomotion == 3 and actor.state.crew_role == 1
+                       and v.power.engines and v.master_mode.spooled)
+            if not restore:
+                return (True, '已耦合' if av.active else '已解耦', DIM, False, 'unavailable')
         if av.active:
             return (True, '已耦合', MINT, True, 'toggle')
         return (True, '已解耦', GOLD, True, 'toggle')

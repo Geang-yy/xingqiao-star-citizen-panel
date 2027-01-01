@@ -1,0 +1,1127 @@
+/* 星桥 · touch deck. The instruments use live values in the same MFD theme. */
+#cockpit{
+ --fc-metal:#416080;--fc-light:#9ddaff;--fc-plasma:#61caff;--fc-amber:#ffd174;
+ --fc-armed:#6ae0cd;--fc-muted:#92acc8;--fc-line:#314962;--fc-tick:#54708c;
+ --fc-base:#0a1627;--fc-surface:#10223b;--fc-radius:clamp(8px,.7vw,15px);
+ --fc-trim:linear-gradient(140deg,#182f4a 0%,#0f1d32 88%);
+ --fc-gap:clamp(7px,.72vw,17px);
+ --fc-switch:clamp(46px,7.4vh,94px);
+ --fc-rim:inset 0 1px #ffffff0e,inset 0 -2px #0003,0 2px 3px #03091366;
+ font-family:var(--ui)
+}
+/* Keep the legend and its state in one column, alongside the icon. */
+@media(min-width:701px) and (min-height:600px){
+ #flightDesk :is(#fcSet0,#fcSet1)>button{
+  display:grid;grid-template-columns:1.6em 4.2em;grid-template-rows:1fr 1fr;
+  justify-content:center;justify-items:start;text-align:left;gap:.28em .64em;
+  font-size:.98em;padding-inline:.2em;min-width:0
+ }
+ #flightDesk :is(#fcSet0,#fcSet1)>button .ico{
+  grid-area:1/1/3/2;width:1.55em;height:1.55em;align-self:center;stroke-width:1.6
+ }
+ #flightDesk :is(#fcSet0,#fcSet1)>button strong{align-self:end;grid-area:1/2}
+ #flightDesk :is(#fcSet0,#fcSet1)>button .fcSwValue{align-self:start;grid-area:2/2;white-space:nowrap}
+}
+@media(min-width:701px) and (max-width:1100px) and (min-height:600px) and (min-aspect-ratio:111/100){
+ #flightDesk :is(#fcSet0,#fcSet1)>button{column-gap:.38em;font-size:.92em}
+}
+#cockpit #deckBody{background:linear-gradient(116deg,#111f34,#0c192d 72%);border-radius:var(--fc-radius)}
+#cockpit #banks{background:linear-gradient(165deg,#111f35 0%,#0c192c);border-radius:var(--fc-radius)}
+#banks button[aria-pressed=true]{background:linear-gradient(95deg,#ffbe451e,#ffbf4507);color:var(--fc-amber)}
+#deckHead{background:linear-gradient(120deg,#25406633,transparent 80%)}
+#deckHead #fcSetup{gap:.42em;white-space:nowrap}
+#flightDesk #axDock{display:flex;gap:var(--fc-gap);flex:none;height:var(--fc-switch)}
+#flightDesk #axDock button{min-width:0;min-height:0;flex:1 1 0;padding:0 .14em;white-space:nowrap}
+#flightDesk.fcOwn #axDock{display:none}
+#flightDesk.fcOwn #axBox{padding-bottom:0}
+/* The stop key shares the power bank's column, never the slider track. */
+#flightDesk.fcOwn #deckBar{grid-column:bus-end/bar-end}
+#flightDesk #fcStop:not([hidden]){
+ grid-row:bar-start/bar-end;grid-column:bus-start/bus-end;place-self:stretch;min-width:0;min-height:clamp(40px,5.35vh,80px);
+ display:flex;align-items:center;justify-content:center;gap:.4em;padding:.15em .38em;
+ background:linear-gradient(130deg,#4a3324,#292524);border:1px solid #bd8a50;border-radius:var(--fc-radius);
+ color:var(--fc-amber);box-shadow:var(--fc-rim);font-size:1em;white-space:nowrap;touch-action:manipulation
+}
+#flightDesk #fcStop:active{background:#624223;color:#fff1c8}
+@media(min-width:701px){
+ #flightDesk #fcStop:not([hidden]){margin-inline:calc(var(--fc-gap) + 1px)}
+}
+@media (max-height:480px) and (orientation:landscape){
+ #flightDesk #fcStop:not([hidden]){min-height:32px}
+}
+#cockpit #deckHead #axAction.fcArmed{
+ white-space:nowrap;color:#ffdbac;background:#392a22;border:1px solid #946642;
+ margin-right:clamp(2px,.6vw,14px);touch-action:manipulation
+}
+#cockpit #deckHead #axAction.fcArmed:active{background:#64412a}
+#cockpit #fcSetup{background:#142842;border-color:var(--fc-line)}
+#cockpit button{transition:background-color .14s,border-color .14s,color .14s}
+#cockpit #deckBar{font-size:.89em;min-height:clamp(34px,5.25vh,64px);background:#0914265c}
+#cockpit #keys .pad{border-radius:var(--fc-radius);box-shadow:var(--fc-rim);
+ background:radial-gradient(ellipse at 50% -35%,var(--glow),transparent 88%),linear-gradient(135deg,#152842,#0d1b30)}
+#cockpit #keys .pad[data-signal=on]{background:radial-gradient(ellipse at 50% -40%,#2a6989,transparent 93%),linear-gradient(135deg,#123652,#0b213c)}
+#cockpit #keys .pad.armed{background:linear-gradient(130deg,#ad2b43,#63182b)}
+#cockpit #keys .pad.danger:not(.armed){background:linear-gradient(140deg,#40273a,#211827)}
+#cockpit #keys .pad:hover:not([aria-disabled=true]){border-color:var(--tone)}
+#cockpit #keys .pad:active:not([aria-disabled=true]){box-shadow:inset 0 0 0 2px var(--tone)}
+#cockpit #keys .pad.rocker{touch-action:none}
+#cockpit #keys .pad.rocker .ico{display:none}
+#cockpit #keys .pad.rocker:after{
+ content:'';display:block;position:relative;inset:auto;order:-1;width:clamp(34px,35%,74px);
+ height:clamp(14px,24%,33px);border-radius:40px;aspect-ratio:auto;flex:none;border:1px solid var(--tone);
+ background:radial-gradient(circle at 24% 50%,#9bb5cd 0 18%,transparent 19%),#091426;
+ box-shadow:inset 0 3px 5px #020c1ba8
+}
+#cockpit #keys .pad.rocker[aria-pressed=true]:after{
+ background:radial-gradient(circle at 76% 50%,#13253c 0 18%,transparent 19%),var(--fc-plasma)
+}
+
+#flightDesk *{min-height:0}
+#flightDesk :is(button,[tabindex]),#cockpit .fcAdjust{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#flightDesk [tabindex]:focus-visible,#cockpit .fcWheel:focus-visible{outline:2px solid var(--fc-amber);outline-offset:-3px;border-radius:12px}
+.fcPanel{
+ display:flex;flex-direction:column;align-items:stretch;gap:var(--gutterY);
+ padding:var(--gutterY) var(--inset);padding-top:calc(var(--gutterY)*1.35);
+ border:1px solid #314c68;border-radius:var(--fc-radius);box-shadow:var(--fc-rim);
+ overflow:hidden;background:radial-gradient(ellipse at 50% 115%,#152d4980,transparent 60%),var(--fc-trim)
+}
+.fcPower{grid-area:power}
+.fcMiddle{grid-area:gauge}
+.fcElectric{grid-area:bus}
+.fcTitle{
+ display:flex;align-items:center;gap:.55em;color:#e5f3ff;font-size:1.07em;
+ font-weight:600;line-height:1.25;letter-spacing:.024em;flex:none
+}
+.fcTitle .ico{color:var(--fc-light);font-size:1.08em}
+.fcBadge{
+ margin-left:auto;display:flex;align-items:center;white-space:nowrap;gap:.48em;
+ font-size:.74em;letter-spacing:.03em;font-weight:500;color:#a5bfd9
+}
+.fcBadge:before{content:'';width:.48em;height:.48em;display:block;border-radius:50%;background:currentColor}
+.fcBadge.ready{color:var(--fc-armed)}
+.fcBadge.ready:before{box-shadow:0 0 8px #6ae0cd55}
+/* Throttle quadrant. The illuminated line indicates the commanded position. */
+#axBox{display:flex;flex-direction:column;flex:1;--lit:var(--fc-amber);--arm:#e1b34c;--highlight:#735b34}
+#axBox.dual.reverse:not(.idle){--lit:#ffae88;--arm:#f9956c;--highlight:#70392e}
+#axBox.dual #axWell i{bottom:var(--from);height:var(--travel);box-shadow:0 0 9px var(--highlight)}
+#axBox.dual:not(.idle):not(.reverse){--lit:#98ddff;--arm:#55bdff;--highlight:#225f85}
+#axBox.dual #axTravel:before{content:"";position:absolute;left:22%;right:22%;top:50%;height:2px;background:#dfb562}
+#axBox #axTravel .axMark{
+ display:flex;align-items:center;justify-content:flex-end;right:auto;left:0;width:100%;padding-right:80%;
+ font:600 .92em/1 var(--xq-digit);color:#97bedf;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums
+}
+#axBox #axTravel .axMark[hidden]{display:none}
+#axBox #axTravel [data-stop^="-"]{color:#dbab99}
+#axBox #axTravel [data-stop="0"]{color:#ffd77a}
+#axBox .axMark:before{
+ position:absolute;right:16%;width:4%;height:3px;content:"";border-radius:3px;background:currentColor;opacity:.52
+}
+#axBox .axMark:after{
+ position:absolute;right:0;content:attr(data-label);font:500 .8em/1.15 var(--ui);letter-spacing:.015em;opacity:.88
+}
+#axBox #axTravel .axMark.latched{
+ color:#ffe394;text-shadow:0 0 .55em #ffca5366
+}
+#axBox #axTravel .axMark.latched:before{opacity:1;width:6%;height:4px;box-shadow:0 0 .5em #ffc359b3}
+#axBox #axTravel .axMark.latched~#axCap{border-color:#e2bb6c}
+#axBox #axTravel .axMark.latched~#axCap:before{background:#ffe396;box-shadow:0 0 5px #fdc26b99}
+#axBox.idle{--lit:#91abc2;--arm:#7592a9;--highlight:#28405a}
+#axRead{
+ display:flex;justify-content:center;align-items:baseline;gap:.24em;flex:none;
+ text-align:center;color:var(--lit);font:600 clamp(26px,min(3.1vw,5.6vh),76px)/1 var(--xq-digit);
+ font-variant-numeric:tabular-nums;letter-spacing:.015em
+}
+#axRead b{font:inherit;color:inherit}
+#axRead small{font:.44em var(--xq-digit);color:inherit;opacity:.87}
+#axLever{
+ position:relative;flex:1;align-self:center;width:100%;max-width:18em;cursor:ns-resize;
+ --cap:clamp(31px,min(3.7vw,6.2vh),84px);--end:calc(var(--cap)*.60);
+ border-radius:9px;background:linear-gradient(90deg,transparent,rgba(9,18,34,.33),transparent);
+ overscroll-behavior:contain
+}
+#axBox.idle #axLever{cursor:default}
+#axTravel{position:absolute;inset:var(--end) 0}
+#axTravel>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fcT{fill:none;stroke:#4d6989;stroke-width:1.3}
+.fcT.mid{stroke:#80a3c2;stroke-width:1.7}
+.fcT.major{stroke:#c0d6ed;stroke-width:2}
+#axTravel .fcT{vector-effect:non-scaling-stroke;stroke-width:1.15}
+#axTravel .fcT.major{stroke-width:1.6}
+.axMark{position:absolute;right:85.5%;color:#afc5dc;transform:translateY(-50%);font:500 .84em var(--xq-digit)}
+#axWell{
+ position:absolute;inset:-3px 36%;border-radius:7px;border:1px solid #456383;
+ box-shadow:inset 0 4px 8px #0309169e,0 1px #d1ebff16;
+ background:linear-gradient(90deg,#091326,#0f2135 17%,#070e19 20% 80%,#1a2e46 84%,#0b1526)
+}
+#axWell:after,#axWell i{position:absolute;content:'';left:40%;right:40%;bottom:3px;top:3px;border-radius:5px;background:#1f3551}
+#axWell i{z-index:1;top:auto;height:var(--input);background:var(--arm);box-shadow:0 0 10px #f7bd474a}
+#axCap{
+ position:absolute;left:22%;width:56%;height:var(--cap);bottom:var(--input);transform:translateY(50%);z-index:2;
+ border-radius:9px;border:1px solid #8aa2b8;
+ background:linear-gradient(#6c8399,#3a516d 12%,#20334a 44%,#0c1828 51%,#132439 72%,#435973 96%);
+ box-shadow:0 4px 0 #09101e,0 7px 10px #010713ac,inset 0 1px #def1ff3d,inset 0 -2px #071222;
+ transition:filter .14s
+}
+#axCap:before,#axCap:after{
+ content:'';position:absolute;left:4%;width:92%;top:46%;height:9%;border-radius:2px;
+ background:var(--lit);box-shadow:0 0 8px var(--highlight)
+}
+#axCap:after{top:17%;height:14%;left:25%;width:50%;background:repeating-linear-gradient(90deg,#bcd3ea61 0 1.5px,#1023399e 1.5px 4px);box-shadow:none}
+#axCap i{position:absolute;top:19%;bottom:19%;left:8%;width:84%;border-inline:2px solid #819ab859}
+#axLever.moving #axCap{filter:brightness(1.18)}
+#flightDesk #axAction{
+ display:flex;justify-content:center;gap:.48em;align-items:center;font-size:.95em;
+ color:#ffd77c;background:linear-gradient(115deg,#372c21,#242324);border:1px solid #977640;
+ flex:none;height:var(--fc-switch);box-shadow:var(--fc-rim);padding:0 .5em
+}
+#flightDesk #axAction:disabled{color:#93a9bd;background:#102139;border-color:#324b66}
+/* Speed arc, heading tape, independent reference bug. */
+#flightDesk .fcMiddle{
+ background:radial-gradient(ellipse at 50% 45%,#122e4b 0%,#0c1e35 42%,#0b192c 80%);
+ gap:clamp(3px,.8vh,12px);position:relative
+}
+.fcTape{
+ display:flex;overflow:hidden;align-items:center;justify-content:center;position:relative;
+ height:clamp(28px,4.6vh,68px);margin:-.2em .2em 0;flex:none;color:var(--fc-muted)
+}
+#fcBearing{
+ flex:1;position:relative;height:100%;overflow:hidden;
+ mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)
+}
+#fcBearing span{position:absolute;width:16%;text-align:center;transform:translateX(-50%);font:500 .8em var(--xq-digit);color:var(--fc-muted);top:0;bottom:0}
+#fcBearing span:before{
+ position:absolute;content:'';bottom:0;left:0;width:100%;height:17%;background:linear-gradient(90deg,transparent 20%,#557495 20% 22%,transparent 22% 48%,#8ba9c4 48% 51%,transparent 51% 78%,#557495 78% 80%,transparent 80%)
+}
+#fcBearing span:after{content:'';position:absolute;left:48%;width:3%;height:30%;bottom:0;background:#8ba9c4}
+#fcHead{
+ position:absolute;left:50%;top:0;transform:translateX(-50%);min-width:4.3em;padding:.18em .46em;z-index:1;
+ font:600 1.04em/1.25 var(--xq-digit);text-align:center;color:#e2f6ff;background:#173651;
+ border:1px solid #497595;border-radius:5px;box-shadow:0 0 0 4px #0e1e32
+}
+.fcMeterWrap{display:flex;align-items:center;justify-content:center;flex:1;position:relative;min-height:0}
+#fcMeter{position:relative;display:flex;max-width:100%;height:100%;aspect-ratio:420/252;cursor:crosshair}
+#fcScale{display:block;width:100%;height:100%;overflow:visible}
+#fcScale .fcLabel{font:500 16px var(--xq-digit);fill:#a9c5df}
+#fcScale .fcLabel:first-of-type{fill:#f1fbff;font-weight:700}
+#fcScale:not(.overRange) .fcOver{display:none}
+#fcScale.overRange .fcLabel:last-of-type{fill:#ffcf7c}
+#fcScale .fcRevLabel{font:500 15px var(--xq-digit);fill:#edb690}
+#fcScale .fcT.rev{stroke:#795848}
+#fcScale .fcT.rev.mid{stroke:#b9815f}
+#fcScale .fcT.rev.major{stroke:#e2ab84}
+#fcZero{stroke:#effaff;stroke-width:2.75;stroke-linecap:round}
+#fcScale .fcRevBack,#fcRevProgress{fill:none;stroke:#483329;stroke-width:10}
+#fcRevProgress{stroke:#ffa347}
+#fcScale:not(.belowRange) .fcBelow,#fcScale:not(.backing) #fcEstimate{display:none}
+#fcScale.backing #fcNeedle{stroke:#ffe0a0}
+#fcScale.backing :is(.fcRevLabel,#fcNumber,#fcEstimate){fill:#ffc27d}
+#fcEstimate{font:700 16px var(--ui);letter-spacing:.07em}
+.fcInner{fill:none;stroke:#325270;stroke-width:.8}
+.fcBack,#fcProgress{fill:none;stroke:#213952;stroke-width:10}
+#fcProgress{stroke:var(--mode-ink,#63cbff)}
+#fcScale .fcFace{fill:#0a1829;fill-opacity:.83;stroke:#21364f}
+#fcScale .fcSegments{fill:none;stroke:#0a1724;stroke-width:11;stroke-dasharray:1.2 8.8}
+#fcScale :is(.fcLens,.fcIndex){stroke:var(--mode-ink);stroke-width:1.2;fill:none;opacity:.58}
+#fcScale .fcWing{text-anchor:middle}
+#fcScale .fcWingLabel{font:500 13px var(--ui);fill:#afc8dc}
+#fcScale .fcWingValue{font:600 17px var(--xq-digit);fill:#edf7ff}
+#fcScale .fcWing .fcGuide{fill:none;stroke:#33536e}
+#fcScale :is(.fcWingBar,.fcWingTrack){fill:none;stroke-width:3;stroke:#354e69}
+#fcScale .fcWingBar{stroke:var(--mode-ink)}
+#fcScale .low .fcWingBar{stroke:#ff967c}
+#fcScale .low .fcWingValue{fill:#ffab86}
+#fcNeedle{stroke:#ecfcff;stroke-width:3.5;stroke-linecap:round}
+#fcBug{fill:var(--fc-amber)}
+#fcNumber{font:600 70px var(--xq-digit);fill:#f3faff;letter-spacing:1px;font-variant-numeric:tabular-nums}
+#fcNumber.long{font-size:50px}
+.fcMeterTitle,.fcUnit{font:500 17px var(--ui);fill:#a7d3f0}
+.fcUnit{font:500 19px var(--xq-digit)}
+#fcTarget{
+ position:absolute;bottom:1%;left:50%;transform:translateX(-50%);z-index:1;white-space:nowrap;
+ display:flex;align-items:center;justify-content:center;font-size:.82em;gap:.4em;color:#99b3ce;pointer-events:none
+}
+#fcTarget.set{color:var(--fc-amber);font-variant-numeric:tabular-nums}
+#flightDesk #fcClear{background:none;border:0;padding:0;min-width:26px;min-height:24px;color:inherit;pointer-events:auto;line-height:0}
+.fcData{
+ display:grid;grid-template-columns:repeat(3,1fr);flex:none;margin:0 0 .4em;
+ align-items:center;text-align:center;font-size:.8em;color:#9bb6d2
+}
+.fcData span+span{border-left:1px solid #2a445e}
+.fcData b{display:block;font:600 1.32em var(--xq-digit);color:#ddf3ff;white-space:nowrap;margin-top:.15em}
+#flightDesk .fcSwitch{
+ flex:none;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:.5em;
+ padding:0 clamp(10px,1.4vw,30px);height:var(--fc-switch);border:1px solid #375572;
+ background:linear-gradient(125deg,#1e3652,#14273e);color:#dcecfc;box-shadow:var(--fc-rim);
+ white-space:nowrap;font-size:1em
+}
+.fcSwLabel{display:flex;align-items:center;gap:.56em}
+.fcSwLabel .ico{color:var(--fc-light);font-size:1.14em}
+.fcSwValue{color:#a5bed7;font-size:.83em;font-weight:500}
+.fcSwitch .fcSwValue{margin-left:auto}
+.fcSwitch i{
+ display:block;width:2.65em;height:1.42em;flex:none;position:relative;border-radius:20px;background:#0a1626;
+ border:1px solid #4e6883;box-shadow:inset 0 1px 4px #040b16a6
+}
+.fcSwitch i:after{
+ content:'';display:block;position:absolute;left:.2em;top:50%;transform:translateY(-50%);
+ width:.96em;height:.96em;background:#9db3ca;border-radius:50%;transition:left .14s,background .14s
+}
+#flightDesk button[aria-pressed=true]{
+ border-color:#4089ad;background:linear-gradient(130deg,#154463,#143353);
+ box-shadow:var(--fc-rim),inset 0 0 16px #5fbef00d
+}
+#flightDesk [aria-pressed=true] .fcSwValue{color:#9ae5f9}
+#flightDesk [aria-busy=true] .fcSwValue{color:#ffcf6e}
+.fcSwitch[aria-pressed=true] i{background:#195973;border-color:#6ee2fc}
+.fcSwitch[aria-pressed=true] i:after{left:1.35em;background:#97efff;box-shadow:0 0 9px #74e7fe75}
+#flightDesk [aria-disabled=true]{opacity:.68;cursor:default}
+#flightDesk [aria-disabled=true] i{box-shadow:none}
+#flightDesk button[aria-disabled=true]{border-style:dashed}
+/* Spring-return dial, one action per gesture. */
+.fcWheel{cursor:grab;outline-offset:2px;isolation:isolate}
+.fcWheel:active{cursor:grabbing}
+.fcRing{position:relative;display:block;aspect-ratio:1;width:min(88%,25vh)}
+.fcRing svg{position:absolute;inset:0;width:100%;height:100%}
+.fcDialScale{fill:none;stroke:#3e6581;stroke-width:2}
+.fcRing .fcT.major{stroke:#9dcde6}
+.fcKnob{
+ position:absolute;inset:14%;border-radius:50%;transform:rotate(var(--turn,0deg));
+ border:1px solid #7794ae;box-shadow:0 5px 10px #010915aa,inset 0 2px #a5c1d161,inset 0 -4px #020e1ccc;
+ background:repeating-conic-gradient(#0b192b99 0 1.2deg,transparent 1.3deg 4.5deg),linear-gradient(140deg,#62809e,#213952 65%);
+ transition:transform .19s
+}
+.fcKnob:before,.fcKnob i{
+ display:block;content:'';position:absolute;inset:7.5%;border:1px solid #6b88a2;border-radius:50%;
+ background:linear-gradient(155deg,#56728d,#213953 44%,#112439 82%,#192f48);box-shadow:0 1px 5px #061320,inset 0 -3px #0a1728
+}
+.fcKnob i{
+ inset:13%;border-color:#142b44;box-shadow:inset 0 3px 9px #060e198c,0 1px #7eacc14d;
+ background:radial-gradient(ellipse at 60% 25%,#1c3652,#0d1e34 95%)
+}
+.fcKnob:after{content:'';position:absolute;left:48%;width:4%;top:1.5%;height:18%;background:#84dcff;box-shadow:0 0 6px #42bdff;border-radius:3px}
+.fcKnobText{position:absolute;inset:0;display:grid;place-items:center;font:600 1.45em var(--xq-digit);color:var(--fc-light);pointer-events:none}
+/* Compact variants placed with the layout editor. */
+#cockpit #keys .fcMini{gap:.17em;touch-action:none;cursor:default}
+#cockpit #keys .fcMini strong{font-size:clamp(11px,12cqh,21px)}
+#keys .fcMini .fcAdjust{
+ width:96%;height:54%;display:grid;align-items:center;grid-template-columns:24% minmax(0,1fr) 24%;gap:2px;
+ font-size:clamp(12px,12cqh,24px)
+}
+#keys .fcWheel{display:grid;place-items:center;height:100%;min-height:0}
+#keys .fcRing{height:min(52cqh,44cqw);width:auto;max-width:100%}
+#keys .fcAdjust .fcStep{min-height:0;min-width:0;width:100%;height:85%;font-size:1.3em;line-height:1;padding:0;background:#172e4c}
+.fcSlideBed{position:relative;display:block;background:repeating-linear-gradient(90deg,#2c4b67 0 1px,transparent 1px 10%) center/100% 90% no-repeat;width:91%;height:62%}
+.fcSlideBed:before{content:'';position:absolute;inset:40% -3px;background:#071426;box-shadow:0 1px #56718a;border-radius:12px}
+.fcSlideBed i{
+ display:block;position:absolute;left:calc(50% + var(--offset,0%));top:5%;height:90%;width:26%;
+ transform:translateX(-50%);border:1px solid #75a5d2;border-radius:4px;background:linear-gradient(90deg,#334e6a,#7592ad 40%,#b2eaff 40% 60%,#385470 60%);transition:left .19s
+}
+.fcAdjust.moving :is(.fcSlideBed i,.fcKnob){transition:none}
+#layoutEditor #slotStyle{padding:0 5px;width:auto;min-width:4.4em;color:#bfe6ff;font-size:.9em}
+#layoutEditor #slotStyle:disabled{color:#90a6bb}
+#layoutEditor #editWork .edActions{gap:5px}
+#layoutEditor #editWork .edActions button{min-width:0;white-space:nowrap}
+#cockpit #keys .pad.fcMini{display:flex;flex-direction:column;justify-content:center}
+#cockpit #keys .pad.fcMini strong,#cockpit #keys .pad.fcMini .readout{align-self:center}
+#cockpit #keys .pad.fcMini .fcAdjust .fcStep{height:100%}
+#cockpit #keys .pad.rocker{display:flex;flex-direction:column}
+#cockpit #keys .pad.rocker strong,#cockpit #keys .pad.rocker .readout{align-self:center}
+@media(max-height:460px),(max-width:470px){
+ #cockpit #keys .pad.fcMini .readout{display:none}
+ #cockpit #keys .pad.rocker{gap:2px}
+ #cockpit #keys .pad.rocker:after{height:clamp(12px,22cqh,20px)}
+ #cockpit #keys .pad.fcMini .fcAdjust{height:63%}
+ #cockpit #keys .pad.fcMini .fcStep{font-size:1.12em}
+ #layoutEditor #editWork .edActions{font-size:12px}
+ #layoutEditor #editWork .edActions button{font-size:inherit}
+}
+/* Axis dialog is local configuration only, never an action catalog. */
+#fcSetupDialog{
+ padding:0;border-radius:14px;border:1px solid #365878;background:#0c192c;
+ width:min(92vw,540px);max-height:92vh;max-height:92dvh;overflow:auto;color:#edf6ff;
+ font:15px/1.62 var(--ui);box-shadow:0 22px 90px #0009
+}
+#fcSetupDialog::backdrop{background:#02070ec4}
+.fcModalHead,.fcModalFoot{display:flex;align-items:center;gap:12px;padding:14px 20px;background:linear-gradient(115deg,#172f4c,#10233a)}
+.fcModalHead strong{font-size:1.24em;flex:1}
+.fcModalHead .ico{color:#8fd4ff}
+.fcModalHead button,.fcModalFoot button{min-height:40px;height:auto;padding:6px 12px}
+.fcModalHead button{padding:8px 10px;line-height:0}
+.fcModalBody{padding:18px 22px;color:#c4d8ec}
+.fcModalBody p{margin:0 0 14px}
+.fcSelects{display:grid;grid-template-columns:1fr .85fr 2.15fr;gap:8px;margin-bottom:10px}
+.fcSelects select{width:100%}
+#fcSetupDialog .fcModalFoot{position:sticky;bottom:0;z-index:1;border-top:1px solid #354f6f}
+#fcSetupDialog #fcSenseTip{font-size:.92em;color:#ffda8c;margin-bottom:10px}
+#fcSetupDialog .fcBindSteps{margin:0 0 12px;padding-inline-start:1.5em;font-size:.92em}
+.fcBindSteps li+li{margin-top:4px}
+.fcBindSteps li::marker,.fcBindSteps b{color:#96dafa;font-weight:600}
+.fcSelects label{display:grid;gap:5px;font-size:.9em;color:#94b3ce;min-width:0}
+.fcSelects select{color:#d5eaff;background:#0c1729;border:1px solid #3d5975;border-radius:5px;min-width:0;min-height:42px;padding:3px}
+.fcCheck{display:flex;align-items:center;gap:8px;padding-bottom:14px;color:#f3f8ff}
+.fcCheck input{width:20px;height:20px;margin:0}
+.fcNote{padding:12px 14px;border-radius:6px;background:#142942;color:#a4c0dc;font-size:.91em}
+#fcCheckResult{color:#ffba8f}
+#fcCheckResult:not(:empty){margin-top:12px}
+.fcModalFoot span{flex:1}
+#fcSetupDialog #fcDriverGuide{display:block;min-height:40px;height:auto;margin:0 0 14px;padding:8px 14px;color:#a2d8ff;background:#153353;border:1px solid #36618b;border-radius:7px;font-weight:600;white-space:normal}
+#fcSetupDialog #fcDriverGuide:is(:hover,:focus-visible){color:#e8f8ff;border-color:#83c4fa;background:#21466a}
+#fcSave{background:#ffd16f;color:#1e2531;font-weight:700}
+#fcDisable{color:#ff9d9d}
+/* Dock to the viewport even when another view leaves an empty grid track. */
+#console.inDeck{height:100vh;height:100dvh;align-self:start}
+#cockpit #bankTitle{flex:none}
+#cockpit #deckMode{min-width:0;line-height:1.24}
+#cockpit #deckHead button{flex:none}
+#cockpit #deckHead #deckCount:empty{display:none}
+#flightDesk .fcTitle,#flightDesk #axAction{white-space:nowrap}
+#flightDesk #axAction:disabled{box-shadow:none}
+/* The flight page shares the deck controller, not its navigation rail. */
+#cockpit.fly,#cockpit.fly #deckBody{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0;overflow:hidden}
+#cockpit.fly #deckBody{border:0;background:none;box-shadow:none;backdrop-filter:none}
+#flightDesk{
+ display:grid;grid-template-columns:15fr 14fr 11fr 39fr 21fr;
+ grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"power head head head master" "power bus pins gauge quick" "power bar bar bar bar";
+ min-width:0;min-height:0;gap:var(--fc-gap);overflow:hidden;
+ font-size:clamp(14px,min(1.22vw,2.16vh),30px);line-height:1.28;
+ --inset:clamp(8px,.88vw,22px);--gutterY:clamp(6px,1.12vh,20px);
+ --fc-switch:clamp(44px,6.8vh,96px);--fc-top:clamp(43px,6.1vh,80px);
+ --mode-ink:#aac2d6;--mode-shade:#18283a;--mode-line:#516579;
+ --fc-armed:#6df2cd;--fc-radius:clamp(5px,.47vw,11px);
+ --fc-trim:linear-gradient(130deg,#15293d,#101f32);--fc-rim:inset 0 1px #e2f5ff0d,0 2px 3px #0002
+}
+#flightDesk[data-master=nav]{--mode-ink:#6bdcff;--mode-shade:#0b374f;--mode-line:#329ac9}
+#flightDesk[data-master=scm]{--mode-ink:#ffcf70;--mode-shade:#3c3020;--mode-line:#b78b42}
+#flightDesk #deckHead,#flightDesk #deckBar{
+ min-width:0;gap:.7em;padding:0 .85em;background:#0f2036;border:1px solid #2c435f;
+ border-radius:var(--fc-radius);box-shadow:var(--xq-glint)
+}
+#flightDesk #deckHead{grid-area:head;height:var(--fc-top)}
+#flightDesk #deckBar{grid-area:bar;min-height:clamp(32px,4.75vh,65px);color:#b2cce4}
+#flightDesk #deckHead button{min-height:0;height:84%;padding:.16em .78em;white-space:nowrap;font-size:.9em}
+#flightDesk #bankTitle{display:none}
+#flightDesk #deckHead #fcModeBadge{
+ gap:.62em;padding-inline:.78em;color:var(--mode-ink);border-color:transparent;
+ font-size:1.05em;font-weight:700;background:transparent;border-left:.25em solid var(--mode-ink);
+ border-radius:0;box-shadow:none
+}
+#flightDesk #deckHead #fcModeBadge i{
+ width:.48em;height:.48em;transform:rotate(45deg);border:solid currentColor;border-width:0 .13em .13em 0;margin-bottom:.23em
+}
+#flightDesk #deckHead #fcModeBadge[aria-expanded=true] i{transform:rotate(225deg);margin:.23em 0 0}
+#flightDesk #deckHead #fcModeBadge:is(.changing,[aria-expanded=true]){background:var(--mode-shade)}
+#fcPhase{font-size:.78em;font-weight:500;color:#ffe6ac}
+#flightDesk #deckMode{font-size:.88em}
+#flightDesk #deckInfo{font-size:.95em}
+#flightDesk #receipt{min-width:0;line-height:1.3}
+#flightDesk #fcSetup{color:#bce4ff;border-color:#42749d;background:#143350}
+#flightDesk #deckHead #axAction.fcArmed{margin-right:.65em;border-color:#966c42;color:#ffce94}
+#flightDesk .fcPower{
+ position:relative;padding:0 var(--inset) var(--gutterY);
+ gap:0;overflow:hidden;background:linear-gradient(160deg,#172e47,#0e1c30 50%,#0e2036)
+}
+#flightDesk .fcPower .fcTitle{height:var(--fc-top);gap:.4em;font-size:1em}
+#flightDesk .fcPower .fcBadge{margin-left:0;font-size:.77em}
+#flightDesk #axRead{
+ position:absolute;top:0;right:var(--inset);height:var(--fc-top);display:flex;
+ align-items:center;justify-content:flex-end;gap:.1em;font-size:1.5em;white-space:nowrap
+}
+#flightDesk #axRead small{font-size:.56em;line-height:1.4;padding-top:.35em}
+#flightDesk #axBox{padding:0 0 var(--gutterY)}
+#flightDesk #axLever{
+ --cap:clamp(34px,min(4.1vw,6vh),88px);--end:calc(var(--cap)*.55 + 1px);max-width:21em
+}
+#flightDesk #axDock button{font-size:1em}
+#flightDesk #axDock .ico{font-size:1.08em}
+#flightDesk .fcPower .fcTitle .ico{display:none}
+#flightDesk .fcPower .fcBadge:before{width:.38em;height:.38em}
+#flightDesk .fcPower .fcBadge{gap:.28em}
+#flightDesk .fcElectric{background:linear-gradient(160deg,#11243b,#0c1b2e);gap:var(--fc-gap);padding:var(--fc-gap)}
+#flightDesk .fcElectric .fcTitle{height:calc(var(--fc-top) - var(--fc-gap));padding:0 .38em;font-weight:600}
+#flightDesk .fcSwitches{display:grid;flex:1;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:var(--fc-gap)}
+#flightDesk .fcElectric .fcSwitch{
+ height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr 1fr;
+ column-gap:.4em;row-gap:.3em;text-align:left;padding:0 1em;align-items:end
+}
+#flightDesk .fcElectric .fcSwLabel{font-size:1.1em}
+#flightDesk .fcElectric .fcSwValue{grid-row:2;margin:0;align-self:start;font-size:.94em}
+#flightDesk .fcElectric i{grid-column:2;grid-row:1/3;align-self:center}
+#flightDesk .fcElectric .fcSwitch{position:relative;background:#101f31;border-color:#35495e}
+#flightDesk .fcElectric .fcSwitch[aria-pressed=true]{
+ color:#f2fffc;border-color:#3b887e;background:linear-gradient(104deg,#113b3d,#102738);
+ box-shadow:inset 4px 0 var(--fc-armed),var(--fc-rim)
+}
+#flightDesk .fcElectric .fcSwitch[aria-pressed=true] :is(.ico,.fcSwValue){color:var(--fc-armed)}
+#flightDesk .fcElectric .fcSwitch[aria-pressed=true] i{border-color:var(--fc-armed);background:var(--fc-armed)}
+#flightDesk .fcElectric .fcSwitch[aria-pressed=true] i:after{background:#0c2831;box-shadow:none}
+#flightDesk .fcElectric .fcSwitch[aria-pressed=false] .fcSwValue{color:#b0c1d2}
+#flightDesk .fcElectric .fcSwitch[data-flight-key=pwr_all]{border-bottom-width:3px}
+#flightDesk .fcElectric .fcSwitch[aria-disabled=true]:not([aria-pressed]) .fcSwValue{color:var(--fc-muted)}
+#flightDesk .fcSwitch{padding-inline:.7em;gap:.45em;font-size:.97em}
+#flightDesk .fcSwLabel{gap:.37em}
+#flightDesk .fcSwValue{min-width:0;white-space:nowrap}
+#flightDesk .fcSwitch[aria-disabled=true]:not([aria-pressed]) i{display:none}
+#flightDesk .fcSwitch[aria-disabled=true]:not([aria-pressed]) .fcSwValue{color:#ffc88b}
+#flightDesk .fcSwitch[aria-disabled=true]{opacity:.85}
+#flightDesk .fcSwitch:not([aria-pressed]) i:after{left:50%;transform:translate(-50%,-50%);background:transparent;border:1px solid #517793}
+#flightDesk #fcScale .fcMeterTitle{letter-spacing:.08em}
+#fcScale:not(.reversing) #fcReverse,#fcScale.reversing :is(.fcMeterTitle,.fcIndex){display:none}
+#fcReverse{fill:#ffb348;pointer-events:none}
+#fcReverse .fcRevArrows{stroke:#391b04;stroke-width:2.6;fill:none}
+#fcRevCommand{font:700 17px var(--ui);font-variant-numeric:tabular-nums;fill:#281602}
+#flightDesk #axBadge.reverse{color:#ffb348}
+@media(max-width:550px),(max-height:485px){
+ #fcReverse{transform-origin:210px 75px;transform:scale(1.1)}
+}
+#flightDesk .fcMiddle{padding-top:var(--gutterY);gap:clamp(4px,.9vh,16px)}
+#flightDesk .fcMeterWrap{padding:.42em 0 1.23em}
+#flightDesk #fcTarget{bottom:0;max-width:100%;font-size:clamp(11px,.84em,24px)}
+#flightDesk #fcGap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#flightDesk #fcMeter{flex:none}
+#flightDesk #fcMeter:focus-visible{outline:none}
+#flightDesk #fcMeter:focus-visible .fcInner{stroke:var(--fc-amber);stroke-width:2.8}
+#flightDesk #fcClear{min-width:30px;min-height:28px;flex:none}
+#flightDesk .fcData{gap:0;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;line-height:1.24;font-size:.85em}
+#flightDesk .fcData span{padding:.45em .1em;border-left:0}
+#flightDesk .fcData span:not(:nth-child(3n+1)){border-inline-start:1px solid #28425e}
+#flightDesk .fcData span:nth-child(n+4){border-top:1px solid #28425e}
+#flightDesk .fcData b{font-size:1.26em;line-height:1.2}
+#flightDesk .fcHistory{height:19%;display:flex;flex-direction:column;gap:.35em;font-size:.79em;color:#a5bfd9}
+#flightDesk .fcHistory div{display:flex;align-items:baseline;gap:.6em;line-height:1.32;white-space:nowrap}
+#flightDesk .fcHistory span:last-child{margin-left:auto}
+#flightDesk .fcHistory b{font-size:1.06em;color:#dcefff}
+#flightDesk #fcRange{font-family:var(--num);color:#8eb6d6}
+#flightDesk .fcHistory svg{width:100%;flex:1;min-height:0;display:block}
+
+/* Keep frequent actions at a stable position. Only the right bank changes. */
+.fcQuick{grid-area:quick;display:grid;grid-template-rows:var(--fc-top) minmax(0,1fr);gap:var(--fc-gap)}
+#flightDesk .fcGroup{
+ display:flex;gap:.25em;padding:3px;border:1px solid #294865;
+ background:#0a182a;border-radius:var(--fc-radius)
+}
+#flightDesk .fcGroup button{
+ flex:1;min-height:0;font-size:.95em;padding:0;border:1px solid transparent;
+ background:transparent;color:#afc6df;box-shadow:none
+}
+#flightDesk .fcGroup button[aria-pressed=true]{color:#eff8ff;background:#263e55;box-shadow:inset 0 -3px var(--mode-ink)}
+.fcSet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:var(--fc-gap)}
+#flightDesk .fcSet button{
+ display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.35em;
+ position:relative;text-align:center;min-height:0;font-size:1em;line-height:1.16;
+ padding:.2em;background:var(--fc-trim);border:1px solid #344d68;border-radius:var(--fc-radius);box-shadow:var(--fc-rim)
+}
+#flightDesk .fcSet .ico{width:1.76em;height:1.76em;color:#a6c6e6}
+#flightDesk .fcSet strong{white-space:nowrap;font-weight:600}
+#flightDesk .fcSet .fcSwValue{line-height:1.15;font-size:.85em}
+#flightDesk .fcSet button[aria-disabled=true]{border-style:dashed;opacity:.69}
+#flightDesk .fcSet button[aria-pressed=true]{
+ color:#f2fffc;border-color:#439b90;background:linear-gradient(150deg,#15444a,#0f2e3b);
+ box-shadow:inset 0 3px var(--fc-armed),var(--fc-rim)
+}
+#flightDesk .fcSet button[aria-pressed=true] :is(.ico,.fcSwValue){color:var(--fc-armed)}
+#flightDesk .fcSet:not(#fcModes) button[aria-pressed=true] .fcSwValue:before{
+ content:"";display:inline-block;width:.51em;height:.51em;border-radius:100%;
+ margin-right:.38em;vertical-align:.12em;background:currentColor;box-shadow:0 0 6px #6df2cd64
+}
+#flightDesk .fcSet:not(#fcModes) button[aria-disabled=true]:not([aria-pressed]){
+ background:repeating-linear-gradient(125deg,transparent 0 7px,#69809411 7px 8px),#0e1929
+}
+#flightDesk :is(.fcSet,.fcElectric) button[aria-busy=true]{
+ box-shadow:inset 0 0 0 1px #ffcc67;border-color:#ffcc67;background:#342c23
+}
+#flightDesk :is(.fcSet,.fcElectric) button[aria-busy=true] .fcSwValue{color:#ffe1a5}
+/* A fixed pair of master selectors, separate from the mode-dependent bank. */
+#fcMasters{
+ grid-area:master;display:grid;grid-template-columns:1fr 1fr;gap:var(--fc-gap);
+ min-height:0;min-width:0;height:100%
+}
+#flightDesk #fcMasters button{
+ position:relative;display:flex;gap:.47em;align-items:center;justify-content:center;min-width:0;
+ min-height:0;padding:0 .25em;line-height:1.32;font-size:1em;color:#b1c9e0;
+ background:#112136;border:1px solid #41586f;border-radius:var(--fc-radius);box-shadow:var(--fc-rim)
+}
+#fcMasters [data-flight-key=mode_nav]{--key:#6bdcff}
+#fcMasters [data-flight-key=mode_scm]{--key:#ffca60}
+#fcMasters strong{font:700 1.27em/1.28 var(--ui);letter-spacing:.02em}
+#fcMasters .ico{width:1.32em;height:1.32em;stroke-width:1.9}
+#flightDesk #fcMasters .fcSwValue{font-size:.87em;font-weight:600;color:inherit}
+#flightDesk #fcMasters button[aria-pressed=true]{
+ background:var(--key);color:#071626;border-color:var(--key);box-shadow:inset 0 1px #ffffffa6,inset 0 -3px #14223235;opacity:1
+}
+#flightDesk #fcMasters button[aria-pressed=true]:after{
+ content:"";position:absolute;bottom:1px;left:50%;transform:translateX(-50%);
+ border:solid transparent;border-width:0 .34em .31em;border-bottom-color:#172639
+}
+#flightDesk #fcMasters button[aria-disabled=true]:not([aria-pressed=true]){color:#91a7bb;border-style:dashed}
+#flightDesk #fcMasters button[aria-busy=true]{
+ border:1px solid var(--key);color:var(--key);opacity:1;
+ background:repeating-linear-gradient(130deg,transparent 0 7px,#c0dbff0e 7px 10px),#0f2539
+}
+#flightDesk #fcModes{
+ min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr))
+}
+#flightDesk #fcModes>button{
+ display:grid;grid-template-columns:1.9em minmax(0,1fr) auto;align-items:center;justify-items:start;
+ text-align:left;min-width:0;gap:.68em;padding-inline:1em;isolation:isolate
+}
+#flightDesk #fcModes>button .ico{display:block;width:1.83em;height:1.83em;stroke-width:1.65}
+#fcModes .fcOpGlyph{display:block;width:1.9em;height:1.9em;stroke:currentColor;color:#a4bed2;fill:none;stroke-width:2.35;stroke-linejoin:round;stroke-linecap:round}
+#fcModes .fcOpGlyph .fcGuide{opacity:.38;stroke-width:1.6}
+#fcModes [aria-pressed=true] .fcOpGlyph{color:var(--mode-ink)}
+#flightDesk #fcModes>button strong{font-size:1.13em;letter-spacing:.04em}
+#flightDesk #fcModes>button .fcSwValue{font-size:.9em;letter-spacing:.035em;font-weight:600}
+#flightDesk #fcModes>button[aria-pressed=true]{
+ opacity:1;border:1px solid var(--mode-line);background:linear-gradient(105deg,var(--mode-shade) 50%,#0d1b2d);
+ box-shadow:inset .32em 0 var(--mode-ink),var(--fc-rim);color:#f4f8ff
+}
+#flightDesk #fcModes>button[aria-pressed=true] :is(.ico,.fcSwValue){color:var(--mode-ink)}
+#flightDesk #fcModes>button[aria-pressed=true] .fcSwValue:before{
+ content:"";display:inline-block;width:.68em;height:.33em;border:solid currentColor;
+ border-width:0 0 .15em .15em;transform:translateY(-.24em) rotate(-45deg);margin-right:.55em
+}
+#flightDesk #fcModes.withSalvo{grid-template-rows:repeat(3,minmax(0,1fr)) auto}
+#fcSalvo{
+ grid-column:1/-1;min-width:0;display:grid;gap:.46em;line-height:1.22;
+ padding:.55em 0 0;border-top:1px solid #39515d;color:#ddebfa
+}
+.fcSalvoTitle{display:flex;align-items:center;justify-content:space-between;gap:.4em;white-space:nowrap}
+.fcSalvoTitle strong{font-size:.97em;letter-spacing:.05em}
+#fcSalvoStatus{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#abccdc;font-size:max(.83em,11px)}
+#fcSalvoDefault{display:flex;gap:.85em;align-items:center;justify-content:center;font-size:max(.9em,11px);white-space:nowrap}
+#fcSalvo kbd{font:inherit;color:var(--mode-ink);font-weight:700}
+#fcSalvoKeys{display:grid;grid-template-columns:1fr 1fr 1.18fr;gap:clamp(4px,.36em,16px)}
+#flightDesk #fcSalvoKeys button{
+ min-width:0;display:flex;align-items:center;justify-content:center;padding:0;
+ height:clamp(42px,7vh,155px);font:700 1.42em/1 var(--num);letter-spacing:.02em;
+ color:#b0e2fa;background:linear-gradient(115deg,#163544,#102938);border:1px solid #416880;
+ touch-action:manipulation
+}
+#flightDesk #fcSalvoKeys [data-flight-key=salvo_more]{background:linear-gradient(115deg,#49351c,#312719);color:var(--mode-ink);border-color:#bd9044}
+#flightDesk #fcSalvoKeys [data-flight-key=salvo_reset]{font:600 1.04em/1 var(--ui);color:#c5d9e3;background:#11232e;border-color:#365160}
+#flightDesk #fcSalvoKeys button[aria-disabled=true]{opacity:.54;color:#9bb0bc;border:1px dashed #3f5965;background:#10212c}
+#flightDesk #fcSalvoKeys button.pressing[aria-disabled=false]{color:#0b1923;background:#ffd080;border-color:#fdf0be;box-shadow:0 0 .55em #ffc26747}
+#fcStandby{
+ grid-area:1/1/-1/-1;display:flex;align-items:center;justify-content:center;gap:.75em;color:#bed7ee;
+ border:1px dashed #3b5770;border-radius:var(--fc-radius);font-size:.94em;
+ background:repeating-linear-gradient(130deg,transparent 0 9px,#7893a611 9px 10px),#0c1c2d
+}
+#fcStandby i{width:.66em;height:.66em;border:2px solid var(--mode-ink);transform:rotate(45deg)}
+@media(min-width:920px){
+ #flightDesk .fcSwitches{position:relative}
+}
+@media(orientation:landscape) and (max-width:1150px){
+ #flightDesk #fcMasters button{gap:.36em}
+ #flightDesk #fcMasters strong{font-size:1.15em}
+ #flightDesk #fcModes>button{padding-inline:.76em;gap:.52em}
+ #flightDesk #fcModes>button strong{font-size:1.04em}
+}
+@media(orientation:landscape) and (max-width:970px){
+ #flightDesk #fcMasters .ico,#fcPhase{display:none}
+ #flightDesk #fcModes>button{font-size:12px;gap:.4em;padding-inline:.62em}
+ #flightDesk #fcModes>button .ico{width:1.5em;height:1.5em}
+}
+@media(max-aspect-ratio:11/10) and (max-width:700px){
+ #fcPhase{display:none}
+ #flightDesk #fcModes{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:4px}
+ #flightDesk #fcModes.withSalvo{grid-template-rows:minmax(0,1fr) auto}
+ #flightDesk #fcModes>button{display:flex;flex-direction:column;text-align:center;justify-content:center;gap:.34em;padding:.2em 0;font-size:12px}
+ #flightDesk #fcModes>button .ico{width:1.56em;height:1.56em}
+ #flightDesk #fcModes>button .fcSwValue{font-size:11px}
+ #flightDesk #fcModes>button[aria-pressed=true]{box-shadow:inset 0 .28em var(--mode-ink),var(--fc-rim)}
+ #flightDesk #fcModes>button[aria-pressed=true] .fcSwValue:before{margin-right:.26em}
+ #fcSalvo{font-size:12px;gap:3px;padding-top:3px}
+ #flightDesk #fcModes.withSalvo>button{display:flex;flex-direction:row;gap:.32em}
+ #flightDesk #fcModes.withSalvo>button .fcSwValue{display:none}
+ #flightDesk #fcModes.withSalvo>button .fcOpGlyph{width:1.45em;height:1.45em}
+ #flightDesk #fcSalvoKeys button{height:clamp(38px,4.9vh,58px)}
+}
+@media(orientation:landscape) and (max-height:485px){
+ #fcSalvo{font-size:12px;gap:3px;padding-top:2px}
+ #flightDesk #fcSalvoKeys button{height:clamp(34px,9vh,43px)}
+ #flightDesk #fcModes.withSalvo>button .fcOpGlyph{height:1.4em;width:1.4em}
+ #flightDesk #fcMasters button{font-size:12px}
+ #flightDesk #fcModes>button{gap:.35em}
+ #flightDesk #fcModes .fcSwValue{font-size:11px}
+}
+@media(orientation:landscape) and (max-width:760px){
+ #flightDesk #fcMasters .fcSwValue,#flightDesk #fcModes>button :is(.ico,.fcOpGlyph){display:none}
+ #flightDesk #fcModes>button{grid-template-columns:1fr auto}
+ #flightDesk #fcModes>button[aria-pressed=true] .fcSwValue:before{display:none}
+}
+#flightDesk button,#fcSetupDialog button{user-select:none}
+#flightDesk button.pressing,#flightDesk button:active:not(:disabled){box-shadow:inset 0 0 0 2px #9bd5fd99;filter:brightness(1.18)}
+@media(hover:hover){#flightDesk button:hover:not(:disabled):not([aria-disabled=true]){border-color:var(--fc-light)}}
+
+@media(max-width:1200px),(max-height:640px){
+ #flightDesk{--fc-gap:6px;--inset:8px;--gutterY:6px}
+ #flightDesk .fcSwitch{font-size:.96em;gap:.3em;padding-inline:.6em}
+ #flightDesk .fcElectric .fcSwitch{padding-inline:.74em}
+ #flightDesk .fcElectric .fcSwLabel{font-size:1.04em}
+ #flightDesk .fcPower .fcTitle{gap:.35em}
+ #flightDesk .fcTitle{font-size:1em}
+ #flightDesk .fcElectric .fcTitle .ico{display:none}
+ #flightDesk .fcMiddle .fcData{font-size:.83em}
+}
+@media(max-width:1000px),(max-height:585px){
+ #flightDesk{font-size:13px;--fc-gap:5px;--inset:6px;--gutterY:5px;--fc-top:36px;--fc-switch:39px}
+ #flightDesk #deckHead,#flightDesk #deckBar{gap:.48em;padding-inline:.55em}
+ #flightDesk #deckBar{min-height:27px;font-size:12px}
+ #flightDesk .fcSwitch i{font-size:.85em}
+ #flightDesk .fcSwitch .fcSwValue{font-size:.88em}
+ #flightDesk .fcMiddle .fcData{font-size:11px}
+ #flightDesk .fcMiddle .fcData b{font-size:13px}
+ #flightDesk #axRead{font-size:1.38em}
+ #flightDesk .fcPower .fcBadge{font-size:.85em}
+ #flightDesk .fcPower .fcTitle .fcBadge:before{display:none}
+ #flightDesk #fcRange{display:none}
+ #flightDesk .fcMiddle .fcTape{height:24px}
+ #flightDesk #axBox #axTravel .axMark{font-size:11px;padding-right:78%}
+ #flightDesk #axBox #axTravel #axCap{left:25%;width:50%}
+ #flightDesk #axBox #axTravel .axMark:before{right:19%;width:4%}
+ #flightDesk #axBox #axTravel .axMark:after{font-size:10px;letter-spacing:0}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #flightDesk{grid-template-columns:17fr 15fr 11fr 36fr 21fr;--fc-gap:4px;--fc-top:33px;--fc-switch:34px;--gutterY:4px}
+ #flightDesk .fcMiddle{gap:2px}
+ #flightDesk .fcMeterWrap{padding:.2em 0 1.12em}
+ #flightDesk .fcData span{padding-block:.24em}
+ #flightDesk .fcMiddle .fcData b{margin-top:.06em}
+ #flightDesk .fcSet button{gap:.16em}
+ #flightDesk .fcSet .ico{width:1.42em;height:1.42em}
+ #flightDesk .fcSet .fcSwValue{font-size:11px}
+ #flightDesk .fcTitle{font-size:13px}
+ #flightDesk .fcHistory{height:15%;gap:1px}
+}
+@media(orientation:landscape) and (max-height:485px){
+ #flightDesk{--fc-top:31px;--fc-switch:32px;--fc-gap:4px;--inset:5px;--gutterY:3px}
+ #flightDesk #deckBar{min-height:23px;font-size:11px}
+ #flightDesk .fcHistory{height:17%}
+ #flightDesk .fcSet .ico,#flightDesk .fcElectric .fcTitle .ico{display:none}
+ #flightDesk .fcElectric .fcSwitch{padding-inline:.6em;row-gap:1px}
+ #flightDesk .fcElectric .fcSwLabel{font-size:12px}
+ #flightDesk .fcElectric .fcSwValue{font-size:11px}
+ #flightDesk .fcElectric .fcTitle{height:19px;font-size:12px}
+ #flightDesk .fcSet button{font-size:12px}
+ #flightDesk .fcMiddle .fcTape{height:22px}
+ #flightDesk .fcMiddle .fcData{font-size:10px}
+ #flightDesk .fcMiddle .fcData b{font-size:12px}
+ #flightDesk .fcData span{padding-block:.15em}
+ #flightDesk .fcMeterWrap{padding:.12em 0 1.1em}
+ #flightDesk #axLever{--cap:28px}
+ #flightDesk .fcTitle{height:18px}
+ #flightDesk #deckHead button{padding:.15em .62em}
+}
+@media(max-width:860px) and (orientation:landscape){
+ #flightDesk .fcPower .fcTitle .fcBadge,#flightDesk .fcSwLabel .ico{display:none}
+ #flightDesk .fcSwitch{padding-inline:.45em;gap:.26em}
+ #flightDesk .fcSwitch i{font-size:.77em}
+ #flightDesk .fcElectric .fcTitle{justify-content:center}
+ #flightDesk .fcElectric .fcSwitch{padding-inline:.5em}
+ #flightDesk .fcElectric .fcSwLabel{font-size:1em}
+ #flightDesk .fcPower .fcTitle{font-size:12px}
+ #flightDesk .fcPower #axAction{font-size:12px}
+}
+
+@media(orientation:landscape) and (max-height:485px) and (min-aspect-ratio:3/2){
+ #flightDesk .fcMiddle{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,25%);
+  grid-template-rows:22px minmax(0,1fr) minmax(30px,16%);column-gap:6px
+ }
+ #flightDesk .fcMiddle .fcTape{grid-column:1/-1;grid-row:1}
+ #flightDesk .fcMeterWrap{grid-column:1;grid-row:2;min-width:0;padding-top:0}
+ #flightDesk .fcMiddle .fcData{
+  grid-column:2;grid-row:2/4;grid-template-columns:1fr;grid-template-rows:repeat(6,minmax(0,1fr));
+  border-left:1px solid #28425e;align-items:stretch
+ }
+ #flightDesk .fcMiddle .fcData span{
+  border:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.06
+ }
+ #flightDesk .fcMiddle .fcData span+span{border-top:1px solid #28425e}
+ #flightDesk .fcMiddle .fcHistory{grid-column:1;grid-row:3;height:auto;min-width:0}
+ #flightDesk .fcMiddle .fcHistory div{font-size:10px;gap:.25em}
+}
+@media(min-aspect-ratio:11/10){
+ #flightDesk .fcElectric .fcTitle{padding-inline:.39em}
+ #flightDesk .fcElectric .fcSwitch{padding:0 .72em;column-gap:.2em;row-gap:.48em}
+ #flightDesk .fcElectric .fcSwLabel{grid-column:1/-1;grid-row:1;align-self:end}
+ #flightDesk .fcElectric i{grid-row:2;align-self:start;margin-top:.02em}
+ #flightDesk .fcElectric .fcSwValue{grid-column:1;grid-row:2;align-self:start}
+}
+/* Tablets keep a full-height throttle, with switches below the instrument. */
+@media(max-aspect-ratio:11/10){
+ #flightDesk{
+  grid-template-columns:24fr 26fr 50fr;grid-template-rows:auto minmax(0,53fr) clamp(53px,6.25vh,99px) var(--fc-top) minmax(0,41fr) auto;
+  grid-template-areas:"power head head" "power gauge gauge" "power pins pins" "power bus master" "power bus quick" "power bar bar";
+  --fc-top:clamp(38px,4.1vh,60px);--fc-switch:clamp(42px,5vh,72px);
+  font-size:clamp(14px,1.94vw,23px)
+ }
+ #flightDesk #deckBar{min-height:clamp(32px,3.8vh,48px);font-size:.9em}
+ #flightDesk .fcPower .fcBadge{font-size:.76em}
+ #flightDesk .fcMiddle{gap:.28em}
+ #flightDesk .fcMiddle .fcData{font-size:.84em}
+ #flightDesk .fcMiddle .fcData b{font-size:1.25em}
+ #flightDesk .fcMiddle .fcTape{height:2em}
+ #flightDesk .fcData span{padding-block:.3em}
+ #flightDesk .fcHistory{height:17%}
+ #flightDesk .fcSet .ico{height:1.45em;width:1.45em}
+ #flightDesk .fcSet button{gap:.14em}
+ #flightDesk .fcSwitch .ico{display:none}
+ #flightDesk #axLever{--cap:clamp(44px,6vw,76px)}
+}
+@media(max-aspect-ratio:11/10) and (max-width:700px){
+ #flightDesk{
+  grid-template-columns:minmax(0,29fr) repeat(2,minmax(0,35.5fr));
+  grid-template-rows:auto minmax(0,1fr) clamp(44px,5.55vh,72px) 42px clamp(138px,20vh,245px) clamp(81px,11.9vh,154px) auto;
+  grid-template-areas:"power head head" "power gauge gauge" "power pins pins" "power master master" "power quick quick" "power bus bus" "power bar bar";
+  --fc-gap:5px;--inset:5px;--gutterY:4px;--fc-top:36px;--fc-switch:40px;font-size:13px
+ }
+ #flightDesk #deckHead{gap:4px;padding-inline:5px}
+ #flightDesk #deckHead #bankTitle,#flightDesk #deckHead button .ico,#flightDesk .fcPower .fcBadge,
+ #flightDesk .fcElectric .fcTitle,#flightDesk .fcSet .ico,#flightDesk #deckInfo,
+ #flightDesk #axDock button .ico{display:none}
+ #flightDesk #deckHead #deckMode{padding-left:0;gap:4px;border:0;white-space:nowrap;font-size:11px}
+ #flightDesk #deckHead button{padding-inline:.52em;font-size:12px}
+ #flightDesk #deckHead #fcModeBadge{font-size:11px;gap:.32em;padding-inline:.32em}
+ #flightDesk #deckHead #deckMode:before{display:none}
+ #flightDesk #deckHead #fcModeBadge i{display:none}
+ #flightDesk #deckHead #deckMode{font-size:10px;overflow:hidden;white-space:nowrap}
+ #flightDesk #deckHead #axAction.fcArmed{margin-right:1px}
+ #flightDesk #fcStop:not([hidden]){grid-column:2}
+ #flightDesk.fcOwn #deckBar{grid-column:3}
+ #flightDesk #deckBar{min-height:34px;padding:3px 6px;font-size:11px}
+ #flightDesk #deckHead.fcHolding #axAction.fcArmed{margin-right:3px}
+ #flightDesk .fcPower .fcTitle{font-size:12px}
+ #flightDesk .fcPower #axRead{font-size:17px}
+ #flightDesk .fcPower #axAction{font-size:12px}
+ #flightDesk #axLever{--cap:39px}
+ #flightDesk .fcElectric{padding:0;border:0;background:none;box-shadow:none}
+ #flightDesk .fcElectric .fcSwitches{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:var(--fc-gap)}
+ #flightDesk .fcElectric [data-flight-key=pwr_weapons]{grid-area:2/1}
+ #flightDesk .fcElectric .fcSwitch{display:flex;align-items:center;padding:0 .48em;font-size:12px;gap:3px}
+ #flightDesk .fcElectric .fcSwLabel{font-size:1em}
+ #flightDesk .fcElectric .fcSwValue{font-size:11px;align-self:center}
+ #flightDesk .fcSwitch i{display:none}
+ #flightDesk .fcSwitch .fcSwValue{font-size:11px}
+ #flightDesk .fcSet{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ #flightDesk .fcSet button{font-size:clamp(11px,2.8vw,14px);gap:.4em;padding:.2em 0}
+ #flightDesk .fcSet button .fcSwValue{font-size:11px}
+ #flightDesk .fcGroup button{font-size:12px}
+ #flightDesk .fcMiddle{gap:3px}
+ #flightDesk .fcMiddle .fcTape{height:22px;font-size:12px}
+ #flightDesk .fcMeterWrap{padding:.2em 0 1.13em}
+ #flightDesk .fcMiddle .fcData{font-size:11px}
+ #flightDesk .fcMiddle .fcData b{font-size:12px;letter-spacing:-.02em}
+ #flightDesk .fcData span{padding-block:.24em}
+ #flightDesk .fcHistory{height:19%;font-size:11px;gap:2px}
+ #flightDesk #axBox #axTravel .axMark{padding-right:76%;font-size:11px}
+ #flightDesk #axBox #axTravel #axCap{left:27%;width:46%}
+}
+@media(max-width:700px) and (max-height:775px) and (orientation:portrait){
+ #flightDesk{--fc-top:33px;--fc-gap:4px;grid-template-rows:auto minmax(0,1fr) 41px 39px 134px 87px auto}
+ #flightDesk .fcMiddle{gap:1px}
+ #flightDesk .fcData span{padding-block:1px}
+ #flightDesk .fcHistory{height:15%}
+}
+@media(max-height:380px) and (orientation:landscape){
+ #flightDesk{--fc-top:29px;--fc-gap:3px;--fc-switch:29px}
+ #flightDesk .fcData b{font-size:11px}
+}
+
+@media(max-width:560px),(max-height:400px) and (max-width:740px){
+ #cockpit #deckHead{padding-inline:6px;gap:4px}
+ #cockpit #deckHead #fcSetup .ico{display:none}
+ #cockpit #deckHead button{font-size:12px;min-width:0;padding-inline:.51em}
+ #cockpit #deckMode{padding-left:5px;font-size:11px}
+ #cockpit #deckHead #deckPage{font-size:12px}
+ #cockpit #deckBar{padding-inline:7px;font-size:11px}
+ #cockpit #deckHead .spacer{flex:1 1 0}
+ #fcSetupDialog .fcSelects{grid-template-columns:1fr 1fr}
+ #fcSetupDialog .fcSelects label:last-child{grid-column:span 2}
+}
+@media(max-width:415px){
+ #cockpit #bankTitle{font-size:13px;letter-spacing:0}
+ #cockpit #deckMode{gap:4px}
+ #cockpit #deckHead{gap:4px}
+ #cockpit #deckEdit .ico{display:none}
+ #cockpit #deckHead :is(#bankPrev,#bankNext){min-width:25px}
+}
+@media(max-width:371px){
+ #cockpit #deckHead{gap:3px}
+ #cockpit #deckHead button{padding-inline:4px}
+ #cockpit #deckMode:before{display:none}
+ #cockpit #deckMode{font-size:10px}
+ #fcSetupDialog{font-size:14px}
+ .fcModalFoot{padding:10px;gap:6px}
+}
+@media(max-height:500px),(max-width:460px){
+ #fcSetupDialog :is(.fcModalHead,.fcModalFoot){padding:9px 13px;gap:8px}
+ #fcSetupDialog :is(.fcModalBody){padding:11px 14px;font-size:14px}
+ #fcSetupDialog .fcModalFoot{position:sticky;bottom:0;background:#11223a}
+}
+@media(max-height:645px) and (max-aspect-ratio:11/10){
+ #cockpit{--pad-gap:3px}
+ #cockpit #keys:not(.critical){grid-template-rows:repeat(5,minmax(42px,1fr))}
+ #cockpit #keys .pad{gap:1px;padding-block:0}
+ #cockpit #keys .pad .ico{font-size:15px}
+ #cockpit #keys .pad .readout{font-size:10px}
+ #cockpit #keys .pad strong{font-size:11px}
+ #cockpit #keys .pad.rocker:after{height:12px}
+ #cockpit #keys.critical .pad .ico{font-size:24px}
+}
+@media(max-width:550px){
+ #fcSetupDialog .fcSelects{grid-template-columns:1fr 1fr}
+ #fcSetupDialog .fcSelects label:last-child{grid-column:1/-1}
+ #fcSetupDialog .fcModalBody{padding:12px 14px}
+ #fcSetupDialog .fcModalHead,#fcSetupDialog .fcModalFoot{padding:9px 13px}
+}
+
+/* Pinned flight controls. Editing is local and never replaces the throttle. */
+#flightDesk #fcPins{
+ grid-area:pins;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:calc(var(--fc-top) - var(--fc-gap)) repeat(4,minmax(0,1fr));
+ gap:var(--fc-gap);padding:var(--fc-gap);background:#0b1b25;border:1px solid var(--line);box-shadow:var(--inner)
+}
+#flightDesk #fcPins button,#fcPinEditor button{
+ min-height:0;min-width:0;padding:0 .4em;line-height:1.18;gap:.36em;
+ border-radius:var(--fc-radius);box-shadow:var(--fc-rim);touch-action:manipulation
+}
+#flightDesk #fcPins #fcEditPins{
+ justify-content:space-between;align-items:center;display:flex;border:0;background:none;color:#d0e4ed;
+ box-shadow:none;font-size:.99em;padding:0 .28em
+}
+#fcEditPins .ico{width:1.12em;height:1.12em;color:#7ad9eb}
+#fcPins .fcPin{
+ display:flex;align-items:center;justify-content:center;flex-direction:column;position:relative;
+ color:#e0eef6;border:1px solid #365465;background:linear-gradient(146deg,#173443,#102531);font-size:1em;overflow:hidden
+}
+#fcPins .fcPin .ico{width:1.55em;height:1.55em;color:#99c6d9;flex:none}
+#fcPins .fcPin strong{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+#fcPins .fcSwValue{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.83em;color:#b4c9d6}
+#fcPins [data-pin-key=v_atc_request]{border-color:#42819b;background:linear-gradient(145deg,#15455a,#0f2b39)}
+#fcPins [data-pin-key=v_atc_request] :is(.ico,.fcSwValue){color:#77dbfa}
+#fcPins .fcPin[data-signal=on]{border-color:#438574;background:#103536;box-shadow:inset 0 .14em #57cdb7,var(--fc-rim)}
+#fcPins [data-signal=on] :is(.ico,.fcSwValue){color:var(--fc-armed)}
+#fcPins .fcPin[aria-disabled=true]{opacity:.62}
+#fcPins .fcPin[data-signal=standby],#fcPins .fcPin[data-signal=moving],#fcPins .fcPin[aria-busy=true],
+#flightDesk .fcElectric .fcSwitch[data-signal=standby]:not([aria-busy=true]){
+ background:linear-gradient(130deg,#3c3020,#241f18);border-color:#b78c43;color:#ffe4ac;
+ box-shadow:inset .23em 0 var(--fc-amber),var(--fc-rim)
+}
+#console #flightDesk :is([data-signal=standby],[data-signal=moving]) :is(.ico,.fcSwValue){color:var(--fc-amber)}
+#flightDesk .fcElectric [data-signal=standby] i{background:#211e1b;border-color:#bc944d}
+#flightDesk .fcElectric [data-signal=standby] i:after{background:var(--fc-amber);border-color:var(--fc-amber)}
+#flightDesk [data-signal=preset] .fcSwValue{color:var(--fc-muted)}
+#flightDesk #fcPins button.pressing:not([aria-disabled=true]){color:#fff;border-color:#91e8f5;background:#20566a}
+#fcPins .fcPin:focus-visible,#fcPinEditor button:focus-visible{outline:2px solid #8deaf5;outline-offset:-3px}
+#fcPinEditor{
+ display:grid;grid-column:bus-start/quick-end;grid-row:bus-start/quick-end;z-index:6;isolation:isolate;
+ min-width:0;min-height:0;grid-template-rows:auto auto auto minmax(0,1fr) auto;
+ background:linear-gradient(130deg,#102b37,#091923 75%);gap:var(--fc-gap);padding:var(--inset);
+ border:1px solid #427286;border-radius:var(--fc-radius);box-shadow:0 8px 24px #0007;color:#d9ebf2
+}
+#fcPinEditor .fcPinLine,#fcPinGroups{display:flex;align-items:center;gap:var(--fc-gap);min-width:0}
+#fcPinEditor .fcPinLine strong{font-size:1.18em}
+#fcPinEditor #fcPinCancel,#fcPinEditor #fcPinRestore{margin-left:auto}
+#fcPinEditor .fcPinLine button,#fcPinGroups button{
+ height:clamp(34px,2.35em,105px);flex:none;padding-inline:.82em;color:#c7dfeb;font-size:.96em;
+ background:#172f3c;border:1px solid #396073
+}
+#fcPinEditor #fcPinSave{background:#ffcd70;color:#13242c;border-color:#ffd98e;font-weight:750}
+#fcPinEditor :is(#fcPinSlots,#fcPinChoices) button{
+ display:flex;align-items:center;justify-content:center;gap:.4em;line-height:1.18;
+ padding:.18em .32em;min-width:0;min-height:0;white-space:normal;text-align:center
+}
+#fcPinEditor #fcPinSlots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--fc-gap)}
+#fcPinEditor #fcPinSlots button{font-weight:600;background:#152f3c;border:1px solid #355968;min-height:clamp(50px,4em,185px)}
+#fcPinSlots button:before{content:'0' attr(data-slot);font:600 .82em var(--num);color:#8fafc3}
+#fcPinEditor #fcPinSlots [aria-pressed=true]{background:#3d301c;border-color:#fcce75;color:#ffe3ae;box-shadow:inset 0 -3px #ffca6b}
+#fcPinSlots [aria-pressed=true]:before{color:#ffd381}
+#fcPinGroups{overflow-x:auto;padding-block:2px;scrollbar-width:thin}
+#fcPinEditor #fcPinGroups button{flex:1 0 auto;min-width:max-content;font-size:max(12px,.97em)}
+#fcPinEditor #fcPinGroups [aria-pressed=true],#fcPinEditor #fcPinChoices [aria-pressed=true]{background:#164456;color:#a4f3ff;border-color:#6fccdf}
+#fcPinChoices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:clamp(62px,5.2em,210px);gap:var(--fc-gap);
+ overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;align-content:start;padding-right:3px}
+#fcPinEditor #fcPinChoices button{position:relative;white-space:normal;flex-direction:column;background:var(--fc-trim);border:1px solid #345260;font-size:1em;gap:.32em}
+#fcPinChoices [data-slot]:after{content:attr(data-slot);position:absolute;right:.28em;top:.2em;color:#ffcf77;font:600 .92em var(--num)}
+#fcPinEditor button span{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#fcPinEditor button .ico{width:1.42em;height:1.42em;flex:none}
+#fcPinEditor small{color:#a7c4d4}
+#fcPinPrompt{font-weight:600;color:#ffda91}
+@media (hover:hover){
+ #fcPinEditor button:hover,#flightDesk #fcPins button:not([aria-disabled=true]):hover{filter:brightness(1.17)}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #fcPinChoices{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:42px}
+ #fcPinEditor #fcPinSlots button{min-height:34px}
+ #fcPinEditor #fcPinGroups button,#fcPinEditor .fcPinLine button{height:30px}
+ #fcPinEditor #fcPinChoices button .ico{display:none}
+ #fcPinEditor #fcPinGroups button{padding-inline:.52em}
+ #fcPinEditor #fcPinChoices button{line-height:1.1}
+}
+@media(max-height:485px) and (orientation:landscape){
+ #flightDesk #fcPins{grid-template-rows:19px repeat(4,minmax(0,1fr))}
+ #fcPins .fcPin .ico{display:none}
+ #flightDesk #fcPins .fcPin{font-size:12px;gap:1px;padding:0 .12em}
+ #flightDesk #fcPins #fcEditPins{font-size:12px}
+ #flightDesk #fcPins .fcSwValue{font-size:10px}
+}
+@media(max-aspect-ratio:11/10){
+ #flightDesk #fcPins{
+  grid-template-columns:repeat(4,minmax(0,1fr)) minmax(38px,9%);grid-template-rows:minmax(0,1fr);
+  background:none;padding:0;border:none;box-shadow:none
+ }
+ #fcPins #fcEditPins{grid-column:5;grid-row:1}
+ #flightDesk #fcPins #fcEditPins{justify-content:center;background:#15303d;border:1px solid #305364}
+ #fcEditPins strong{display:none}
+ #fcPins .fcPin .ico{display:none}
+ #flightDesk #fcPins .fcPin{gap:.15em}
+ #fcPinEditor{grid-column:head-start/head-end;grid-row:gauge-start/quick-end}
+ #fcPinChoices{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(56px,4.55em,112px)}
+ #fcPinEditor #fcPinSlots button{flex-direction:column;gap:.1em;padding:.32em .1em}
+ #fcPinEditor #fcPinSlots button .ico{display:none}
+ #fcPinEditor small{display:none}
+}
+@media(max-aspect-ratio:11/10) and (max-width:700px){
+ #flightDesk #fcPins{grid-template-columns:repeat(4,minmax(0,1fr)) 33px;gap:3px}
+ #flightDesk #fcPins .fcPin{padding:0 .08em;font-size:clamp(11px,2.9vw,15px)}
+ #flightDesk #fcPins .fcSwValue{font-size:.94em}
+ #fcPinEditor{grid-row:gauge-start/bus-end;font-size:12px;padding:6px}
+ #fcPinEditor .fcPinLine button{padding-inline:.52em}
+ #fcPinEditor #fcPinGroups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ #fcPinEditor #fcPinGroups button{padding:0;min-width:0;height:32px}
+ #fcPinEditor #fcPinChoices button{padding-inline:.1em;gap:.2em}
+ #fcPinEditor #fcPinChoices button .ico{width:1.25em;height:1.25em}
+ #fcPinEditor .fcPinLine strong{font-size:1.08em}
+ #fcPinEditor #fcPinSlots button{font-size:11px}
+ #fcPinEditor #fcPinChoices button{font-size:12px}
+}
+
+/* Wide cockpit. The instrument and the trend are siblings so no sensor
+   nodes or input handlers need to be replaced when the tablet rotates. */
+.fcInstrument{display:contents}
+#flightDesk .fcData .ico{display:none}
+@media(min-width:930px) and (min-height:600px) and (min-aspect-ratio:111/100){
+ #flightDesk{
+  grid-template-columns:14fr 13fr 10fr 41fr 22fr;
+  grid-template-rows:var(--fc-top) minmax(0,1fr) minmax(0,17.5%) auto;
+  grid-template-areas:"power head head head master" "power bus pins gauge quick"
+                      "power bus pins gauge trend" "power bar bar bar bar";
+  --bank-pad:clamp(5px,.46em,18px)
+ }
+ #flightDesk .fcMiddle{display:contents}
+ #flightDesk .fcMiddle .fcInstrument{
+  grid-area:gauge;display:flex;position:relative;gap:var(--gutterY);
+  padding:var(--gutterY) var(--inset);min-width:0;min-height:0
+ }
+ #flightDesk .fcMiddle .fcMeterWrap{padding-top:0;min-width:0}
+ #flightDesk .fcMiddle .fcHistory{
+  grid-area:trend;display:grid;min-width:0;min-height:0;height:auto;align-self:stretch;
+  grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;
+  align-items:center;gap:.35em;padding:.66em .92em;white-space:nowrap;font-size:max(12px,.86em)
+ }
+ #flightDesk .fcHistory div{display:contents}
+ #flightDesk .fcHistory svg{grid-area:2/1/3/-1;height:100%;min-width:0}
+ #flightDesk .fcHistory span:last-child{grid-column:1/-1;margin:0;display:flex;align-items:baseline;justify-content:space-between}
+ #flightDesk .fcHistory span:first-child{font-weight:600}
+ #flightDesk .fcHistory #fcRange{display:block}
+ #flightDesk #fcPinEditor{grid-row:gauge-start/gauge-end}
+ #flightDesk .fcElectric,#flightDesk #fcPins{padding:var(--bank-pad);gap:var(--bank-pad)}
+ #flightDesk #fcPins{grid-template-rows:calc(var(--fc-top) - var(--bank-pad)) repeat(4,minmax(0,1fr))}
+ #flightDesk .fcElectric .fcTitle{height:calc(var(--fc-top) - var(--bank-pad))}
+ #flightDesk .fcSwitches{gap:var(--bank-pad)}
+ #flightDesk .fcElectric{margin-right:calc(var(--fc-gap) * -.5);padding-right:calc(var(--bank-pad) * .5)}
+ #flightDesk #fcPins{margin-left:calc(var(--fc-gap) * -.5);padding-left:calc(var(--bank-pad) * .5)}
+ #flightDesk .fcElectric .fcTitle,#flightDesk #fcPins #fcEditPins{
+  height:calc(var(--fc-top) - var(--bank-pad));font-size:1em;padding-inline:.32em
+ }
+ #flightDesk .fcElectric .fcSwitch{
+  display:grid;grid-template-columns:auto auto;grid-template-rows:1.65em 1.28em 1.24em;
+  justify-content:center;align-content:center;align-items:center;justify-items:center;
+  gap:min(.42em,.88vh) .45em;font-size:1em;padding:0;text-align:center
+ }
+ #flightDesk .fcElectric .fcSwLabel{display:contents;font-size:1em}
+ #flightDesk .fcElectric .fcSwLabel .ico,#flightDesk #fcPins .fcPin .ico{
+  display:block;grid-area:1/1/2/-1;width:1.66em;height:1.66em;font-size:1em;stroke-width:1.6
+ }
+ #flightDesk .fcElectric .fcSwLabel strong,#flightDesk #fcPins .fcPin strong{
+  grid-area:2/1/3/-1;font-size:1.02em;line-height:1.22;letter-spacing:.025em
+ }
+ #flightDesk .fcElectric .fcSwValue{grid-area:3/1;align-self:center;justify-self:end;font-size:.85em}
+ #flightDesk .fcElectric .fcSwitch i{grid-area:3/2;align-self:center;font-size:.8em;margin:0}
+ #flightDesk .fcElectric .fcSwitch[aria-disabled=true]:not([aria-pressed]) .fcSwValue{grid-column:1/-1;justify-self:center}
+ #flightDesk #fcPins .fcPin{
+  display:grid;grid-template-rows:1.65em 1.28em 1.24em;grid-template-columns:minmax(0,1fr);
+  place-items:center;align-content:center;gap:min(.42em,.88vh);padding:0 .2em;font-size:1em
+ }
+ #flightDesk #fcPins .fcSwValue{grid-row:3;font-size:.85em}
+ #flightDesk #fcStop:not([hidden]){margin-inline:calc(var(--bank-pad) + 1px) calc((var(--bank-pad) - var(--fc-gap)) * .5)}
+ #flightDesk #fcSalvoKeys button{height:clamp(42px,6.2vh,155px)}
+ #flightDesk #fcModes.withSalvo>button .fcOpGlyph{width:2.85em;height:2.85em}
+ #flightDesk .fcMiddle .fcData span{padding:.64em .12em}
+ #flightDesk .fcData span .ico{display:inline-block;vertical-align:-.12em;width:1.12em;height:1.12em;margin-right:.4em}
+}
+/* A side strip keeps the scale legible with all six readouts visible. */
+@media(max-aspect-ratio:11/10) and (min-height:800px){
+ #flightDesk .fcMiddle{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(67px,25%);
+  grid-template-rows:auto minmax(0,1fr) minmax(35px,18%);column-gap:.42em
+ }
+ #flightDesk .fcMiddle .fcTape{grid-area:1/1/2/-1}
+ #flightDesk .fcMiddle .fcMeterWrap{grid-area:2/1;min-width:0;padding-top:0}
+ #flightDesk .fcMiddle .fcData{
+  grid-area:2/2/4/3;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(6,minmax(0,1fr));
+  border-left:1px solid var(--fc-line);border-top:0;align-items:stretch
+ }
+ #flightDesk .fcMiddle .fcData span{
+  border:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.08
+ }
+ #flightDesk .fcMiddle .fcData span+span{border-top:1px solid var(--fc-line)}
+ #flightDesk .fcMiddle .fcHistory{grid-area:3/1;height:auto;min-width:0;border-top:1px solid var(--fc-line);padding-top:.2em}
+ #flightDesk .fcHistory div{gap:.3em}
+ #flightDesk .fcMiddle .fcHistory svg{min-width:0}
+}
+@media(max-aspect-ratio:11/10) and (max-width:700px) and (min-height:800px){
+ #flightDesk .fcMiddle .fcData b{margin-top:.08em}
+ #flightDesk .fcMiddle .fcData span{font-size:10.5px}
+ #flightDesk .fcMiddle .fcHistory div{font-size:10px;line-height:1.13}
+ #flightDesk .fcMiddle .fcHistory #fcRange{display:none}
+}
+@media(max-aspect-ratio:11/10) and (min-width:701px) and (min-height:825px){
+ #flightDesk .fcMiddle .fcData{font-size:.92em}
+ #flightDesk .fcMiddle .fcData b{font-size:1.23em}
+ #flightDesk .fcMiddle .fcHistory{font-size:.88em}
+ #flightDesk .fcMiddle .fcHistory #fcRange{font-size:.93em}
+ #flightDesk #fcPins .fcPin{display:grid;grid-template-columns:auto auto;grid-template-rows:1fr 1fr;gap:.16em .5em;text-align:left}
+ #flightDesk #fcPins .fcPin .ico{display:block;grid-area:1/1/3/2}
+ #flightDesk #fcPins .fcPin strong{align-self:end;font-size:.92em}
+ #flightDesk #fcPins .fcPin .fcSwValue{align-self:start;grid-area:2/2}
+}
+@media(min-aspect-ratio:111/100) and (max-aspect-ratio:31/20) and (min-width:930px) and (min-height:720px){
+ #flightDesk .fcMiddle .fcTape{height:2.85em;font-size:1.06em}
+ #flightDesk .fcMiddle .fcData{font-size:.96em}
+ #flightDesk .fcMiddle .fcData b{font-size:1.41em}
+ #flightDesk .fcMiddle .fcData span{padding-block:1.35vh}
+ #flightDesk .fcMiddle #fcTarget{bottom:2.15vh;font-size:.92em}
+}
+@media(min-width:1280px) and (min-aspect-ratio:111/100) and (min-height:660px){
+ #flightDesk{
+  grid-template-columns:13.5fr 12fr 10.5fr 41.5fr 22.5fr;
+  grid-template-areas:"power bus pins head master" "power bus pins gauge quick"
+                      "power bus pins gauge trend" "power bar bar bar bar";
+ }
+ #flightDesk #deckHead{gap:.55em;padding-inline:.6em}
+ #flightDesk #deckHead button{padding-inline:.57em}
+ #flightDesk #deckHead #axAction.fcArmed{margin-right:0}
+ #flightDesk #deckHead #fcModeBadge{padding-inline:.6em;gap:.5em}
+ #flightDesk #deckHead #deckMode{font-size:.84em}
+ #flightDesk .fcMiddle .fcData{font-size:.91em}
+ #flightDesk .fcMiddle .fcData b{font-size:1.38em}
+}
+@media(min-aspect-ratio:209/100) and (min-height:660px) and (min-width:1400px){
+ #flightDesk{grid-template-columns:12fr 11.5fr 10.5fr 43fr 23fr}
+ #flightDesk .fcMiddle .fcInstrument{display:grid;grid-template-columns:minmax(0,1fr) 24%;grid-template-rows:auto minmax(0,1fr)}
+ #flightDesk .fcMiddle .fcTape{grid-column:1/-1}
+ #flightDesk .fcMiddle .fcData{grid-template-columns:1fr;grid-template-rows:repeat(6,minmax(0,1fr))}
+ #flightDesk .fcMiddle .fcData span{border:0}
+ #flightDesk .fcMiddle .fcData span+span{border-top:1px solid var(--line)}
+}
+@media(prefers-reduced-motion:reduce){#cockpit *{transition:none!important}}

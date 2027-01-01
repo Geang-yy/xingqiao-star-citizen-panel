@@ -103,6 +103,17 @@ async function loadNavigation(token){
    ticket=data.ticket;expires=Date.now()+24000
   }
   const file=scripts[navNext].dataset.nav;
+  if(file==='squad.js'&&!document.getElementById('sqSkin')){
+   await new Promise((ok,fail)=>{
+    const el=document.createElement('link');
+    el.id='sqSkin';el.rel='stylesheet';el.href='/navfiles/'+ticket+'/squad.css';
+    const stop=setTimeout(()=>el.onerror?.(),8500);
+    el.onload=()=>{clearTimeout(stop);el.onload=el.onerror=null;ok()};
+    el.onerror=()=>{clearTimeout(stop);el.onload=el.onerror=null;el.remove();fail(Error('squad skin'))};
+    document.head.append(el)
+   });
+   if(key!==token||inactive())return
+  }
   await new Promise((resolve,reject)=>{
    const script=document.createElement('script');
    // Removing a running <script> does not cancel execution in all engines.

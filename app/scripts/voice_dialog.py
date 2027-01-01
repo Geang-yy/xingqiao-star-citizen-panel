@@ -50,6 +50,8 @@ class VoiceDialog:
         w.bind('<Destroy>',self.dispose,add='+')
         self.detection=None
         self.import_results=queue.SimpleQueue()
+        self.pack_busy=False
+        self.devices=None
         self.wav_results=queue.SimpleQueue()
         self.pack_ready=pm.available()
         self._layout()
@@ -60,7 +62,7 @@ class VoiceDialog:
         self._job=None
         threading.Thread(target=self.detect,daemon=True).start()
         self.refresh()
-        ui.place(w,root,892,786 if not self.pack_ready else 718,minimum=(632,420))
+        ui.place(w,root,892,786,minimum=(632,420))
         w.deiconify()
 
     def _layout(self):
@@ -82,19 +84,20 @@ class VoiceDialog:
         style=ttk.Style(w)
         style.configure('Pilot.TNotebook',background=BG,borderwidth=0,bordercolor=BG,
                         lightcolor=BG,darkcolor=BG,tabmargins=(0,0,0,p(10)))
-        style.configure('Pilot.TNotebook.Tab',background=BG,foreground=MUTED,borderwidth=0,
-                        lightcolor=BG,darkcolor=BG,bordercolor=BG,padding=(p(15),p(8)),font=ui.font(w,14,True))
-        style.map('Pilot.TNotebook.Tab',background=[('selected',ui.PANEL),('active','#162942')],
-                  foreground=[('selected',ui.AMBER),('active',ui.TEXT)],
-                  bordercolor=[('selected',ui.EDGE)],lightcolor=[('selected',ui.PANEL)],
-                  darkcolor=[('selected',ui.PANEL)])
+        style.configure('Pilot.TNotebook.Tab',background=ui.PANEL,foreground=MUTED,borderwidth=0,
+                        lightcolor=ui.PANEL,darkcolor=ui.PANEL,bordercolor=ui.BG,padding=(p(13),p(9)),font=ui.font(w,14,True))
+        style.map('Pilot.TNotebook.Tab',background=[('selected',ui.AMBER),('active','#1b4151')],
+                  foreground=[('selected',ui.BG),('active',ui.TEXT)],
+                  expand=[('selected',(0,0,0,0))],padding=[('selected',(p(13),p(9)))],
+                  bordercolor=[('selected',ui.AMBER)],lightcolor=[('selected',ui.AMBER)],
+                  darkcolor=[('selected',ui.AMBER)])
         style.configure('Pilot.Treeview',background=ui.DEEP,fieldbackground=ui.DEEP,foreground=ui.TEXT,
                         bordercolor=ui.EDGE,lightcolor=ui.DEEP,darkcolor=ui.DEEP,
                         rowheight=p(31),font=ui.font(w,14),borderwidth=0)
-        style.configure('Pilot.Treeview.Heading',background='#1b3554',foreground=ui.TEXT,
+        style.configure('Pilot.Treeview.Heading',background='#1c3946',foreground=ui.TEXT,
                         bordercolor=ui.EDGE,lightcolor=ui.EDGE,darkcolor=ui.EDGE,
                         font=ui.font(w,14,True),padding=(p(4),p(6)))
-        style.map('Pilot.Treeview',background=[('selected','#224573')],foreground=[('selected',ui.TEXT)])
+        style.map('Pilot.Treeview',background=[('selected','#23546a')],foreground=[('selected',ui.TEXT)])
         self.tabs=tabs=ttk.Notebook(w,style='Pilot.TNotebook')
         tabs.pack(fill='both',expand=True,padx=p(20))
         tabs.enable_traversal()
@@ -119,13 +122,12 @@ class VoiceDialog:
             c.pack(side='left',expand=True,fill='x')
             return c
         basic=tab('驾驶设置')
-        if not self.pack_ready:
-            info=panel(basic,13)
-            self.import_btn=ui.btn(info,'导入识别包 ZIP',self.install_pack,'Secondary')
-            self.import_btn.pack(side='right',padx=(p(10),0))
-            self.pack_message=tk.StringVar(w,value='增强识别和声纹需要可选的离线语音包。更换声音请到「播报录音」导入 WAV，无需识别模型。')
-            self.pack_note=ui.flow(info,var=self.pack_message,color=ui.AMBER,size=13)
-            self.pack_note.pack(side='left',expand=True,fill='x')
+        info=panel(basic,13)
+        self.import_btn=ui.btn(info,'导入语音包 ZIP',self.install_pack,'Secondary')
+        self.import_btn.pack(side='right',padx=(p(10),0))
+        self.pack_message=tk.StringVar(w,value=self.pack_hint())
+        self.pack_note=ui.flow(info,var=self.pack_message,color=ui.BLUE if self.pack_ready else ui.AMBER,size=13)
+        self.pack_note.pack(side='left',expand=True,fill='x')
         general=panel(basic)
         ui.label(general,'驾驶口令',bold=True,size=16).pack(anchor='w')
         tip(general,'演练只回读，实飞才执行。请使用默认麦克风，建议戴耳机并录入声纹。')
@@ -158,7 +160,7 @@ class VoiceDialog:
             ui.label(r,title,width=10).pack(side='left')
             ui.label(r,var=var,width=4,color=ui.BLUE,bold=True).pack(side='right',padx=(p(14),0))
             tk.Scale(r,variable=var,from_=start,to=end,orient='horizontal',showvalue=False,
-                     bg=ui.BLUE,troughcolor='#29496a',activebackground=ui.AMBER,sliderlength=p(21),
+                     bg=ui.BLUE,troughcolor='#284a59',activebackground=ui.AMBER,sliderlength=p(21),
                      width=p(13),borderwidth=0,highlightthickness=1,highlightcolor=ui.AMBER,
                      highlightbackground=ui.PANEL,relief='flat',sliderrelief='flat',takefocus=True).pack(
                      side='left',fill='x',expand=True)
@@ -248,13 +250,34 @@ class VoiceDialog:
         self.reminder_toggle.pack(anchor='w')
         tip(settings,'可独立使用，无需开启麦克风。飞行警报优先。日志提醒只播报新事件，可在「连接代码」里选择或关闭日志。')
         self.reminder_items=[]
-        grid=panel(reminders,14)
-        for i,(key,title) in enumerate(ALERTS.items()):
-            grid.columnconfigure(i%2,weight=1,uniform='alerts')
-            title+=dict(hp=' ≤ 40%',shield=' ≤ 20%',h2=' ≤ 15%',qf=' ≤ 15%',decoy=' ≤ 3',noise=' ≤ 1').get(key,'')
-            toggle=ui.switch(grid,self.flags[key],None,title,glass=True)
-            toggle.grid(row=i//2,column=i%2,sticky='w',padx=p(7),pady=p(7))
-            self.reminder_items.append(toggle)
+        groups=[
+            ('飞行风险','missile hit near hp shield gear'.split()),
+            ('燃料与航行','h2 qf qtReady qt land'.split()),
+            ('人员与装备','groundVitals groundDown weaponCheck loadoutCover'.split()),
+            ('战斗与任务','decoy noise combatLog missionLog rewardLog'.split()),
+        ]
+        # A new event remains configurable before it has a dedicated group.
+        known={k for _,keys in groups for k in keys}
+        extra=[k for k in ALERTS if k not in known]
+        if extra:groups.append(('其他提醒',extra))
+        board=row(reminders)
+        limits=dict(hp='≤ 40%',shield='≤ 20%',h2='≤ 15%',qf='≤ 15%',decoy='≤ 3',noise='≤ 1')
+        for index,(caption,keys) in enumerate(groups):
+            board.columnconfigure(index%2,weight=1,uniform='alerts')
+            group=ui.card(board,12)
+            group.grid(row=index//2,column=index%2,sticky='nsew',
+                       padx=(p(5),0) if index%2 else (0,p(5)),pady=(0,p(10)))
+            ui.label(group.panel,caption,size=15,bold=True).pack(fill='x')
+            ui.rule(group.panel).pack(fill='x',pady=(p(7),p(4)))
+            for key in keys:
+                if key not in ALERTS:continue
+                line=row(group.panel)
+                line.pack_configure(pady=p(4))
+                toggle=ui.switch(line,self.flags[key],None,ALERTS[key],glass=True)
+                toggle.pack(side='left')
+                if key in limits:
+                    ui.label(line,limits[key],size=13,color=ui.DIM).pack(side='right')
+                self.reminder_items.append(toggle)
         self._sync_reminders()
 
         enroll=tab('声纹')
@@ -281,7 +304,7 @@ class VoiceDialog:
         self.clear_history.pack(side='right',padx=(p(10),0))
         ui.flow(r,'仅保留本次运行中最近十条口令、演练与提醒，不保存录音。',color=MUTED).pack(side='left',fill='x',expand=True)
         self.log=tk.Listbox(history,font=ui.font(w),bg=ui.DEEP,fg=ui.TEXT,borderwidth=0,height=12,
-                            highlightthickness=0,selectbackground='#254c77',activestyle='none',
+                            highlightthickness=0,selectbackground='#215464',activestyle='none',
                             exportselection=False)
         self.log.pack(fill='both',expand=True,pady=(p(10),0))
         self.empty=tk.Frame(history,bg=ui.DEEP)
@@ -296,7 +319,7 @@ class VoiceDialog:
             item.state(['!disabled' if self.alerts.get() else 'disabled'])
 
     def auth_hint(self):
-        return ('已找到 CAM++ 声纹模型。' if self.pack_ready else '请先在驾驶设置中导入识别包 ZIP。')+'声纹在本机逐句验证，切换识别引擎无需重新录入。'
+        return ('已找到 CAM++ 声纹模型。' if self.pack_ready else '请先在驾驶设置中导入语音包 ZIP。')+'声纹在本机逐句验证，切换识别引擎无需重新录入。'
 
     def load_recordings(self):
         self.wav_active,self.wav_files=custom_voice.status()
@@ -315,10 +338,13 @@ class VoiceDialog:
         key=self.wav_find.get().strip().casefold()
         table=self.wav_table
         table.delete(*table.get_children())
+        table.tag_configure('alternate',background='#0b1e29')
+        odd=False
         for name in self.wav_files or custom_voice.SAMPLES:
             group,line=custom_voice.catalog()[name]
             if key in (group+line+name).casefold():
-                table.insert('','end',iid=name,values=(group,line,name))
+                table.insert('','end',iid=name,values=(group,line,name),tags=('alternate',) if odd else ())
+                odd=not odd
         items=table.get_children()
         if items:
             table.selection_set(items[0])
@@ -386,42 +412,68 @@ class VoiceDialog:
             self.voice.apply(self.voice.cfg)
         self.wav_note.set('已启用，缺句仍用原声音。' if on else '已恢复默认，保留录音供下次启用。')
 
+    def pack_hint(self):
+        if self.pack_ready:
+            if pm.navigation_available():
+                return '离线识别和双人导航已就绪。可在「全程导航」中试听。'
+            return '已安装离线识别。导入新版语音包即可补齐双人导航，无需卸载旧包。'
+        return '导入双人导航和离线识别，兼容旧版识别包。自定义 WAV 请到「播报录音」。'
+
     def install_pack(self):
-        if _pack_install.locked():
-            self.pack_message.set('已有语音包正在导入，请稍候。')
-            return
-        path=filedialog.askopenfilename(parent=self.w,title='选择星桥离线语音包',
+        if _pack_install.locked():return
+        path=filedialog.askopenfilename(parent=self.w,title='选择星桥语音包 ZIP（无需解压）',
                                          filetypes=[('星桥语音包','*.zip')])
         if not path or not _pack_install.acquire(blocking=False):return
-        self.pack_message.set('正在本机校验并导入语音资源…')
-        self.import_btn.state(['disabled'])
+        self.finish_import()
+        results=self.import_results
         def work():
             try:
-                pm.install_voice_pack(path)
+                added=pm.install_voice_pack(path)
             except ValueError as exc:
-                note=str(exc) or '语音包校验未通过。'
+                results.put((None,str(exc) or '语音包校验未通过。'))
             except Exception:
-                note='无法导入，请检查语音包文件和当前用户目录的写入权限。'
+                results.put((None,'无法导入，请检查语音包文件和当前用户目录的写入权限。'))
             else:
-                note=''
+                results.put((added,''))
             finally:
                 _pack_install.release()
-            self.import_results.put(note)
         threading.Thread(target=work,name='voice-pack-import',daemon=False).start()
 
     def finish_import(self):
-        try:note=self.import_results.get_nowait()
-        except queue.Empty:return
+        # The settings window may be closed and reopened during an import.
+        busy=_pack_install.locked()
+        if self.pack_busy==busy and (busy or self.import_results.empty()):return
+        self.pack_busy=busy
+        if busy:
+            self.pack_message.set('正在校验语音包，已有的模型和自定义录音将保留…')
+            self.pack_note.configure(fg=ui.BLUE)
+            self.import_btn.state(['disabled'])
+            return
+        self.import_btn.state(['!disabled'])
+        try:added,error=self.import_results.get_nowait()
+        except queue.Empty:added,error=None,''
         self.pack_ready=pm.available()
         self.auth_note.set(self.auth_hint())
-        if note or not self.pack_ready:
-            self.pack_message.set(note or '语音资源不完整，请检查版本后重试。')
-            self.import_btn.state(['!disabled'])
-            return
-        self.train_button.state(['!disabled'])
-        self.pack_message.set('语音包导入成功。请选择识别模式并保存，即可使用。')
-        self.pack_note.configure(fg=ui.BLUE)
-        self.import_btn.configure(text='已导入')
+        if not self.training:self.train_button.state(['!disabled' if self.pack_ready else 'disabled'])
+        self.refresh_voices()
+        note=self.pack_hint()
+        if added==(True,True):
+            note='离线识别和双人导航已导入。可在「全程导航」中试听。'
+        elif added==(False,True):
+            note='双人导航已补齐，原识别模型和声纹已保留。可在「全程导航」中试听。'
+        elif added==(False,False):
+            note='无需重复安装。'+note
+        self.pack_message.set(error or note)
+        self.pack_note.configure(fg=ui.AMBER if error else ui.BLUE)
+
+    def refresh_voices(self):
+        d=self.devices
+        voices=pilot_sound.voices()+((d or {}).get('voices') or [])
+        self.voices['values']=['系统中文语音']+voices
+        if d is None:return
+        self.device.set('Windows 中文识别'+('就绪' if d.get('asr') else '不可用')+'    ·    中文声音 '+str(len(voices))+' 个    ·    本机离线')
+        if not d.get('voices'):
+            self.device.set('未检测到 Windows 中文朗读。可试听自定义录音，启用后只播放已录的提醒。缺句静音，语音指令暂停。')
 
     def detect(self):
         try:self.detection=probe({'probe':True})[0]
@@ -434,13 +486,8 @@ class VoiceDialog:
             self.wav_find.set('')
             self.load_recordings()
         if self.detection is not None:
-            d,self.detection=self.detection,None
-            voices=d.get('voices',[])
-            voices=pilot_sound.voices()+voices
-            self.voices['values']=['系统中文语音']+voices
-            self.device.set('Windows 中文识别'+('就绪' if d.get('asr') else '不可用')+'    ·    中文声音 '+str(len(voices))+' 个    ·    本机离线')
-            if not d.get('voices'):
-                self.device.set('未检测到 Windows 中文朗读。可试听自定义录音，启用后只播放已录的提醒。缺句静音，语音指令暂停。')
+            self.devices,self.detection=self.detection,None
+            self.refresh_voices()
         if self.training:
             try:
                 while True:
@@ -506,13 +553,20 @@ class VoiceDialog:
         self.forms={}
         groups={}
         for word,it in COMMANDS.items():groups.setdefault(it,[]).append(word)
+        self.table.tag_configure('alternate',background='#0b1e29')
+        self.table.tag_configure('caution',foreground=ui.AMBER)
+        odd=False
         for it,items in groups.items():
             word=next((item for item in items if item in self.aliases),items[0])
             self.forms[word]=items
             label=NAMES.get(it.key,it.key)
             if it.key in DANGER:label=('确认 · ' if it.kind=='confirm' else '应急 · ')+label
             alias=self.aliases.get(word,'')
-            if q in ''.join(items)+label+alias:self.table.insert('','end',iid=word,values=(items[0],label,alias))
+            if q.casefold() in (''.join(items)+label+alias).casefold():
+                tags=('alternate',) if odd else ()
+                if it.key in DANGER:tags+=('caution',)
+                self.table.insert('','end',iid=word,values=(items[0],label,alias),tags=tags)
+                odd=not odd
         self.count.configure(text=str(len(self.table.get_children()))+' 组')
         self.how.configure(text='选择一行，查看这组口令的其他说法')
         self.alias.set('')
@@ -559,7 +613,7 @@ class VoiceDialog:
             if self.training and not pm.available():
                 raise ValueError('语音包不可用，请取消录入后重新导入。原声纹未改动。')
             if cfg['mode'] and cfg['enhanced'] and not pm.available():
-                raise ValueError('请先导入识别包 ZIP，或在识别引擎选择 Windows 中文识别。关闭语音指令后，可单独启用自动提醒。')
+                raise ValueError('请先导入语音包 ZIP，或在识别引擎选择 Windows 中文识别。关闭语音指令后，可单独启用自动提醒。')
             if self.training:
                 if not self.training.done:raise ValueError('请完成录入，或先点取消录入')
                 pm.save_signature(self.training.samples)

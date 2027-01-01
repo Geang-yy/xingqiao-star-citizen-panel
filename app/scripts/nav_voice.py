@@ -2,7 +2,8 @@
 from functools import lru_cache
 from base64 import b64decode
 from zipfile import BadZipFile
-from pilot_sound import Clips
+from pilot_sound import Clips, pack_file, PACKS
+import pilot_models as models
 import custom_voice
 
 PHRASES={
@@ -66,7 +67,7 @@ PHRASES={
 
 import hashlib, io, wave, zipfile
 from pathlib import Path
-GROUND_HASH='f473d4d19af3d00b82eed6e65e0c28e5858e07d27e3b39fe7e50a92349df24a6'
+GROUND_HASH=models.NAV_PINS['ground_prompts.xqv']
 GROUND={
   "footMode": "现在开启地面步行导航。",
   "driveMode": "现在开启地面驾驶导航。",
@@ -136,7 +137,7 @@ GROUND={
   "footNear": "已接近目标，请核对入口位置。"
 }
 PHRASES.update(GROUND)
-MARK_CUES={'markNear': '即将到达轰炸标记点。', 'markArrive': '已经到达轰炸标记点。', 'markTest': '轰炸点提醒，已开启。'}
+MARK_CUES={'markPass':'已飞越标记点。','markNear': '即将到达轰炸标记点。', 'markArrive': '已经到达轰炸标记点。', 'markTest': '轰炸点提醒，已开启。'}
 PHRASES.update(MARK_CUES)
 
 @lru_cache(maxsize=1)
@@ -146,7 +147,7 @@ def _marks():
     if root.is_symlink() or root.is_junction():return {}
     bank=nav_store.Assets(root/'scripts'/'mfd-web')
     try:
-        expected={'markNear': '7805ff79bfcb248d9e64f304e9b44ceed6f66de25fd6c1e235fc632fb0f824ff', 'markArrive': 'bb6ad52ddfa2aeb0cd1c30988897a00821ef4372d67af9b8050009b180489ab9', 'markTest': '4971260b8b24f13944cc17ad416d2d5ae4f98a04f54041e11b6277799cfa2ea5'}
+        expected={'markPass': '3a6622ae52389c9ee6197bd07a08c67e9d3c4153e223bb406a89043cc8331011', 'markNear': '7805ff79bfcb248d9e64f304e9b44ceed6f66de25fd6c1e235fc632fb0f824ff', 'markArrive': 'bb6ad52ddfa2aeb0cd1c30988897a00821ef4372d67af9b8050009b180489ab9', 'markTest': '4971260b8b24f13944cc17ad416d2d5ae4f98a04f54041e11b6277799cfa2ea5'}
         prompts={}
         for cue,digest in expected.items():
             data=bank.read('nyx/marks/'+cue+'.wav')
@@ -158,8 +159,7 @@ def _marks():
 
 
 @lru_cache(maxsize=1)
-def _extra():
-    path=Path(__file__).with_name('ground_prompts.xqv')
+def _extra(path):
     if path.is_symlink() or path.stat().st_size>26*1024*1024:return {}
     data=path.read_bytes()
     if hashlib.sha256(data).hexdigest()!=GROUND_HASH:return {}
@@ -167,9 +167,25 @@ def _extra():
         return {i.filename:archive.read(i) for i in archive.infolist()
                 if i.compress_type==zipfile.ZIP_STORED and 1000<i.file_size<=300000 and not i.file_size%2}
 
-@lru_cache(maxsize=2)
-def _bank(name):
-    return Clips(name)
+# Paths change on import even when the MFD stays open in another process.
+@lru_cache(maxsize=4)
+def _bank(name,path):
+    return Clips(name,path)
+
+
+def _spoken(name,text):
+    # Preserve a pre-existing personal bank, using the released cues for gaps.
+    first=pack_file(name)
+    paths=[first]
+    if first.parent==models.ROOT:
+        paths.append(models.navigation_file(PACKS[name]))
+    for path in paths:
+        try:
+            sound=_bank(name,path).audio(text,100,1)
+            if sound:return b64decode(sound)
+        except (BadZipFile,OSError,ValueError,RuntimeError):
+            continue
+    return None
 
 def prompt(key):
     if not isinstance(key,str):return None
@@ -181,14 +197,13 @@ def prompt(key):
     try:
         if cue in MARK_CUES:return _marks().get(cue)
         if cue in GROUND:
-            pcm=_extra().get(key)
+            pcm=_extra(models.navigation_file('ground_prompts.xqv')).get(key)
             if not pcm:return None
             stream=io.BytesIO()
             with wave.open(stream,'wb') as w:
                 w.setparams((1,2,24000,0,'NONE','not compressed'))
                 w.writeframes(pcm)
             return stream.getvalue()
-        sound=_bank(name).audio(PHRASES[cue],100,1)
-        return b64decode(sound) if sound else None
+        return _spoken(name,PHRASES[cue])
     except (BadZipFile,OSError,ValueError,RuntimeError):
         return None

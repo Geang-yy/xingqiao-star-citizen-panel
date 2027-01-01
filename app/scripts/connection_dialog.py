@@ -37,9 +37,10 @@ class CodeDialog:
         title=tk.Frame(body,bg=ui.BG)
         title.pack(fill='x',pady=(0,p(13)))
         ui.label(title,image=ui.icon(w,'key',24,ui.AMBER)).pack(side='left',padx=(0,p(10)))
-        ui.label(title,'连接星际公民',size=21,bold=True).pack(side='left')
+        ui.label(title,'验证游戏遥测' if verify else '连接星际公民',size=21,bold=True).pack(side='left')
         ui.label(title,getattr(hub,'target','127.0.0.1:2942'),size=13,color=ui.DIM).pack(side='right')
-        ui.flow(body,'在游戏设置中复制遥测连接代码，再粘贴到下方。请勿输入账号密码。').pack(fill='x')
+        ui.rule(body).pack(fill='x',pady=(0,p(10)))
+        ui.flow(body,'从游戏设置复制遥测代码。请勿输入账号密码、小队码或副屏配对码。').pack(fill='x')
         ui.flow(body,'Options  /  Comms, FOIP, VR & Head Tracking  /  Game Telemetry Passphrase',
                 color=ui.DIM,size=13).pack(fill='x',pady=(p(6),p(16)))
         card=ui.card(body,15)
@@ -67,9 +68,11 @@ class CodeDialog:
         self.fields=[]
         for col,name in enumerate(('本机端口','连接代码','遥测数据')):
             statuses.columnconfigure(col,weight=1,uniform='checks')
-            ui.label(statuses,name,size=13,color=ui.DIM).grid(row=0,column=col,sticky='w')
-            field=ui.label(statuses,size=16,bold=True)
-            field.grid(row=1,column=col,sticky='w',pady=(p(3),0))
+            unit=tk.Frame(statuses,bg=ui.DEEP,padx=p(12),pady=p(7))
+            unit.grid(row=0,column=col,sticky='ew',padx=(p(4) if col else 0,p(4) if col<2 else 0))
+            ui.label(unit,name,size=13,color=ui.DIM).pack(fill='x')
+            field=ui.label(unit,size=16,bold=True)
+            field.pack(fill='x',pady=(p(3),0))
             self.fields.append(field)
         self.outcome=ui.flow(card.panel,color=ui.DIM,size=13)
         self.outcome.pack(fill='x',pady=(p(8),0))
@@ -103,7 +106,7 @@ class CodeDialog:
 
     def _show(self,values,hint,tone=ui.DIM):
         for field,value in zip(self.fields,values):
-            color=ui.BLUE if value in ('已连通','已通过','接收中') else (
+            color=ui.MINT if value in ('已连通','已通过','接收中') else (
                 ui.DIM if value in ('待验证','未验证','未检查','待连接') else tone)
             field.configure(text=value,fg=color)
         self.outcome.configure(text=hint,fg=tone)

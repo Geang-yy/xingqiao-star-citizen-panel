@@ -9,6 +9,12 @@ PRIVATE=[ipaddress.ip_network(s) for s in ('10.0.0.0/8','172.16.0.0/12','192.168
 # The Windows networking cmdlet may omit WLAN, the hardware flag or an IPv4
 # default route. Read live unicast addresses/masks independently through .NET.
 # Only return ASCII, never the adapter name, MAC, SSID or DNS servers.
+# Keep the native and PowerShell filters in sync. A bridge owns the host
+# address even when its underlying physical adapters have no IPv4 address.
+_SKIP_PATTERN = (r'virtual|wi[- ]?fi direct|hosted network|loopback|hyper-v|vmware|virtualbox|'
+                 r'bluetooth|wintun|wireguard|tap-windows|vpn|tailscale|zerotier|虚拟|蓝牙')
+_BRIDGE_DRIVER = r'\bmultiplexor\b|\b(?:mac|network)\s+bridge\b|网桥|网络桥'
+_BRIDGE_NAME = r'网桥|网络桥|(?<![a-z])bridge(?![a-z])'
 QUERY=r'''
 $ErrorActionPreference = 'Stop'
 $adapters = @{}
@@ -24,7 +30,9 @@ try {
         $profiles[[int]$p.InterfaceIndex] = [string]$p.NetworkCategory
     }
 } catch {}
-$skip = 'virtual|wi[- ]?fi direct|hosted network|loopback|hyper-v|vmware|virtualbox|bluetooth|wintun|wireguard|tap-windows|vpn|tailscale|zerotier'
+$skip = '__SKIP__'
+$bridgeDriver = '__BRIDGE_DRIVER__'
+$bridgeName = '__BRIDGE_NAME__'
 foreach ($nic in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
     if ($nic.OperationalStatus -ne 'Up' -or $nic.Description -match $skip) { continue }
     try {
@@ -32,11 +40,18 @@ foreach ($nic in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfa
         $index = [int]$props.GetIPv4Properties().Index
         if (!$index) { continue }
         $adapter = $adapters[$index]
-        if ($adapter.Virtual -eq $true) { continue }
         $type = [int]$nic.NetworkInterfaceType
-        $wifi = $type -eq 71 -or $adapter.InterfaceType -eq 71 -or $adapter.NdisPhysicalMedium -in 1,9
-        if (!$wifi -and $type -in 6,62,69,117 -and $nic.Description -match 'wi[- ]?fi|wlan|802\.11|wireless (lan|network)') { $wifi = $true }
-        if (!$wifi -and ($type -notin 6,62,69,117 -or !$adapter.HardwareInterface)) { continue }
+        if ($type -in 24,131) { continue }
+        $bridge = ($nic.Description -match $bridgeDriver) -or ($nic.Name -match $bridgeName) -or ($adapter.Name -match $bridgeName)
+        $wifi = $false
+        if ($bridge) {
+            if ($nic.Name -match $skip -or $adapter.Name -match $skip) { continue }
+        } else {
+            if ($adapter.Virtual -eq $true) { continue }
+            $wifi = $type -eq 71 -or $adapter.InterfaceType -eq 71 -or $adapter.NdisPhysicalMedium -in 1,9
+            if (!$wifi -and $type -in 6,62,69,117 -and $nic.Description -match 'wi[- ]?fi|wlan|802\.11|wireless (lan|network)') { $wifi = $true }
+            if (!$wifi -and ($type -notin 6,62,69,117 -or !$adapter.HardwareInterface)) { continue }
+        }
         $gws = @()
         try {
             $gws = @($props.GatewayAddresses | Where-Object {$_.Address.AddressFamily -eq 'InterNetwork'} | ForEach-Object {$_.Address.ToString()})
@@ -49,13 +64,14 @@ foreach ($nic in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfa
                 gw = $gws
                 profile = [string]$profiles[$index]
                 wifi = [bool]$wifi
+                bridge = [bool]$bridge
                 index = $index
             }
         }
     } catch { continue }
 }
 ConvertTo-Json -InputObject $rows -Depth 4 -Compress
-'''
+'''.replace('__SKIP__', _SKIP_PATTERN).replace('__BRIDGE_DRIVER__', _BRIDGE_DRIVER).replace('__BRIDGE_NAME__', _BRIDGE_NAME)
 
 
 class Network(NamedTuple):
@@ -65,12 +81,13 @@ class Network(NamedTuple):
     routed: bool = True
     profile: str = ''
     index: int = 0
+    bridge: bool = False
 
     def option(self, ip):
         if self.profile == 'Direct':
             return dict(ip=ip, public=True, label=ip + '  ·  本机 IPv4（请核对）',
                         caution='请确认 ' + ip + ' 是电脑当前连接的可信局域网地址。')
-        parts = [ip, 'WLAN' if self.wifi else '以太网']
+        parts = [ip, '网桥' if self.bridge else 'WLAN' if self.wifi else '以太网']
         caution = ''
         if self.public:
             if self.profile == 'Public':
@@ -111,13 +128,14 @@ def _networks(items, issues=None):
             if router in net and router not in (net.network_address, net.broadcast_address, ip):
                 routed = True
                 break
-        wifi = row.get('wifi') is True
+        bridge = row.get('bridge') is True
+        wifi = not bridge and row.get('wifi') is True
         if not (wifi or routed):
             if issues is not None: issues.add("gateway")
             continue
         profile = row.get('profile') or ''
         warning = profile not in ('Private','DomainAuthenticated')
-        option = Network(net, warning, wifi, routed, profile, row.get('index', 0))
+        option = Network(net, warning, wifi, routed, profile, row.get('index', 0), bridge)
         key = str(ip)
         if key in result and result[key] != option:
             ambiguous.add(key)
@@ -135,7 +153,9 @@ import re as _re
 
 _U32 = _c.c_uint32
 _PTR = _c.c_void_p
-_SKIP = _re.compile(r'virtual|wi[- ]?fi direct|hosted network|loopback|hyper-v|vmware|virtualbox|bluetooth|wintun|wireguard|tap-windows|vpn|tailscale|zerotier|虚拟|蓝牙', _re.I)
+_SKIP = _re.compile(_SKIP_PATTERN, _re.I)
+_BRIDGE_DESC = _re.compile(_BRIDGE_DRIVER, _re.I)
+_BRIDGE_ALIAS = _re.compile(_BRIDGE_NAME, _re.I)
 _WLAN = _re.compile(r'\b(?:wi[- ]?fi|wlan|802\.11|wireless (?:lan|network|ac|n))|无线网', _re.I)
 
 
@@ -196,27 +216,33 @@ def _adapter_rows(buffer, get_media, issues):
             if int.from_bytes(raw[:2], 'little') == socket.AF_INET:
                 return socket.inet_ntoa(raw[4:8])
 
+    def text(ptr):
+        if not inside(ptr, 2):
+            return ''
+        raw = _c.string_at(ptr, min(end - ptr, 1024))
+        return raw.decode('utf-16-le', 'ignore').split('\0', 1)[0]
+
     rows = []
     for card in walk(_Adapter, start):
         if not card.index or card.state != 1 or card.kind in (24, 131):
             issues.add(('ignore', card.index))
             continue
-        desc = ''
-        if inside(card.description, 2):
-            raw = _c.string_at(card.description, min(end-card.description, 1024))
-            desc = raw.decode('utf-16-le', 'ignore').split('\0', 1)[0]
-        if _SKIP.search(desc):
+        desc, alias = text(card.description), text(card.friendly)
+        bridge = bool(_BRIDGE_DESC.search(desc) or _BRIDGE_ALIAS.search(alias))
+        if _SKIP.search(desc) or (bridge and _SKIP.search(alias)):
             issues.add(('ignore', card.index))
             continue
-        if not desc:
+        if not desc and not bridge:
             continue
-        hardware, medium = get_media(card.index)
-        wifi = card.kind == 71 or medium in (1, 9)
-        if not wifi and card.kind in (6, 62, 69, 117):
-            wifi = bool(_WLAN.search(desc))
-        if not wifi and (card.kind not in (6, 62, 69, 117) or not hardware):
-            issues.add(('virtual', card.index))
-            continue
+        wifi = False
+        if not bridge:
+            hardware, medium = get_media(card.index)
+            wifi = card.kind == 71 or medium in (1, 9)
+            if not wifi and card.kind in (6, 62, 69, 117):
+                wifi = bool(_WLAN.search(desc))
+            if not wifi and (card.kind not in (6, 62, 69, 117) or not hardware):
+                issues.add(('virtual', card.index))
+                continue
         issues.add('up')
         gateways = [ip for e in walk(_Address, card.gateway) if (ip := address(e))]
         for entry in walk(_Unicast, card.unicast):
@@ -228,7 +254,7 @@ def _adapter_rows(buffer, get_media, issues):
                 issues.add(('dad', card.index, ip))
                 continue
             rows.append(dict(ip=ip, bits=int(entry.bits), gw=gateways,
-                             index=int(card.index), wifi=wifi))
+                             index=int(card.index), wifi=wifi, bridge=bridge))
     return rows
 
 
@@ -430,6 +456,8 @@ def networks():
                 row['gw'] = item.get('gw')
             if not 1 <= row['bits'] <= 32:
                 row['bits'] = item.get('bits')
+            if item.get('bridge') is True:
+                row['bridge'] = True
             if item.get('wifi') is True:
                 row['wifi'] = True
     result = _Choices(_networks(list(rows.values()), issues))
@@ -439,7 +467,7 @@ def networks():
         if 'ambiguous' in issues:
             result.reason = 'W3-06 · 多张网卡使用同一 IPv4 地址，请检查网络配置。'
         elif 'gateway' in issues:
-            result.reason = 'W3-05 · 仅检测到缺少同网段 IPv4 网关的有线地址。'
+            result.reason = 'W3-05 · 有线或网桥地址缺少同网段 IPv4 网关。可点「手填 IP」核对本机地址。'
         elif rows:
             result.reason = 'W3-04 · 未检测到有效的私有 IPv4 地址和子网掩码。'
         elif 'dad' in issues:

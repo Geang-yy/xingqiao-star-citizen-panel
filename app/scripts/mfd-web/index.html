@@ -1,8 +1,10 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="星桥">
-<meta name="theme-color" content="#070e1c"><title>星桥 · 舰载多功能显示器</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="mfd.css"><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="cockpit.css"><link rel="stylesheet" href="book.css"><link rel="stylesheet" href="tactics.css"><link rel="stylesheet" href="kit.css"><link rel="stylesheet" href="mounts.css"><link rel="stylesheet" href="navigator.css"><link rel="stylesheet" href="planets.css"><link rel="stylesheet" href="space.css"><link rel="stylesheet" href="metro.css"><link rel="stylesheet" href="course.css"><link rel="stylesheet" href="nyx.css"><link rel="stylesheet" href="marks_bar.css"></head>
+<meta name="theme-color" content="#060d13"><title>星桥 · 舰载多功能显示器</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="mfd.css"><link rel="stylesheet" href="mobile.css"><link rel="stylesheet" href="cockpit.css"><link rel="stylesheet" href="flightdeck.css"><link rel="stylesheet" href="book.css"><link rel="stylesheet" href="tactics.css"><link rel="stylesheet" href="kit.css"><link rel="stylesheet" href="mounts.css"><link rel="stylesheet" href="navigator.css"><link rel="stylesheet" href="planets.css"><link rel="stylesheet" href="space.css"><link rel="stylesheet" href="metro.css"><link rel="stylesheet" href="course.css"><link rel="stylesheet" href="nyx.css"><link rel="stylesheet" href="marks_bar.css">
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" defer></script></head>
 <body>
 <canvas id="skyfield" aria-hidden="true"></canvas>
 <section id="bridgeBoot" role="status"><div>
@@ -12,10 +14,12 @@
 </div></section>
 <main id="console">
 <header id="bridgeBar">
- <div class="mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 40 40 24 32 8 40 24 3Z" fill="currentColor"/><path d="M24 16 31 32 24 28 17 32Z" fill="#101e35"/><path d="M14 22C-8 39 10 41 30 29 42 22 50 11 33 16" stroke="currentColor" stroke-width="2.5" fill="none"/></svg><span>星桥</span></div>
+ <div class="mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 40 40 24 32 8 40 24 3Z" fill="currentColor"/><path d="M24 16 31 32 24 28 17 32Z" fill="#07141e"/><path d="M14 22C-8 39 10 41 30 29 42 22 50 11 33 16" stroke="currentColor" stroke-width="2.5" fill="none"/></svg><span>星桥</span></div>
+ <div id="bxPage"><strong id="bxTitle">状态</strong><span id="bxSub" lang="en" aria-hidden="true">STATUS</span></div>
+ <div id="bxContext"><span id="bxName"></span><span id="bxMode" hidden></span><span id="bxRegion" hidden></span></div>
  <nav id="views" aria-label="仪表页面">
   <button data-pane="status" data-symbol="status" aria-controls="upper lower ops" title="载具内查看舰况，步行或舱外活动时查看战术">状态</button>
-  <button data-pane="flight" data-symbol="speed">飞行</button>
+  <button data-pane="flight" data-symbol="speed" aria-controls="flightDesk" title="油门、电源、飞行仪表和快捷操作">飞行</button>
   <button id="navOpen" data-symbol="route" aria-haspopup="dialog">导航</button>
   <button id="markOpen" data-symbol="mark" aria-haspopup="dialog" title="地表标记与到点提醒" hidden>轰炸</button>
   <button data-pane="squad" id="sqTab" data-symbol="squad" aria-controls="sqPanel" hidden>小队</button>
@@ -116,7 +120,10 @@
 <dialog id="sharing" aria-label="手机与平板">
  <div class="pairTitle"><strong>连接手机或平板</strong><button id="dismiss" aria-label="收起">×</button></div>
  <div id="setup">
-  <p>仅在可信局域网使用。HTTP 没有加密，配对默认只读，包含位置、任务和仪表。单独允许操作后，设备可以触发游戏动作，包括需要二次确认的应急操作。</p>
+  <p>让手机或平板和电脑连接同一个可信局域网，选择电脑使用的网络。</p>
+  <div class="bxAccess"><strong>默认只读</strong><span>可以查看位置、任务和仪表。HTTP 传输未加密。</span>
+   <strong>单独授权</strong><span>可以操作游戏，包括需要二次确认的应急操作。</span></div>
+  <label for="interface" class="bxLanLabel">电脑网络</label>
   <select id="interface" aria-label="选择本机网卡"></select>
   <button class="primary" id="enable" disabled>开启局域网共享</button>
  </div>
@@ -135,9 +142,9 @@
  <div id="notice" role="status"></div>
 </dialog>
 <section id="gate" hidden><div id="login">
- <strong>星桥　·　舰载仪表</strong><h1><span>连接这台电脑</span><span class="resumeTitle">恢复仪表连接</span></h1>
- <p>在电脑控制中心或仪表点「手机 / 平板」，输入显示的六位配对码。</p>
- <form id="codeForm"><input aria-label="六位配对码" id="digitsInput" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000">
+ <strong><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 40 40 24 32 8 40 24 3Z" fill="currentColor"/><path d="M24 16 31 32 24 28 17 32Z" fill="#07141e"/><path d="M14 22C-8 39 10 41 30 29 42 22 50 11 33 16" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>星桥　·　舰载仪表</strong><h1><span>连接电脑</span><span class="resumeTitle">恢复仪表连接</span></h1>
+ <p>在电脑控制中心或仪表上打开「手机 / 平板」，开启局域网共享。</p>
+ <form id="codeForm"><label for="digitsInput">六位配对码</label><input aria-label="六位配对码" id="digitsInput" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="······">
  <button id="connect" class="primary">连接仪表</button></form>
  <div id="feedback" role="status"></div><small>仅限可信内网。不要输入游戏连接代码、小队码或密码。</small>
 </div></section>
@@ -260,6 +267,6 @@
   </aside>
  </div>
 </dialog>
-<script src="mount_data.js"></script><script src="ordnance.js"></script><script src="mounts.js"></script><script src="kit.js"></script><script src="tactics.js"></script><script src="instruments.js"></script><script src="lan.js"></script><script src="mfd.js"></script><script src="cockpit.js"></script><script src="book.js"></script><script src="nav_plans.js"></script><script src="stations.js"></script><script src="station_core.js"></script><script src="planets.js"></script><script src="relief.js"></script><script src="planet_ui.js"></script><script src="nav_hud.js"></script><script src="space_data.js"></script><script src="space_core.js"></script><script src="nav_voice.js"></script><script src="course.js"></script>
+<script src="mount_data.js"></script><script src="ordnance.js"></script><script src="mounts.js"></script><script src="kit.js"></script><script src="tactics.js"></script><script src="instruments.js"></script><script src="lan.js"></script><script src="mfd.js"></script><script src="flightdeck.js"></script><script src="cockpit.js"></script><script src="book.js"></script><script src="nav_plans.js"></script><script src="stations.js"></script><script src="station_core.js"></script><script src="planets.js"></script><script src="relief.js"></script><script src="planet_ui.js"></script><script src="nav_hud.js"></script><script src="space_data.js"></script><script src="space_core.js"></script><script src="nav_voice.js"></script><script src="course.js"></script>
 <script src="nyx_catalog.js"></script><script src="nyx_geo.js"></script><script src="nyx_terrain.js"></script><script src="nyx_models.js"></script><script src="nyx_flight.js"></script>
 <script src="space_ui.js"></script><script src="metro.js"></script><script src="chart_lines.js"></script><script src="walk.js"></script><script src="station3d.js"></script><script src="navigator.js"></script></body></html>

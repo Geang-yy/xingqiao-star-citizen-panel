@@ -85,23 +85,23 @@ def icon(size,heading):
         # Alternating short gold tangents and ice-blue corner arcs leave
         # the central icon and space for its outer text unobstructed.
         for a in range(0,360,90):
-            ice.arc([pt(-18,-18),pt(18,18)],a+19,a+71,255,width=max(1,round(1.8*unit)))
+            ice.arc([pt(-18,-18),pt(18,18)],a+17,a+73,255,width=max(1,round(2*unit)))
             rad=math.radians(a)
             co,si=math.cos(rad),math.sin(rad)
-            gold.line([pt(20*co+y*si,20*si-y*co) for y in (-3,3)],255,width=round(2*unit))
-            gold.line([pt(k*co,k*si) for k in (15,20)],255,width=round(2*unit))
+            gold.line([pt(21*co+y*si,21*si-y*co) for y in (-3,3)],255,width=round(2*unit))
+            gold.line([pt(k*co,k*si) for k in (14,21)],255,width=round(2*unit))
     else:
         rad=math.radians(heading)
         co,si=math.cos(rad),math.sin(rad)
         def rotated(x,y):return pt(x*co-y*si,x*si+y*co)
-        ice.line([rotated(-11,-8),rotated(-3,0),rotated(-11,8)],255,width=round(2.1*unit),joint='curve')
-        gold.polygon([rotated(16,0),rotated(-1,12),rotated(5,0),rotated(-1,-12)],fill=255)
+        ice.line([rotated(-13,-9),rotated(-4,0),rotated(-13,9)],255,width=round(2.6*unit),joint='curve')
+        gold.polygon([rotated(17,0),rotated(-2,13),rotated(4,0),rotated(-2,-13)],fill=255)
     mask=stroke.copy()
     mask.paste(255,mask=accent)
     image=Image.new('RGBA',stroke.size)
-    for color,alpha in [((73,168,255),mask.filter(ImageFilter.GaussianBlur(2.35*unit))),
-                        ((3,13,31),mask.filter(ImageFilter.GaussianBlur(.88*unit)).point(lambda n:min(211,6*n))),
-                        ((146,213,255),stroke),((255,208,96),accent)]:
+    for color,alpha in [((75,193,211),mask.filter(ImageFilter.GaussianBlur(2.05*unit))),
+                        ((2,12,19),mask.filter(ImageFilter.GaussianBlur(.98*unit)).point(lambda n:min(238,7*n))),
+                        ((146,231,242),stroke),((255,209,104),accent)]:
         layer=Image.new('RGBA',stroke.size,color)
         layer.putalpha(alpha)
         image=Image.alpha_composite(image,layer)
@@ -152,7 +152,7 @@ def mark_icon(size,kind):
     except OSError:
         label='NEAR MARK' if kind=='near' else 'MARK REACHED'
         font=ImageFont.load_default(size=round(17*s))
-    ink.rounded_rectangle((1,1,w-2,h-2),radius=round(9*s),fill=(5,19,33,215),
+    ink.rounded_rectangle((1,1,w-2,h-2),radius=round(5*s),fill=(4,16,23,223),
                           outline=color[:3]+(208,),width=max(1,round(1.25*s)))
     left=(w-ink.textlength(label,font=font)-34*s)*.5
     x=left+11*s
@@ -211,6 +211,7 @@ class Aim:
                 self.pending=False
                 self.target=target
                 self.rect=rect
+                self.angle=angle
                 self.edge=d is not None
                 direction=None if d is None else math.degrees(d)%360
                 if reset or direction is None or self.heading is None or abs((direction-self.heading+180)%360-180)>4:
@@ -242,6 +243,7 @@ class Overlay:
     def __init__(self,root):
         self.handle=None
         self.shown=False
+        self.flight=None
         self.aim=Aim()
         self.reset()
 
@@ -250,6 +252,10 @@ class Overlay:
         self.aim.reset()
 
     def hide(self):
+        if self.flight:self.flight.hide()
+        self._hide_route()
+
+    def _hide_route(self):
         if self.shown:
             user.ShowWindow(self.handle,0)
             self.shown=False
@@ -257,11 +263,22 @@ class Overlay:
 
     def close(self):
         self.hide()
+        if self.flight:
+            self.flight.close()
+            self.flight=None
         if self.handle:
             destroy(self.handle)
             self.handle=None
 
     def paint(self,rect,packet):
+        if len(packet)==7 and packet[0]=='surface-flight':
+            self._hide_route()
+            if self.flight is None:
+                from surface_hud import Layers
+                self.flight=Layers()
+            self.flight.paint(rect,packet,time.monotonic())
+            return
+        if self.flight:self.flight.hide()
         marker=len(packet)==2 and packet[0]=='surface-mark'
         if marker:
             self.aim.reset()
@@ -297,11 +314,27 @@ def parse(row):
     if type(data) is not list:raise ValueError()
     if len(data)==2 and data[0]=='surface-mark' and isinstance(data[1],str) and data[1] in MARK_LABELS:
         return seq,data
-    title,cam,fov,vec,meters,via=data
     def finite(v):return type(v) in (int,float) and math.isfinite(v)
+    if len(data)==7 and data[0]=='surface-flight':
+        _,stage,arc,instruments,nav,age,name=data
+        if stage not in ('track','near','arrive','passed'):raise ValueError()
+        if type(arc)!=int or not 0<=arc<=100000000 or type(age)!=int or not 0<=age<=60000:raise ValueError()
+        if not isinstance(name,str) or not name.isprintable() or not 0<len(name)<=18:raise ValueError()
+        if not isinstance(instruments,list) or len(instruments)!=3:raise ValueError()
+        for item,limit in zip(instruments,(99999,9999999,360)):
+            if item is not None and (type(item)!=int or not 0<=item<=limit):raise ValueError()
+        if nav is not None:
+            if not isinstance(nav,list) or len(nav)!=4:raise ValueError()
+            data[4]=[name,*nav,False]
+            _validate_route(data[4],finite)
+        return seq,data
+    _validate_route(data,finite)
+    return seq,data
+
+def _validate_route(data,finite):
+    title,cam,fov,vec,meters,via=data
     if not isinstance(title,str) or not title.isprintable() or not 0<len(title)<=54:raise ValueError()
     if not isinstance(cam,list) or len(cam)!=3 or not all(finite(n) and abs(n)<=180 for n in cam):raise ValueError()
     if not isinstance(vec,list) or len(vec)!=3 or not all(finite(n) and abs(n)<1e12 for n in vec):raise ValueError()
     if not finite(fov) or not 1<=fov<=179 or type(via)!=bool:raise ValueError()
     if not finite(meters) or meters<50 or abs(math.hypot(*vec)-meters)>1:raise ValueError()
-    return seq,data

@@ -8,8 +8,7 @@ function wall(t){return new Date(t*1000).toLocaleTimeString('zh-CN',{hour12:fals
 function day(t){const d=new Date(t*1000);return (d.getMonth()+1)+' 月 '+d.getDate()+' 日'}
 function valOr(x,u=''){return good(x)?Math.round(x)+u:'—'}
 function opsMark(name,title){return '<h3>'+ico(name)+esc(title)+'</h3>'}
-function trend(points){
- const p=Array.isArray(points)?points.filter(pt=>Array.isArray(pt)&&good(pt[0])):[];
+function trend(p){
  if(!p.length)return '<div class="emptyPlot">暂无生命体征采样</div>';
  const span=p.at(-1)[0]-p[0][0],dx=Math.max(span,1);
  const coord=x=>6+(x-p[0][0])*488/dx;
@@ -23,9 +22,52 @@ function trend(points){
     path+=(draw&&pt[0]-prev<Math.max(5,dx/p.length*4)?'L':'M')+x+' '+y+' l0.01 0 ';
     draw=true;prev=pt[0]
    }
-   graph+='<path '+(k===1?'stroke-dasharray="5 5" ':'')+'d="'+path+'" fill="none" stroke="'+tone+'" stroke-width="3" stroke-linecap="round"/>'
+   graph+='<path '+(k===1?'stroke-dasharray="5 5" ':'')+'d="'+path+'" fill="none" stroke="'+tone+'" stroke-width="2.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>'
  }
- return '<svg class="trend" viewBox="0 0 500 120" preserveAspectRatio="none" aria-label="生命与心率曲线">'+graph+'</svg><div class="traceKey"><span>虚线 · 生命 %</span><span>实线 · 心率 0–200</span><span>'+duration(span)+'</span></div>'
+ return '<div class="bxHistory"><svg class="trend" viewBox="0 0 500 120" preserveAspectRatio="none" aria-label="生命与心率曲线">'+graph+
+  '</svg><div class="bxCross" aria-hidden="true"><i></i><i></i></div>'+
+  '<input type="range" id="rpProbe" aria-label="拖动查看复盘采样" min="'+p[0][0]+'" max="'+p.at(-1)[0]+'" step="1"'+(span>0?'':' disabled')+'></div>'+
+  '<div class="traceKey"><span>虚线 · 生命 %</span><span>实线 · 心率 0–200</span><span>'+duration(span)+'</span></div>'+
+  '<div class="bxReading"><span>采样 <b></b></span><span>生命 <b></b></span><span>心率 <b></b></span><span>氧气 <b></b></span></div>'
+}
+// Archived records are decimated in place. Follow timestamps, never the array index,
+// and only show values actually measured at the selected sample.
+let rpTrace=null;
+function historySample(t){
+ const {points}=rpTrace;
+ let l=0,r=points.length-1;
+ while(l<r){const m=(l+r)>>1;if(points[m][0]<t)l=m+1;else r=m}
+ return l>0&&t-points[l-1][0]<points[l][0]-t?l-1:l
+}
+function showHistoryPoint(t,manual=false){
+ const input=$('rpProbe');
+ if(!rpTrace||!input)return;
+ const {points,start}=rpTrace,first=points[0][0],last=points.at(-1)[0];
+ const idx=historySample(t??last),[at,hp,hr,o2]=points[idx];
+ rpTrace.index=idx;
+ if(manual)rpTrace.time=at;
+ const cross=input.previousElementSibling;
+ cross.style.left=(1.2+97.6*(at-first)/Math.max(1,last-first))+'%';
+ for(const [i,v] of [hp,hr].entries()){
+  const dot=cross.children[i];dot.hidden=!good(v);
+  if(good(v))dot.style.top=(112-clip(v/(i?200:100))*102)/1.2+'%'
+ }
+ const values=[wall(start+at),valOr(hp,'%'),valOr(hr),valOr(o2,'%')];
+ $('rpMain').querySelectorAll('.bxReading b').forEach((b,i)=>{if(b.textContent!==values[i])b.textContent=values[i]});
+ input.value=at;
+ input.setAttribute('aria-valuetext',values[0]+'，生命 '+values[1]+'，心率 '+values[2]+'，氧气 '+values[3]);
+ for(const b of $('rpMain').querySelectorAll('[data-rp-point]'))b.setAttribute('aria-pressed',String(+b.dataset.rpPoint===at))
+}
+function historyEvent([t,k,v]){
+ let time='<time>'+wall(t)+'</time>';
+ if(rpTrace&&good(t)){
+  const off=t-rpTrace.start,p=rpTrace.points;
+  if(off>=p[0][0]&&off<=p.at(-1)[0]){
+   const at=p[historySample(off)][0];
+   time='<button type="button" data-rp-point="'+at+'" aria-label="查看 '+wall(t)+' 附近的采样">'+time+'</button>'
+  }
+ }
+ return '<div class="rpEvent">'+time+'<b>'+esc(k)+'</b><span>'+esc(v)+'</span></div>'
 }
 function linePair(label,value,tone=''){return '<div class="opLine"><span>'+esc(label)+'</span><b'+toneAttr(tone)+'>'+esc(value??'—')+'</b></div>'}
 function compact(n){return String(n||'').replace(/%[\d$]*l?[sdiu]/g,'—').slice(0,150)}
@@ -211,7 +253,21 @@ function drawOps(d){
  }
  pulseTrace(el.querySelector('.pulsePlot'),d.crew?.heart,demo)
 }
-const replayReadOnlyHint='演示中只读，返回实时后可管理';
+const replayReadOnlyHint='演示样例 · 只读';
+// Nothing from this preview is fetched from, or written to, the personal recorder.
+function sampleSortie(){
+ const start=new Date(2026,11,30,14,7,12).getTime()/1000;
+ const points=Array.from({length:121},(_,i)=>{
+  const hp=i<38?100:i<56?86:i<77?62:94;
+  const hr=Math.round(78+8*Math.sin(i*.25)+4*Math.cos(i*1.21)+71*Math.exp(-(((i-59)/16)**2))+29*Math.exp(-(((i-32)/9)**2)));
+  return [i*3,hp,hr,100-Math.floor(i/8)]
+ });
+ const e={start,end:start+360,title:'新巴贝奇 · 医疗物资配送',reason:'演示分段',points,
+  low:62,peak:Math.max(...points.map(p=>p[2])),oxygen:85,downs:0,losses:2,
+  events:[[start,'行动开始','配送终端'],[start+114,'生命下降','100% → 86%'],
+   [start+168,'生命下降','86% → 62%'],[start+231,'生命恢复','62% → 94%'],[start+360,'目标完成','交付医疗物资']]};
+ return {enabled:false,past:[e],logs:[]}
+}
 function renderReplay(db,readOnly){
  const rows=[...(db.current?[db.current]:[]),...db.past,...db.logs];
  // Record identity stays stable when a new sortie is inserted at the top.
@@ -222,6 +278,10 @@ function renderReplay(db,readOnly){
  }
  const identify=e=>keys.get(e);
  const chosen=rows.find(e=>identify(e)===rpSelection)||rows[0];
+ const points=Array.isArray(chosen?.points)&&!chosen.logOnly?
+  chosen.points.filter(pt=>Array.isArray(pt)&&good(pt[0])).sort((a,b)=>a[0]-b[0]):[];
+ const same=rpTrace&&rpTrace.id===identify(chosen),keepFocus=same&&document.activeElement?.id==='rpProbe';
+ rpTrace=points.length?{points,id:identify(chosen),start:chosen.start,time:same?rpTrace.time:null}:null;
  const render=(id,html)=>{
   const node=$(id);
   if(node._html===html)return;
@@ -229,6 +289,7 @@ function renderReplay(db,readOnly){
   node._html=html;node.innerHTML=html;node.scrollTop=y;node.scrollLeft=x;
   if(id==='rpList'&&focused)node.querySelector('[data-report="'+focused+'"]')?.focus({preventScroll:true})
  };
+ $('replay').classList.toggle('bxSample',readOnly);
  put('rpStatus',readOnly?replayReadOnlyHint:db.error||(db.current?'● 记录中':db.enabled?'等待步行':'已暂停'));
  put('rpPause',db.enabled?'暂停记录':'继续记录');$('rpSplit').disabled=readOnly||!db.current;
  $('rpPause').disabled=readOnly;$('rpClear').disabled=readOnly||!rows.length;
@@ -241,8 +302,11 @@ function renderReplay(db,readOnly){
  const head='<div class="rpTitle"><div><small>'+day(e.start)+'　'+wall(e.start)+' — '+wall(e.end)+'　/　'+esc(e.reason)+'</small><h2>'+esc(e.title||e.place||'地面行动')+'</h2></div>'+
   '<div><small>行动时长</small><b>'+duration(e.end-e.start)+'</b></div></div>';
  const detail=e.logOnly?'<p>历史日志 · 下列事件发生在合约期间，未记录当时的生命体征。</p>':
-   '<div class="rpValues">'+cell('最低生命',valOr(e.low,'%'),'',percentTone(e.low))+cell('心率峰值',valOr(e.peak),'',heartBand(e.peak).tone)+cell('最低氧气',valOr(e.oxygen,'%'),'',percentTone(e.oxygen))+cell('倒地次数',valOr(e.downs))+'</div>'+opsMark('hit','生命与心率')+trend(e.points)+linePair('生命下降次数',valOr(e.losses));
- render('rpMain',head+detail+opsMark('radar','事件记录')+([...e.events].reverse().map(([t,k,v])=>'<div class="rpEvent"><time>'+wall(t)+'</time><b>'+esc(k)+'</b><span>'+esc(v)+'</span></div>').join('')||'<p>没有记录到特殊事件</p>'))
+   '<div class="rpValues">'+cell('最低生命',valOr(e.low,'%'),'',percentTone(e.low))+cell('心率峰值',valOr(e.peak),'',heartBand(e.peak).tone)+cell('最低氧气',valOr(e.oxygen,'%'),'',percentTone(e.oxygen))+cell('倒地次数',valOr(e.downs))+'</div>'+
+   '<h3>'+ico('hit')+'生命与心率'+(points.length>1?'<small>拖动曲线或点事件时间</small>':'')+'</h3>'+trend(points)+linePair('生命下降次数',valOr(e.losses));
+ render('rpMain',head+detail+opsMark('radar','事件记录')+([...e.events].reverse().map(historyEvent).join('')||'<p>没有记录到特殊事件</p>'));
+ if(rpTrace)showHistoryPoint(rpTrace.time);
+ if(keepFocus)$('rpProbe')?.focus({preventScroll:true})
 }
 function initTactics(){
  if(lanMode)return;
@@ -268,6 +332,24 @@ function initTactics(){
  // A live frame can arrive while a demo is open. Only a fresh, live opening
  // may grant management of the real local recorder.
  const readOnly=()=>openedInDemo||demo;
+ $('rpMain').addEventListener('input',e=>{
+  if(e.target.id==='rpProbe')showHistoryPoint(e.target.valueAsNumber,true)
+ });
+ $('rpMain').addEventListener('keydown',e=>{
+  if(!rpTrace||e.target.id!=='rpProbe')return;
+  const step={ArrowLeft:-1,ArrowRight:1,ArrowDown:-1,ArrowUp:1}[e.key];
+  if(!step)return;
+  e.preventDefault();
+  const next=rpTrace.points[rpTrace.index+step];
+  if(next)showHistoryPoint(next[0],true)
+ });
+ $('rpMain').addEventListener('click',e=>{
+  const btn=e.target.closest('[data-rp-point]');
+  if(!btn||!rpTrace)return;
+  showHistoryPoint(+btn.dataset.rpPoint,true);
+  $('rpProbe').focus({preventScroll:true});
+  $('rpMain').querySelector('.bxHistory').scrollIntoView({block:'nearest'})
+ });
  async function fetchReports(op='view'){
   if(wipe.open||clearing||!dlg.open||op!=='view'&&readOnly())return;
   const seq=++req;
@@ -280,20 +362,22 @@ function initTactics(){
    const resp=await fetch('/sorties',{method:'POST',headers:{'X-Bridge':key,'X-Record':op},signal:AbortSignal.timeout(4000)});
    if(!resp.ok)throw Error();
    const db=await resp.json();if(seq!==req||!dlg.open)return;
-   rpData=db;renderReplay(db,readOnly())
+    if(op==='view'&&$('rpProbe')?.matches(':active'))return;
+    rpData=db;renderReplay(db,readOnly())
   }catch(_){
    if(seq===req)put('rpStatus',readOnly()?'演示中只读，记录仪暂不可用':op==='clear'?'未收到清空结果，正在重新读取':'记录仪暂不可用')
   }finally{if(seq===req)clearing=false}
  }
  $('replayOpen').onclick=()=>{
-  cockpitUI?.close();openedInDemo=demo;dlg.showModal();
+  cockpitUI?.close();openedInDemo=demo;dlg.classList.toggle('bxSample',openedInDemo);dlg.showModal();
   put('rpStatus',readOnly()?replayReadOnlyHint:'正在读取');$('rpStatus').className='';
   for(const id of ['rpSplit','rpPause','rpClear'])$(id).disabled=true;
+  if(openedInDemo){rpData=sampleSortie();renderReplay(rpData,true);return}
   fetchReports();rpTimer=setInterval(()=>fetchReports(),3000)
  };
  $('rpClose').onclick=()=>dlg.close();
  dlg.onclose=()=>{
-  clearInterval(rpTimer);req++;clearing=false;rpData=null;rpSelection='';cancelClear();put('rpCount','');
+  clearInterval(rpTimer);req++;clearing=false;rpData=null;rpTrace=null;rpSelection='';cancelClear();put('rpCount','');
   for(const id of ['rpMain','rpList']){$(id).replaceChildren();$(id)._html=''}
  };
  $('rpPause').onclick=()=>{if(rpData&&!readOnly())fetchReports(rpData.enabled?'pause':'resume')};

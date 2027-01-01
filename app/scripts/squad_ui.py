@@ -36,9 +36,9 @@ class Section:
         self.name_label.pack(side='left')
         self.alias=ttk.Entry(self.idle,textvariable=self.name,width=12,font=ui.font(box,14))
         self.alias.pack(side='left',padx=(p(7),p(16)))
-        self.create=ui.btn(self.idle,'创建小队',self.create_team,'Primary')
+        self.create=ui.btn(self.idle,'创建小队',self.create_team,'Secondary')
         self.create.pack(side='left',padx=(0,p(9)))
-        self.join=ui.btn(self.idle,'加入小队',self.toggle_join,'Secondary')
+        self.join=ui.btn(self.idle,'加入小队',self.toggle_join,'Normal')
         self.join.pack(side='left')
         self.pending=ui.btn(self.top,'取消',self.leave)
         self.live=tk.Frame(self.top,bg=ui.PANEL)
@@ -150,6 +150,16 @@ class Section:
 
     def update(self):
         view=self.client.view
+        # The desk and a paired MFD operate on a single live connection.
+        # Only the Tk thread updates its variables.
+        sharing=self.client.sharing
+        if self.location.get()!=sharing:
+            self.location.set(sharing)
+        if view.phase in ('online','connecting','retry'):
+            self.error=''
+            if self.show_join:
+                self.entry.set('')
+                self.show_join=False
         self.controls(view)
         rows=hud.describe(view) if view.phase=='online' else ()
         warn=False
@@ -181,7 +191,7 @@ class Section:
         elif view.phase in ('retry','connecting'):
             text=view.message
         else:
-            text='入队共享体征、药物等级、伤情和行动，位置可选。10 分钟无游戏数据自动退出。'
+            text='入队后共享体征、药物等级、伤情和行动。位置可选。无游戏数据 10 分钟后自动退出。'
         if text!=self.info.get():
             self.info.set(text)
             self.note.configure(fg=ui.AMBER if warn else ui.DIM)

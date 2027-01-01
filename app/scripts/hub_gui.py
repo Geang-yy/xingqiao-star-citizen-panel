@@ -48,13 +48,16 @@ class HubApp:
         self.previews = {}
         self.mfd_host = None
         self.mobile_dialog = None
+        from flight_driver import SetupGate
+        self.flight_tools = SetupGate()
+        self.driver_dialog = None
         self._mobile_count = None
         from bridge_voice import Voice
         self.pilot_voice = Voice(self.center.telemetry)
         import quantum_hud
         self.hud_display = quantum_hud.Overlay(root)
         self.hud_enabled = tk.BooleanVar(root, False)
-        self.hud_label = tk.StringVar(root, '显示航向与到点提醒，需原生随动')
+        self.hud_label = tk.StringVar(root, '航向与飞越提醒，需原生随动')
         self.hud_host = None
         self.nav_state = 'idle'
         self.nav_choice = ''
@@ -98,7 +101,7 @@ class HubApp:
         ui.label(top,image=ui.icon(root,'mark',36)).pack(side='left',padx=(0,p(10)))
         ui.label(top,'星桥',size=23,bold=True).pack(side='left')
         tk.Frame(top,bg=ui.EDGE,width=1,height=p(20)).pack(side='left',padx=p(14))
-        ui.label(top,'控制中心',size=16,color=ui.DIM).pack(side='left')
+        ui.label(top,'控制中心',size=17,color=ui.DIM,bold=True).pack(side='left')
         ui.btn(top,'彻底退出',self.on_close,'Plain','power').pack(side='right')
         self.hide_button = ui.btn(top,'隐藏到托盘',self.hide,'Plain','hide')
         self.hide_button.pack(side='right',padx=(0,p(4)))
@@ -113,25 +116,29 @@ class HubApp:
         hero.pack(fill='x')
         self._hero_image = hero.create_image(0,0,anchor='nw')
         self._light = hero.create_oval(p(30),p(31),p(38),p(39),fill=ui.BLUE,outline='')
-        hero.create_text(p(48),p(35),anchor='w',font=('Segoe UI',-p(13),'bold'),
-                         fill='#b7d6fa',text='STAR CITIZEN')
+        hero.create_text(p(48),p(35),anchor='w',font=ui.font(hero,13,True),
+                         fill=ui.DIM,text='游戏遥测')
+        hero.create_line(p(116),p(28),p(116),p(42),fill='#466574',width=max(1,p(1)))
         self._title = hero.create_text(p(28),p(79),anchor='w',font=ui.font(hero,31,True),
                                        fill=ui.TEXT,text=self.status_var.get())
         self._age = hero.create_text(p(30),p(117),anchor='w',font=ui.font(hero,14),
-                                    fill='#b5c9e4',text='')
+                                    fill=ui.DIM,text='')
         self.status_var.trace_add('write',lambda *_:hero.itemconfigure(self._title,text=self.status_var.get()))
         self.age_var.trace_add('write',lambda *_:hero.itemconfigure(self._age,text=self.age_var.get()))
         self.mfd_button = ui.btn(hero,'打开舰载仪表 MFD',self.open_mfd,'Primary','mfd')
         self.mobile_button = ui.btn(hero,'手机 / 平板',self.open_mobile,'Secondary','mobile')
-        self._mobile_state = hero.create_text(p(167),p(35),anchor='w',font=ui.font(hero,13,True),
-                                              fill='#73e5d3',text='')
+        self.throttle_button = ui.btn(hero,'飞行操控',self.open_driver,'Secondary','throttle')
+        self._mobile_state = hero.create_text(p(134),p(35),anchor='w',font=ui.font(hero,13),
+                                              fill=ui.MUTED,text='副屏共享未开启')
+        self._action_rule=hero.create_line(0,0,0,0,fill='#406271',width=max(1,p(1)))
         self.connect_button = ui.btn(hero,'连接代码',lambda:CodeDialog(root,self.center.telemetry),
                                      'Normal','key')
         self.check_button = ui.btn(hero,'验证遥测',
                                    lambda:CodeDialog(root,self.center.telemetry,verify=True),
                                    'Secondary','check')
         self._actions = [(b,hero.create_window(p(30),p(169),anchor='w',window=b))
-                         for b in (self.mfd_button,self.mobile_button,self.connect_button,self.check_button)]
+                         for b in (self.mfd_button,self.mobile_button,self.throttle_button,
+                                   self.connect_button,self.check_button)]
         self._hero_compact=None
         hero.addtag_all('hero_info')
         hero.dtag(self._hero_image,'hero_info')
@@ -143,10 +150,10 @@ class HubApp:
         self.squad = Section(self,content)
 
         body = tk.Frame(content,bg=ui.BG)
-        body.pack(fill='x',pady=(p(16),0))
+        body.pack(fill='x',pady=(p(12),0))
         self._home = body
-        self._nav = ui.card(body,19)
-        self._services = ui.card(body,19)
+        self._nav = ui.card(body,16)
+        self._services = ui.card(body,16)
         def feature(group,glyph,title,var):
             row = tk.Frame(group.panel,bg=ui.PANEL)
             row.pack(fill='both',expand=True,pady=p(5))
@@ -163,17 +170,17 @@ class HubApp:
             widget.grid(row=0,column=2,rowspan=2,sticky='e')
             return widget
         def divider(group):
-            ui.rule(group.panel).pack(fill='x',pady=p(13))
+            ui.rule(group.panel).pack(fill='x',pady=p(11))
         row = feature(self._nav,'locate','游戏随动',self.nav_hint)
         self.nav_button = action(row,ui.btn(row,'选择游戏窗口',self.follow,'Secondary'))
         divider(self._nav)
         row = feature(self._nav,'hud','导航 HUD',self.hud_label)
         self.hud_switch = action(row,ui.switch(row,self.hud_enabled,self.hud_toggle,glass=True))
         row = feature(self._services,'voice','语音副驾驶',self.voice_var)
-        self.voice_button = action(row,ui.btn(row,'设置',self.open_voice))
+        self.voice_button = action(row,ui.btn(row,'语音设置',self.open_voice))
         divider(self._services)
         row = feature(self._services,'device','妙联宝设备',self.device_var)
-        self.device_button = action(row,ui.btn(row,'管理',self._toggle_devices))
+        self.device_button = action(row,ui.btn(row,'设备管理',self._toggle_devices))
         body.bind('<Configure>',self._columns)
         self.consent = ui.card(content,20)
         prompt = self.consent.panel
@@ -223,16 +230,26 @@ class HubApp:
 
     def _arrange_actions(self,width):
         p=lambda n:ui.px(self.root,n)
-        compact=width < p(706)
+        compact=width < p(804)
         self._hero_compact=compact
-        self.mfd_button.configure(text='  电脑仪表' if compact else '  打开舰载仪表 MFD')
+        self.mfd_button.configure(text='  舰载仪表' if compact else '  打开舰载仪表 MFD')
+        self.throttle_button.configure(text='  飞行' if compact else '  飞行操控')
+        self.check_button.configure(text='  验证' if compact else '  验证遥测')
         gap=p(8 if compact else 12)
         x=p(22 if compact else 30)
-        used=sum(b.winfo_reqwidth() for b,_ in self._actions)+3*gap
+        spaces=len(self._actions)-1
+        used=sum(b.winfo_reqwidth() for b,_ in self._actions)+spaces*gap
         if x+used>width-p(8):
-            gap=max(p(3),gap-(x+used-width+p(8)+2)//3)
-            x=max(p(6),min(x,(width-sum(b.winfo_reqwidth() for b,_ in self._actions)-3*gap)//2))
-        for button,item in self._actions:
+            gap=max(p(3),gap-(x+used-width+p(8)+spaces-1)//spaces)
+            x=max(p(6),min(x,(width-sum(b.winfo_reqwidth() for b,_ in self._actions)-spaces*gap)//2))
+        for n,(button,item) in enumerate(self._actions):
+            if n==3:
+                right=width-p(22 if compact else 30)-sum(b.winfo_reqwidth() for b,_ in self._actions[3:])-gap
+                split=max(x,right)
+                line_x=split-p(16)
+                self.hero.itemconfigure(self._action_rule,state='normal' if split-x>p(26) else 'hidden')
+                self.hero.coords(self._action_rule,line_x,p(155)+self._hero_shift,line_x,p(183)+self._hero_shift)
+                x=split
             self.hero.coords(item,x,p(169)+self._hero_shift)
             x+=button.winfo_reqwidth()+gap
 
@@ -263,7 +280,7 @@ class HubApp:
 
     def _toggle_devices(self):
         self._device_open=not self._device_open
-        self.device_button.configure(text='收起' if self._device_open else '管理')
+        self.device_button.configure(text='收起设备' if self._device_open else '设备管理')
         if self._device_open:
             self._refresh()
             self.device_area.pack(fill='x',before=self.note,pady=(ui.px(self.root,20),0))
@@ -426,7 +443,7 @@ class HubApp:
         if self.hud_host:self.hud_host.game_capture.enable_hud(self.hud_enabled.get())
         if not self.hud_enabled.get():
             self.hud_display.hide()
-            self.hud_label.set('显示航向与到点提醒，需原生随动')
+            self.hud_label.set('航向与飞越提醒，需原生随动')
 
     def hud_tick(self):
         if self._closed:return
@@ -449,7 +466,9 @@ class HubApp:
                     self.hud_label.set('HUD 暂不可用 · 请重新开启')
                     self.hud_job=self.root.after(240,self.hud_tick)
                     return
-                if len(p)==2 and p[0]=='surface-mark':
+                if len(p)==7 and p[0]=='surface-flight':
+                    note='飞越 HUD · '+{'track':'跟踪中','near':'接近标记点','arrive':'已到达','passed':'已飞越'}[p[1]]
+                elif len(p)==2 and p[0]=='surface-mark':
                     from quantum_hud import MARK_LABELS
                     note='地表提醒 · '+MARK_LABELS[p[1]]
                 else:note='导航目标 · '+p[0]+'   按镜头指向'
@@ -541,10 +560,20 @@ class HubApp:
         if self.mfd_host is None:
             import mfd
             host=mfd.Display(self.center.telemetry)
+            host.flight_tools=self.flight_tools
             host.voice=self.pilot_voice
             host.squad=self.squad.client
             self.mfd_host=host
         return self.mfd_host
+
+    def open_driver(self):
+        if self.driver_dialog and self.driver_dialog.w.winfo_exists():
+            self.driver_dialog.w.lift()
+            return
+        if self.root.grab_current():
+            return
+        from flight_setup import FlightSetup
+        self.driver_dialog=FlightSetup(self)
 
     def open_mobile(self):
         if self.mobile_dialog is not None and self.mobile_dialog.w.winfo_exists():
@@ -558,11 +587,16 @@ class HubApp:
             return
         self.mobile_dialog=MobileDialog(self.root,share)
 
-    def open_mfd(self):
+    def open_mfd(self,flight=False):
         try:
             host=self._display()
+            if flight:
+                with host.lock:
+                    host.flight_until=time.monotonic()+12
             if not self.show_existing_mfd():host.open()
         except Exception as exc:
+            if flight and self.mfd_host:
+                self.mfd_host.flight_until=0.
             self.show()
             messagebox.showerror('舰载仪表','无法打开仪表，请检查星桥文件和浏览器。'+type(exc).__name__,parent=self.root)
 
@@ -608,6 +642,10 @@ class HubApp:
             self.service_tray()
             if self._closed:
                 return
+            if self.flight_tools.requested.is_set() and not self.root.grab_current():
+                self.flight_tools.requested.clear()
+                self.show()
+                self.open_driver()
             host=self.mfd_host
             if host:
                 now=time.monotonic()
@@ -616,8 +654,8 @@ class HubApp:
                 count=len(host.share.clients) if host.share.listener else None
                 if count!=self._mobile_count:
                     self._mobile_count=count
-                    self.hero.itemconfigure(self._mobile_state,text=(
-                        '' if count is None else f'·  局域网共享中   {count} / 6 台'))
+                    self.hero.itemconfigure(self._mobile_state,fill=ui.MUTED if count is None else ui.MINT,text=(
+                        '副屏共享未开启' if count is None else f'副屏共享中    {count} / 6 台'))
             snap = self.center.snapshot()
             self._update(snap)
         except Exception as e:
@@ -646,14 +684,14 @@ class HubApp:
         headline={'CONNECTED':'游戏已连接' if fresh else '遥测数据过期','CONNECTING':'正在连接游戏',
                   'NO_GAME':'等待游戏连接','NEED_PASS':'请填写连接代码','BAD_PASS':'连接代码无效',
                   'COOLDOWN':'连接暂缓','ERROR':'连接异常'}.get(status,shown)
-        detail={'NO_GAME':'启动游戏后将自动连接。点「验证遥测」可检查本机接口。','NEED_PASS':'从游戏设置复制遥测代码，点击下方「连接代码」。',
+        detail={'NO_GAME':'启动游戏后自动连接。可先打开仪表，使用演示模式。','NEED_PASS':'从游戏设置复制遥测代码，点击下方「连接代码」。',
                 'BAD_PASS':'在游戏设置中重新复制代码，再保存并连接。','COOLDOWN':'请求过于频繁，稍后会自动重试。',
                 'ERROR':'点「验证遥测」检查本机端口和连接代码。'}.get(status,'正在获取游戏遥测数据…')
         if self.status_var.get()!=headline:
             self.status_var.set(headline)
         if self.age_var.get()!=(age or detail):
             self.age_var.set(age or detail)
-        tone=ui.BLUE if fresh else ui.RED if status in ('ERROR','BAD_PASS') else ui.AMBER
+        tone=ui.MINT if fresh else ui.RED if status in ('ERROR','BAD_PASS') else ui.AMBER
         if tone!=self._status:
             self.hero.itemconfigure(self._light,fill=tone)
             self._status=tone
@@ -748,6 +786,14 @@ class HubApp:
     def on_close(self):
         if self._closed:
             return
+        if self.flight_tools.confirming:
+            return
+        if self.flight_tools.busy:
+            self.show()
+            self.open_driver()
+            if not messagebox.askokcancel('安装仍在进行', '退出星桥后 Windows 安装程序可能继续运行。请在安装完成后再打开星桥。仍要退出吗？',
+                                          default='cancel', parent=self.driver_dialog.w):
+                return
         self._closed = True
         if self._art_job:self.root.after_cancel(self._art_job)
         self.root.after_cancel(self.hud_job)

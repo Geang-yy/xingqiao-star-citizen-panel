@@ -38,6 +38,7 @@ const ico=k=>'<svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="'
 document.querySelectorAll('[data-logo]').forEach(e=>e.insertAdjacentHTML('afterbegin',ico(e.dataset.logo)));
 $('noIcon').innerHTML=ico('radar');
 const good=x=>Number.isFinite(x),fix=(v,k=0,s='')=>good(v)?v.toFixed(k)+s:'—',pct=v=>fix(good(v)?v*100:null,0,'%'),clip=v=>Math.max(0,Math.min(1,v||0));
+const radarReading=v=>!good(v)||v<=0?'-':v<1?'<1 m':fix(v,0,' m');
 const metrics=[['护盾','shield','shield'],['船体','hp','hull'],['氢燃料','h2','fuel'],['量子燃料','qf','diamond']];
 $('meters').innerHTML=metrics.map(([name,k,icon])=>'<div class="meter"><div class="row"><span data-logo>'+ico(icon)+name+'</span><b id="'+k+'">—</b></div><div class="bar"><i id="bar-'+k+'"></i></div></div>').join('');
 const switches=[['耦合','coupled','link'],['起落架','gear','gear'],['巡航','cruise','speed'],['垂直起降','vtol','vtol']];
@@ -203,7 +204,9 @@ function show(d){
  put('shieldTotal',pct(d.shield));$('shieldTotal').style.color=vitalColor(d.shield);ring(d);panel(d);
  put('speed',fix(d.speed));put('heading',fix(d.head,0,'°'));put('gforce',fix(d.g,1,' G'));put('vertical',fix(d.vs,1,' m/s'));
  let max=[250,500,1000,1500,2000,5000].find(x=>x>=(d.speed??500))||Math.ceil(d.speed/1000)*1000;
- put('half',max/2);put('max',max);$('pin').hidden=!good(d.speed);$('pin').style.left=clip(d.speed/max)*100+'%';
+ put('half',max/2);put('max',max);$('pin').hidden=!good(d.speed);
+ const marker=(good(d.speed)?clip(d.speed/max)*100:0)+'%';
+ $('pin').style.left=marker;$('ruler').style.setProperty('--flight-pct',marker);
  put('decoy',d.decoy);put('noise',d.noise);const report=gunSummary(d.weapons);
  put('readyLabel',report.label);put('ready',report.value);$('ready').title=report.note||'';
  $('decoy').style.color=countTone(d.decoy,3,5);
@@ -224,9 +227,10 @@ function show(d){
  alarms.forEach(([,k],i)=>{$('alert-'+k).className=levels[i===0?hit:d.systems?.[7+i]]||''});
  $('craft').classList.toggle('struck',hit>=3&&hit<=6);
  paintHull(d);systemPins(d);impactPulse(d,hit);
- put('alt',fix(d.alt,0,' m'));put('radar',fix(d.radar,0,' m'));put('place',d.place||'—');put('law',d.law||'—');
+ put('alt',fix(d.alt,0,' m'));put('radar',radarReading(d.radar));put('place',d.place||'—');put('law',d.law||'—');
  put('rate',fix(d.hz,1,' Hz'));put('server',fix(d.server,1,' FPS'));put('ping',fix(d.ping,0,' ms'));
  instruments(d,msg);
+ if(globalThis.XQCockpitSkin)XQCockpitSkin.update(d);
 }
 const sample={status:'CONNECTED',ship:'Gladius · 短剑',model:'AEGS_Gladius',maker:'AEGIS DYNAMICS',speed:184,vs:3.4,head:216,g:1.2,h2:.82,qf:.94,hp:.96,shield:.86,faces:[.72,.94,.88,.90],boost:.78,gear:1,vtol:null,coupled:true,cruise:false,mode:2,systems:[1,3,1,1,1,2,1,2,2,2],power:[true,true,true,true,true,true,true,true,true],quantum:2,spool:0,cal:0,weapons:['机鼻炮','左翼炮','右翼炮'].map((name,i)=>({name,on:true,ready:i!==1})),decoy:48,noise:5,place:'斯坦顿 · 微科星',law:'微科公司',alt:1360,radar:426,hz:20,ping:48,server:28.7};
 for(const [i,k] of ['radar','power','gun','qt','speed','door'].entries()){
@@ -315,7 +319,7 @@ document.onkeydown=e=>{if(e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.
 async function poll(){
  if(lanMode&&(!key||inactive()))return;
  const epoch=frameEpoch,headers={'X-Bridge':key||''},ctl=new AbortController();
- if(!lanMode&&pane==='squad'&&!demo)headers['X-Squad-Page']='1';
+ if(pane==='squad'&&!demo)headers['X-Squad-Page']='1';
  frameRequest=ctl;
  let failed=false;
  try{
@@ -355,6 +359,7 @@ $('bridgeBoot').hidden=true;
 function dressBridge(){
  const deck=$('takeDeck');if(deck){deck.dataset.symbol='deck';$('navOpen').after(deck)}
  for(const button of document.querySelectorAll('[data-symbol]')){
+  if(button.style.getPropertyValue('--symbol'))continue;
   const path=iconPaths[button.dataset.symbol];if(!path)continue;
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path stroke="white" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none" d="'+path+'"/></svg>';
   button.style.setProperty('--symbol','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")')
